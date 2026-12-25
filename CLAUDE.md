@@ -2,7 +2,7 @@
 
 Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tracker, for the **Anbernic RG ARC-D** running **ROCKNIX**. Started 2026-12-25 from the PocketTerm35 version (branch `pocketterm` of github.com/joeymariano/furnace-pocketTerm35), after that device broke.
 
-**Main goal: LSDJ-style note entry on the gamepad** (no keyboard on this device). Design: `tools/pocketterm/lsdj-entry.md`, written for the PocketTerm: there the buttons were keyboard keys, here they should be a real gamepad, so SDL game controller support is needed and A/B don't clash with typing.
+**Main goal: LSDJ-style note entry on the gamepad** (no keyboard on this device). **The ARC-D is a Sega control pad layout (A B C / X Y Z), so model the controls mostly on GENMDDJ**, the adaptation of LSDJ for a Sega pad (Joey, 2026-12-25). Where the two differ, GENMDDJ wins. Design: `tools/rocknix/genmddj-controls.md`. The older `tools/pocketterm/lsdj-entry.md` was for the PocketTerm, whose buttons were keyboard keys.
 
 - Work on branch **`rgarcd`**. Remotes: `pocketterm35` (the old project), `upstream` (tildearrow/furnace). The GitHub repo for this one isn't created yet.
 - The screen is the same size as the PocketTerm's (640 x 480, touch), so its layouts are the starting point. The setting is still called PocketTerm mode (`pocketTermMode`, `-DPOCKETTERM=ON`).
