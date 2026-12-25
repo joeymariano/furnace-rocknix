@@ -124,6 +124,8 @@ void FurnaceGUI::updateGamepad() {
   // dialogs, the file browser and the normal screens are ImGui's: there, the
   // D-pad moves, B presses and A goes back
   ImGuiIO& io=ImGui::GetIO();
+  io.ConfigNavSwapGamepadButtons=true; // ImGui presses with SDL's A, which is A here too
+  io.ConfigNavCursorVisibleAlways=!arcHasGamepad(); // B works on the first press
   if (arcHasGamepad()) {
     io.ConfigFlags&=~ImGuiConfigFlags_NavEnableGamepad;
   } else {
