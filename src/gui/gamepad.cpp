@@ -21,23 +21,9 @@
 // button that's already held decides what the next one does.
 // All planned controls: tools/rocknix/genmddj-controls.md
 
-#include "gui.h"
+#include "arcTracker.h"
 #include "../ta-log.h"
 #include "imgui_impl_sdl2.h"
-
-// What the RG ARC-D's buttons are called in SDL. ROCKNIX presents the pad as
-// a DualSense, and swaps A and B on the way.
-enum ArcButtons {
-  ARC_A=SDL_CONTROLLER_BUTTON_B,
-  ARC_B=SDL_CONTROLLER_BUTTON_A,
-  ARC_C=SDL_CONTROLLER_BUTTON_RIGHTSTICK,
-  ARC_X=SDL_CONTROLLER_BUTTON_Y,
-  ARC_Y=SDL_CONTROLLER_BUTTON_X,
-  ARC_Z=SDL_CONTROLLER_BUTTON_LEFTSTICK,
-  ARC_START=SDL_CONTROLLER_BUTTON_START,
-  ARC_SELECT=SDL_CONTROLLER_BUTTON_BACK,
-  ARC_L1=SDL_CONTROLLER_BUTTON_LEFTSHOULDER
-};
 
 // GENMDDJ's timing: 16 frames, then every 4 (60 frames a second)
 static const Uint32 dpadRepeatDelay=267; // ms
@@ -80,6 +66,7 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
       gamepadHeld[ev.cbutton.button]=false;
       if (ev.cbutton.button==gamepadRepeatButton) gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID;
       if (ev.cbutton.button==ARC_B) arcStopNote();
+      if (ev.cbutton.button==ARC_C) gamepadReleaseC();
       break;
     case SDL_CONTROLLERAXISMOTION:
       if (ev.caxis.axis==SDL_CONTROLLER_AXIS_TRIGGERLEFT) {
@@ -102,10 +89,24 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
   }
 }
 
+// C twice, with nothing else in between, pastes. Using C to change pages or
+// to play doesn't count.
+void FurnaceGUI::gamepadReleaseC() {
+  if (!gamepadCAlone || !arcHasGamepad()) return;
+  const Uint32 now=SDL_GetTicks();
+  if (gamepadCTapAt!=0 && now-gamepadCTapAt<arcDoubleTapTime) {
+    gamepadCTapAt=0;
+    arcPaste();
+  } else {
+    gamepadCTapAt=now;
+  }
+}
+
 void FurnaceGUI::releaseGamepad() {
   memset(gamepadHeld,0,sizeof(gamepadHeld));
   gamepadL2Held=false;
   gamepadR2Held=false;
+  gamepadCAlone=false;
   gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID;
   arcStopNote();
 }
@@ -150,6 +151,9 @@ void FurnaceGUI::gamepadPress(int button) {
   if (gamepadHeld[ARC_SELECT] || gamepadHeld[ARC_L1]) return;
   if (!arcHasGamepad()) return;
 
+  gamepadCAlone=(button==ARC_C && !gamepadHeld[ARC_A] && !gamepadHeld[ARC_B] && !arcBlock);
+  if (button!=ARC_C) gamepadCTapAt=0;
+
   if (isDpad(button)) {
     gamepadRepeatButton=button;
     gamepadRepeatAt=SDL_GetTicks()+dpadRepeatDelay;
@@ -157,14 +161,27 @@ void FurnaceGUI::gamepadPress(int button) {
     return;
   }
 
+  if (arcBlock && gamepadPressInBlock(button)) return;
+
   switch (button) {
     case ARC_START:
-      arcPlayOrStop();
+      if (arcPage==ARC_PAGE_SONG && gamepadHeld[ARC_A]) {
+        arcRemoveSongRow();
+      } else if (arcPage==ARC_PAGE_SONG && gamepadHeld[ARC_C]) {
+        arcInsertSongRow();
+      } else {
+        arcPlayOrStop();
+      }
+      break;
+    case ARC_A:
+      if (gamepadHeld[ARC_B]) arcCopy(false);
       break;
     case ARC_B:
       if (gamepadHeld[ARC_C]) {
         arcPlayFromCursor();
-      } else if (!gamepadHeld[ARC_A]) { // A + B: block select, not made yet
+      } else if (gamepadHeld[ARC_A]) {
+        arcStartBlock();
+      } else {
         arcInsertOrPick();
       }
       break;
@@ -183,6 +200,22 @@ void FurnaceGUI::gamepadPress(int button) {
   }
 }
 
+// While a block is being marked, these three finish it.
+bool FurnaceGUI::gamepadPressInBlock(int button) {
+  switch (button) {
+    case ARC_B:
+      arcCopy(false);
+      return true;
+    case ARC_A:
+      arcCopy(true);
+      return true;
+    case ARC_C:
+      arcBlock=false;
+      return true;
+  }
+  return false;
+}
+
 void FurnaceGUI::gamepadDpad(int button) {
   if (!arcHasGamepad()) return;
 
@@ -194,7 +227,9 @@ void FurnaceGUI::gamepadDpad(int button) {
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: y=1; break;
   }
 
-  if (gamepadHeld[ARC_B]) {
+  if (arcBlock) {
+    arcMove(x,y);
+  } else if (gamepadHeld[ARC_B]) {
     arcChange(x,-y); // up is more
   } else if (gamepadHeld[ARC_C]) {
     arcChangePage(x,y);

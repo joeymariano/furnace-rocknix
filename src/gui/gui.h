@@ -1447,10 +1447,19 @@ struct OperationMask {
 enum ArcPages {
   ARC_PAGE_SONG=0,
   ARC_PAGE_PHRASE,
+  ARC_PAGE_INSTR,
+  ARC_PAGE_MACRO,
+  ARC_PAGE_PROJECT,
+  ARC_PAGE_FILES,
   ARC_PAGE_COUNT
 };
 
 struct ArcCanvas;
+struct ArcField;
+
+struct ArcRect {
+  int left, top, right, bottom;
+};
 
 // PocketTerm: a finger event waiting to be handed to ImGui (see
 // feedTouchToImGui in pocketterm.cpp)
@@ -1961,6 +1970,22 @@ class FurnaceGUI {
   Uint32 arcTapAt=0; // when B was last tapped, 0 if a double tap can't follow
   bool arcTapMadeRow=false; // that tap made the song longer
   FurnaceGUITexture* arcFontTex=NULL;
+  String arcMessage; // shown in the bottom line for a moment
+  Uint32 arcMessageUntil=0;
+  bool arcBlock=false; // marking a block, which started here:
+  int arcBlockColumn=0, arcBlockRow=0;
+  std::vector<std::vector<unsigned char>> arcSongClip; // copied pattern numbers
+  int arcFieldAt[ARC_PAGE_COUNT]={}; // the cursor on pages made of fields
+  int arcLetter=0; // the letter being changed in a name
+  bool arcInsChanged=false; // an undo step is due
+  int arcMacroColumn=0, arcMacroRow=0;
+  String arcFolder, arcNewName;
+  std::vector<String> arcFiles; // folders end with a slash
+  int arcFileRow=0, arcFilesAction=0;
+  bool arcFilesMenu=false;
+  Uint32 arcFileConfirmUntil=0; // B again before this: sure
+  bool gamepadCAlone=false; // C is down and nothing else was pressed since
+  Uint32 gamepadCTapAt=0; // when C was last tapped alone
   bool gamepadHeld[SDL_CONTROLLER_BUTTON_MAX]={};
   bool gamepadL2Held=false, gamepadR2Held=false;
   int gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID; // the D-pad direction being repeated
@@ -3465,7 +3490,7 @@ class FurnaceGUI {
   // The ARC-D pages (arcTracker.cpp)
   FurnaceGUITexture* arcFontTexture();
   void drawArcTracker();
-  void drawArcTitle(const ArcCanvas& c, const char* page, int number, const char* detail);
+  void drawArcTitle(const ArcCanvas& c, const char* page, const String& number, const String& detail);
   void drawArcHint(const ArcCanvas& c, const String& hint);
   void drawArcSideStrip(const ArcCanvas& c);
   void drawArcSong(const ArcCanvas& c);
@@ -3478,7 +3503,8 @@ class FurnaceGUI {
   void arcChangePage(int x, int y);
   void arcPlayOrStop();
   void arcPlayFromCursor();
-  void arcPlayNote();
+  void arcPlayNote(int ins, int note);
+  void arcPlayCell();
   void arcStopNote();
   void arcInsertOrPick();
   void arcChange(int small, int big);
@@ -3490,6 +3516,51 @@ class FurnaceGUI {
   short* arcRow();
   int arcInsertValue(int column);
   void arcRemember();
+  void arcWriteCell(int value);
+  void arcSay(const String& message);
+  void arcStartBlock();
+  ArcRect arcMarked();
+  bool arcInBlock(int column, int row);
+  void arcCopy(bool cut);
+  void arcPaste();
+  void arcRemoveSongRow();
+  void arcInsertSongRow();
+
+  // INSTR, MACRO, PROJECT and FILES (arcPages.cpp)
+  std::vector<ArcField> arcFields();
+  std::vector<ArcField> arcInstrFields();
+  std::vector<ArcField> arcProjectFields();
+  ArcField* arcCurrentField(std::vector<ArcField>& fields);
+  void drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields);
+  void arcMoveField(int x, int y);
+  void arcChangeField(int small, int big);
+  void arcChangeText(String& text, int across, int up);
+  void arcTapField();
+  void drawArcInstr(const ArcCanvas& c);
+  DivInstrument* arcInstrument();
+  void arcInstrumentChanged();
+  void arcRecordInstrumentUndo();
+  void arcNewInstrument();
+  void drawArcMacro(const ArcCanvas& c);
+  DivInstrumentMacro* arcCurrentMacro();
+  void arcMoveMacro(int x, int y);
+  void arcTapMacro();
+  void arcChangeMacro(int small, int big);
+  void arcCutMacro();
+  void drawArcProject(const ArcCanvas& c);
+  void drawArcFiles(const ArcCanvas& c);
+  void arcListFiles();
+  void arcMoveFiles(int y);
+  void arcChangeFileName(int small, int big);
+  void arcOpenFilesMenu();
+  void arcTapFiles();
+  bool arcOnNewFile();
+  bool arcFileConfirming();
+  String arcFileQuestion();
+  String arcFilePath();
+  void arcOpenSong();
+  void arcSaveSong();
+  void arcNewSong();
 
   // Their buttons (gamepad.cpp)
   void initGamepad();
@@ -3500,6 +3571,8 @@ class FurnaceGUI {
   bool dialogIsOpen();
   bool arcHasGamepad();
   void gamepadPress(int button);
+  bool gamepadPressInBlock(int button);
+  void gamepadReleaseC();
   void gamepadDpad(int button);
   void drawMobileSongContent();
   void drawMobileOtherContent();

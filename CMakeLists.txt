@@ -1126,6 +1126,7 @@ src/gui/editing.cpp
 src/gui/editControls.cpp
 src/gui/pocketterm.cpp
 src/gui/arcTracker.cpp
+src/gui/arcPages.cpp
 src/gui/gamepad.cpp
 src/gui/effectList.cpp
 src/gui/exportOptions.cpp

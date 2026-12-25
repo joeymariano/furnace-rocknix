@@ -58,7 +58,7 @@ ROCKNIX's InputPlumber presents the pad as a DualSense (`/usr/share/inputplumber
 | Z | left stick click |
 | L2 / R2 | triggers (an axis, not a button) |
 | D-pad, Start, Select, L1, R1 | the same names |
-| A, B, X, Y | the four face buttons: **check which is which by pressing them** |
+| A, B, X, Y | the same names (checked by pressing them, 2026-12-25) |
 
 ## Build order
 
