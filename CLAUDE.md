@@ -15,7 +15,7 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 - SSH: `root@RK3566.local` (192.168.1.41 on 2026-12-25), key auth works. **Never use `paste` there: on ROCKNIX it uploads its input to dpaste.com**
 - Buttons: ROCKNIX's InputPlumber shows them to programs as a DualSense gamepad. The raw device is `rg_arc_joypad` in ROCKNIX's `gamecontrollerdb.txt` (face buttons C and Z are mapped to the stick clicks)
 - Touch: Goodix chip on i2c-2, address 0x14. On 2026-12-25 it didn't answer at startup (`dmesg | grep Goodix`: I2C communication failure), so touch was off until a restart; Joey says it normally works
-- Speed: `jazzFusion.fur` (2 chips, 24 channels) plays with no audio dropouts; Furnace uses about 75% of one of the 4 cores
+- Speed: `jazzFusion.fur` (2 chips, 24 channels) breaks up badly at Furnace's default audio buffer (110 gaps in 6 s at 1024) and plays clean at `audioBufSize=4096`. That adds delay between pressing a note and hearing it: try 2048 once LSDJ entry works. `pw-top` does NOT show these dropouts; record the output and count silent gaps instead. The sound thread uses about half a core
 - ROCKNIX has an on-screen touch keyboard (`wvkbd-mobintl`, setting `rocknix.touchscreen-keyboard.enabled`, off); not tried with Furnace
 - Songs: `/storage/roms/furnace-songs` (copy of Joey's `~/Documents/Furnace`). Settings: `/storage/.config/furnace/furnace.cfg`, log: `/storage/roms/ports/furnace/run.log`
 

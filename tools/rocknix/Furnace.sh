@@ -10,6 +10,7 @@ CONFIG="$HOME/.config/furnace/furnace.cfg"
 
 # First start: Furnace's own file browser (ROCKNIX has no system one), opening
 # in the songs folder, no welcome page, and Joey's layout from the PocketTerm.
+# audioBufSize: with Furnace's usual 1024 the sound breaks up on this chip.
 if [ ! -f "$CONFIG" ]; then
   mkdir -p "$(dirname "$CONFIG")"
   cat > "$CONFIG" <<SETTINGS
@@ -21,6 +22,7 @@ fmLayout=5
 effectListOpen=0
 oscOpen=0
 volMeterOpen=0
+audioBufSize=4096
 SETTINGS
 fi
 
