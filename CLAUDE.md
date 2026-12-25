@@ -1,3 +1,33 @@
+# Furnace for the RG ARC-D
+
+Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tracker, for the **Anbernic RG ARC-D** running **ROCKNIX**. Started 2026-12-25 from the PocketTerm35 version (branch `pocketterm` of github.com/joeymariano/furnace-pocketTerm35), after that device broke.
+
+**Main goal: LSDJ-style note entry on the gamepad** (no keyboard on this device). Design: `tools/pocketterm/lsdj-entry.md`, written for the PocketTerm: there the buttons were keyboard keys, here they should be a real gamepad, so SDL game controller support is needed and A/B don't clash with typing.
+
+- Work on branch **`rgarcd`**. Remotes: `pocketterm35` (the old project), `upstream` (tildearrow/furnace). The GitHub repo for this one isn't created yet.
+- The screen is the same size as the PocketTerm's (640 x 480, touch), so its layouts are the starting point. The setting is still called PocketTerm mode (`pocketTermMode`, `-DPOCKETTERM=ON`).
+
+## Device facts
+
+- RK3566 (4x Cortex-A55, much slower than the Pi 5), 2 GB RAM, 4" 640 x 480 touchscreen (Joey: touch works well in ROCKNIX), D-pad, six face buttons, no analog sticks
+- ROCKNIX: Linux with the Sway compositor. Runs from the SD card; no compiler on it. **Joey wants to keep ROCKNIX and the games on it.** Android was wiped, and no backup was found on the Mac
+- Ports live in `/storage/roms/ports`
+- Unknown yet: address, what each button sends, speed with YM2612 songs, on-screen keyboard
+
+## Build
+
+`tools/rocknix/build.sh` builds on the Mac in a Debian container (Docker through Colima, which needs this folder mounted writable: `colima start --cpu 6 --memory 4 --mount ~/Documents/code/furnace-rgarcd:w`). The Mac has 8 GB RAM, so don't give Colima more than 4. Result: `build-rocknix/furnace`.
+
+## Next steps
+
+1. Furnace opening from the Ports menu, with sound and touch; copy Joey's `~/Documents/Furnace` (138 MB, songs and instruments) over.
+2. Capture what each button sends.
+3. LSDJ entry: place, change, cut, play first; then copy/paste, undo, effects and switching screens.
+
+---
+
+Everything below is from the PocketTerm35 project. Its design goals, ground rules and code map still apply; its device facts, deploy steps and status don't.
+
 # Furnace for PocketTerm35
 
 Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tracker, adapted for the **Waveshare PocketTerm35** (Raspberry Pi 5 handheld, small screen). The PocketTerm will be an **offline composing device**: no internet, nothing to do but write music.
