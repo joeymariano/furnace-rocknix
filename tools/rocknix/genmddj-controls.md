@@ -4,6 +4,8 @@
 
 Source: GENMDDJ v0.29's `MANUAL.md` (sections 2, 3 and 14) and `help.txt`, in Joey's copy at `~/src/genmddj` (upstream: github.com/little-scale/genmddj). Joey has uncommitted work there: read only.
 
+**2026-12-25, later:** these buttons now drive completely new pages, see `tracker-interface.md`. The screen map below is replaced by the one there.
+
 ## The idea
 
 The button you're **already holding** decides what the next one does, so nothing depends on pressing two at the same moment.

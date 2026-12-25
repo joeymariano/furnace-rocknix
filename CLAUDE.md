@@ -9,12 +9,12 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 
 ## Device facts
 
-- RK3566 (4x Cortex-A55, much slower than the Pi 5), 2 GB RAM, 4" 640 x 480 touchscreen (Joey: touch works well in ROCKNIX), D-pad, six face buttons, no analog sticks
+- RK3566 (4x Cortex-A55, much slower than the Pi 5), 2 GB RAM, 4" 640 x 480 touchscreen (touch is dead, see below), D-pad, six face buttons, no analog sticks
 - ROCKNIX: Linux with the Sway compositor. Runs from the SD card; no compiler on it. **Joey wants to keep ROCKNIX and the games on it.** Android was wiped, and no backup was found on the Mac
 - Ports live in `/storage/roms/ports`
 - SSH: `root@RK3566.local` (192.168.1.41 on 2026-12-25), key auth works. **Never use `paste` there: on ROCKNIX it uploads its input to dpaste.com**
 - Buttons: ROCKNIX's InputPlumber shows them to programs as a DualSense gamepad. The raw device is `rg_arc_joypad` in ROCKNIX's `gamecontrollerdb.txt` (face buttons C and Z are mapped to the stick clicks)
-- **Touch doesn't work (2026-12-25), also not after a restart.** ROCKNIX's device tree only has a Goodix chip (i2c-2, 0x14; reset gpio4-6, interrupt gpio4-9). Anbernic's own one (`~/Desktop/ANBERNIC/boot/dtb/rk3566-rg-arc.dtb`) also lists a Hynitron at 0x1a on the same pins. Neither address answers, even after toggling the reset line, so it isn't just the wrong driver. Not tried: a full power-off. Ask Joey whether touch ever worked in ROCKNIX or only in Android. **Until then the buttons must be able to do everything**
+- **Touch is dead (2026-12-25), most likely hardware.** It worked earlier in Anbernic's own Linux. Now neither possible chip (Goodix 0x14, Hynitron 0x1a; i2c-2, reset gpio4-6, interrupt gpio4-9) answers in ROCKNIX, nor with Anbernic's own kernel and drivers started from a card, nor while squeezing the case. Power and signal voltages match Anbernic's setup. Left to check: the touch cable inside. **The buttons must be able to do everything:** see `tools/rocknix/tracker-interface.md`
 - Speed: `jazzFusion.fur` (2 chips, 24 channels) breaks up badly at Furnace's default audio buffer (110 gaps in 6 s at 1024) and plays clean at `audioBufSize=4096`. That adds delay between pressing a note and hearing it: try 2048 once LSDJ entry works. `pw-top` does NOT show these dropouts; record the output and count silent gaps instead. The sound thread uses about half a core
 - ROCKNIX has an on-screen touch keyboard (`wvkbd-mobintl`, setting `rocknix.touchscreen-keyboard.enabled`, off); not tried with Furnace
 - Songs: `/storage/roms/furnace-songs` (copy of Joey's `~/Documents/Furnace`). Settings: `/storage/.config/furnace/furnace.cfg`, log: `/storage/roms/ports/furnace/run.log`
