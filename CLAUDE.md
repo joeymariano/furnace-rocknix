@@ -12,15 +12,20 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 - RK3566 (4x Cortex-A55, much slower than the Pi 5), 2 GB RAM, 4" 640 x 480 touchscreen (Joey: touch works well in ROCKNIX), D-pad, six face buttons, no analog sticks
 - ROCKNIX: Linux with the Sway compositor. Runs from the SD card; no compiler on it. **Joey wants to keep ROCKNIX and the games on it.** Android was wiped, and no backup was found on the Mac
 - Ports live in `/storage/roms/ports`
-- Unknown yet: address, what each button sends, speed with YM2612 songs, on-screen keyboard
+- SSH: `root@RK3566.local` (192.168.1.41 on 2026-12-25), key auth works. **Never use `paste` there: on ROCKNIX it uploads its input to dpaste.com**
+- Buttons: ROCKNIX's InputPlumber shows them to programs as a DualSense gamepad. The raw device is `rg_arc_joypad` in ROCKNIX's `gamecontrollerdb.txt` (face buttons C and Z are mapped to the stick clicks)
+- Touch: Goodix chip on i2c-2, address 0x14. On 2026-12-25 it didn't answer at startup (`dmesg | grep Goodix`: I2C communication failure), so touch was off until a restart; Joey says it normally works
+- Speed: `jazzFusion.fur` (2 chips, 24 channels) plays with no audio dropouts; Furnace uses about 75% of one of the 4 cores
+- ROCKNIX has an on-screen touch keyboard (`wvkbd-mobintl`, setting `rocknix.touchscreen-keyboard.enabled`, off); not tried with Furnace
+- Songs: `/storage/roms/furnace-songs` (copy of Joey's `~/Documents/Furnace`). Settings: `/storage/.config/furnace/furnace.cfg`, log: `/storage/roms/ports/furnace/run.log`
 
 ## Build
 
-`tools/rocknix/build.sh` builds on the Mac in a Debian container (Docker through Colima, which needs this folder mounted writable: `colima start --cpu 6 --memory 4 --mount ~/Documents/code/furnace-rgarcd:w`). The Mac has 8 GB RAM, so don't give Colima more than 4. Result: `build-rocknix/furnace`.
+`tools/rocknix/build.sh` builds on the Mac in a Debian container (Docker through Colima, which needs this folder mounted writable: `colima start --cpu 6 --memory 4 --mount ~/Documents/code/furnace-rgarcd:w`). The Mac has 8 GB RAM, so don't give Colima more than 4. Result: `build-rocknix/furnace`. Then `ARC_HOST=root@RK3566.local tools/rocknix/install.sh` copies it over (`--songs` for the songs too); it starts from Ports > Furnace.
 
 ## Next steps
 
-1. Furnace opening from the Ports menu, with sound and touch; copy Joey's `~/Documents/Furnace` (138 MB, songs and instruments) over.
+1. Done 2026-12-25: Furnace opens and plays a song, songs copied. Still to check with Joey: sound by ear, touch, opening from the Ports menu.
 2. Capture what each button sends.
 3. LSDJ entry: place, change, cut, play first; then copy/paste, undo, effects and switching screens.
 

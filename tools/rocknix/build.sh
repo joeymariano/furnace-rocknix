@@ -20,7 +20,7 @@ docker build --platform linux/arm64 -t "$IMAGE" "$HERE"
 # The build files live in a docker volume: much faster than the shared folder.
 docker run --rm --platform linux/arm64 \
   -v "$ROOT:/src:ro" -v "$ROOT/build-rocknix:/out" \
-  -v furnace-rocknix-cache:/work -e CCACHE_DIR=/work/ccache \
+  -v furnace-rocknix-trixie:/work -e CCACHE_DIR=/work/ccache \
   "$IMAGE" bash -euc '
     # SDL2 comes from ROCKNIX itself, which knows its own screen and buttons
     cmake -S /src -B /work/build -DCMAKE_BUILD_TYPE=Release \
