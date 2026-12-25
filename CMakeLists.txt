@@ -148,6 +148,7 @@ option(CONSOLE_SUBSYSTEM "Build Furnace with Console subsystem on Windows" OFF)
 option(FORCE_CODEVIEW "Force -gcodeview on MinGW GCC" OFF)
 option(FLATPAK_WORKAROUNDS "Enable Flatpak-specific workaround for system file picker" OFF)
 option(POCKETTERM "Start with settings for the Waveshare PocketTerm35 handheld (PocketTerm mode, mobile UI, full screen, bigger pattern font)" OFF)
+option(ARCD "Start with the button-driven pages for the Anbernic RG ARC-D (use with POCKETTERM)" OFF)
 option(NO_INTRO "Disable intro animation entirely" OFF)
 option(ORIG_NDS_CORE "Use original NDS emulation core (no acquireDirect)" OFF)
 if (APPLE)
@@ -179,6 +180,10 @@ endif()
 
 if (POCKETTERM)
   list(APPEND DEPENDENCIES_DEFINES "POCKETTERM")
+endif()
+
+if (ARCD)
+  list(APPEND DEPENDENCIES_DEFINES "ARCD")
 endif()
 
 set(DEPENDENCIES_COMPILE_OPTIONS "")
@@ -1120,6 +1125,8 @@ src/gui/doAction.cpp
 src/gui/editing.cpp
 src/gui/editControls.cpp
 src/gui/pocketterm.cpp
+src/gui/arcTracker.cpp
+src/gui/gamepad.cpp
 src/gui/effectList.cpp
 src/gui/exportOptions.cpp
 src/gui/findReplace.cpp

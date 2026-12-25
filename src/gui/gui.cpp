@@ -4691,6 +4691,7 @@ bool FurnaceGUI::loop() {
       WAKE_UP;
       // PocketTerm: taps that arrive as mouse clicks go through the touch queue
       if (!queueMouseAsTouch(ev)) ImGui_ImplSDL2_ProcessEvent(&ev);
+      processGamepadEvent(ev); // ARC-D pages
       processPoint(ev);
       if (!doThreadedInput) processEvent(&ev);
       switch (ev.type) {
@@ -5326,6 +5327,7 @@ bool FurnaceGUI::loop() {
       if (pendingLayoutImport==NULL) pendingLayoutImportStep=0;
     }
 
+    updateGamepad(); // ARC-D pages: held D-pad, dialogs
     feedTouchToImGui(); // PocketTerm: finger events, a step per frame
     rend->newFrame();
     ImGui_ImplSDL2_NewFrame();
@@ -5841,7 +5843,9 @@ bool FurnaceGUI::loop() {
     updateKeyHitPre();
     applyFingerSizeStyle(); // PocketTerm: finger-sized controls
 
-    if (mobileUI) {
+    if (arcTracker && !arcTrackerHidden) {
+      MEASURE(pattern,drawArcTracker());
+    } else if (mobileUI) {
       globalWinFlags=ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoBringToFrontOnFocus;
       //globalWinFlags=ImGuiWindowFlags_NoTitleBar;
       // scene handling goes here!
@@ -8680,6 +8684,7 @@ bool FurnaceGUI::init() {
     logE("could not initialize video! %s",SDL_GetError());
     return false;
   }
+  initGamepad(); // ARC-D pages
 
 #ifdef IS_MOBILE
   logD("initializing haptic...");
@@ -9335,6 +9340,7 @@ void FurnaceGUI::syncState() {
   fullScreen=e->getConfBool("fullScreen",GUI_FULLSCREEN_DEFAULT);
 #endif
   mobileUI=e->getConfBool("mobileUI",MOBILE_UI_DEFAULT);
+  arcTracker=e->getConfBool("arcTracker",GUI_ARC_TRACKER_DEFAULT);
   edit=e->getConfBool("edit",false);
   orderLock=e->getConfBool("orderLock",false);
   followOrders=e->getConfBool("followOrders",true);
@@ -9516,6 +9522,7 @@ void FurnaceGUI::commitState(DivConfig& conf) {
   conf.set("lockLayout",lockLayout);
   conf.set("fullScreen",fullScreen);
   conf.set("mobileUI",mobileUI);
+  conf.set("arcTracker",arcTracker);
   conf.set("edit",edit);
   conf.set("orderLock",orderLock);
   conf.set("followOrders",followOrders);

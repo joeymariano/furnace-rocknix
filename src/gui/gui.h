@@ -175,6 +175,13 @@ enum FurnaceGUIRenderBackend {
 #define GUI_BASIC_COLORS_DEFAULT true
 #endif
 
+// the ARC-D pages (arcTracker.cpp): on in an ARC-D build (cmake -DARCD=ON)
+#ifdef ARCD
+#define GUI_ARC_TRACKER_DEFAULT true
+#else
+#define GUI_ARC_TRACKER_DEFAULT false
+#endif
+
 #ifdef HAVE_MOMO
 #define ngettext momo_ngettext
 #endif
@@ -1436,6 +1443,15 @@ struct OperationMask {
     effectVal(true) {}
 };
 
+// The ARC-D pages (arcTracker.cpp)
+enum ArcPages {
+  ARC_PAGE_SONG=0,
+  ARC_PAGE_PHRASE,
+  ARC_PAGE_COUNT
+};
+
+struct ArcCanvas;
+
 // PocketTerm: a finger event waiting to be handed to ImGui (see
 // feedTouchToImGui in pocketterm.cpp)
 enum PocketTermTouchEventType {
@@ -1935,6 +1951,21 @@ class FurnaceGUI {
   bool sampleToolGroupWasSkipping=false;
   std::deque<PocketTermTouchEvent> touchQueue; // PocketTerm: finger events for ImGui
   bool touchQueuedDown=false; // last press/release put in touchQueue was a press
+  // The ARC-D pages (arcTracker.cpp) and their buttons (gamepad.cpp)
+  bool arcTracker=GUI_ARC_TRACKER_DEFAULT; // saved setting
+  bool arcTrackerHidden=false; // showing Furnace's normal screens for now
+  ArcPages arcPage=ARC_PAGE_SONG;
+  int arcSongRow=0; // SONG's cursor row; the channel is cursor.xCoarse
+  int arcLastNote=108, arcLastVolume=-1, arcLastEffect=0, arcLastEffectValue=0; // what B inserts; 108 is C-4
+  int arcNotePlaying=-1; // the note B is playing
+  Uint32 arcTapAt=0; // when B was last tapped, 0 if a double tap can't follow
+  bool arcTapMadeRow=false; // that tap made the song longer
+  FurnaceGUITexture* arcFontTex=NULL;
+  bool gamepadHeld[SDL_CONTROLLER_BUTTON_MAX]={};
+  bool gamepadL2Held=false, gamepadR2Held=false;
+  int gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID; // the D-pad direction being repeated
+  Uint32 gamepadRepeatAt=0;
+
   bool chipPickerInWindowOpen=false; // PocketTerm: chip list open under Chips' + button
   ImVec2 mobileEditButtonPos, mobileEditButtonSize;
   const int* curSysSection;
@@ -3430,6 +3461,46 @@ class FurnaceGUI {
   void centerTextInListRow();
   void selectMobileScene(FurnaceGUIMobileScenes scene);
   void drawPocketTermSceneButtons(const ImVec2& buttonSize);
+
+  // The ARC-D pages (arcTracker.cpp)
+  FurnaceGUITexture* arcFontTexture();
+  void drawArcTracker();
+  void drawArcTitle(const ArcCanvas& c, const char* page, int number, const char* detail);
+  void drawArcHint(const ArcCanvas& c, const String& hint);
+  void drawArcSideStrip(const ArcCanvas& c);
+  void drawArcSong(const ArcCanvas& c);
+  void drawArcPhrase(const ArcCanvas& c);
+  String arcPhraseHint(const short* row);
+  void arcKeepCursorInSong();
+  void arcSelectCursor();
+  void arcMove(int x, int y);
+  void arcFlip(int x, int y);
+  void arcChangePage(int x, int y);
+  void arcPlayOrStop();
+  void arcPlayFromCursor();
+  void arcPlayNote();
+  void arcStopNote();
+  void arcInsertOrPick();
+  void arcChange(int small, int big);
+  void arcCut();
+  void arcSetOrder(int pattern);
+  int arcUnusedPattern();
+  void arcTapSong();
+  void arcTapPhrase();
+  short* arcRow();
+  int arcInsertValue(int column);
+  void arcRemember();
+
+  // Their buttons (gamepad.cpp)
+  void initGamepad();
+  void processGamepadEvent(const SDL_Event& ev);
+  void releaseGamepad();
+  void gamepadTrigger(bool& held, int value, int action);
+  void updateGamepad();
+  bool dialogIsOpen();
+  bool arcHasGamepad();
+  void gamepadPress(int button);
+  void gamepadDpad(int button);
   void drawMobileSongContent();
   void drawMobileOtherContent();
   void drawMenuScene();

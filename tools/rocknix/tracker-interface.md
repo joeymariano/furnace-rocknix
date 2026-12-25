@@ -55,3 +55,26 @@ Source: the LSDJ 9.2.6 manual. LSDJ is closed source, so this copies how it beha
 3. INSTR for FM, then the PSG instruments.
 4. FILES: open, save, new. Until then: keyboard or mouse.
 5. Project, macros, samples, waves, mixer.
+
+## Status
+
+**Step 1 is built and installed (2026-12-25):** SONG and PHRASE pages, the side
+strip, moving, placing, changing, cutting, cloning, undo/redo (L2/R2),
+mute/solo/clear (X/Y/Z), play/stop. Code: `src/gui/arcTracker.cpp` (pages),
+`src/gui/gamepad.cpp` (buttons), `src/gui/arcFont.h` (font). On in builds with
+`-DARCD=ON`, otherwise off; saved as `arcTracker` in `furnace.cfg`. F1 on a
+keyboard switches to Furnace's normal screens and back.
+
+Tested with a pretend controller and screenshots, and by recording a song
+playing (no gaps). Still to check: Joey's own hands on the real buttons.
+
+**Next: FILES (open, save, new).** Until then a song can only be opened or
+named with a keyboard. It matters more than expected:
+
+- ROCKNIX's quit shortcut (L1+Select+Start) force-closes a program 5 seconds
+  after asking it to stop, so "save before quitting?" can't be relied on.
+- Furnace backs up unsaved changes every 30 seconds to
+  `/storage/.config/furnace/backups`.
+
+A new song has no instruments yet, so notes play Furnace's built-in FM sound
+until the INSTR page exists.
