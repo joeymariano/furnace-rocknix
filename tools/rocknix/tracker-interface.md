@@ -27,7 +27,9 @@ There is no CHAIN page: Furnace has nothing between orders and patterns. Pattern
 
 ## Buttons
 
-GENMDDJ's, as listed in `genmddj-controls.md`.
+All listed in `genmddj-controls.md`. In these notes and in code comments, "B + C" means:
+hold B, then tap C. The first one is always the one held. On screen it's written out
+("HOLD B, TAP C"), because the other way around does something else.
 
 ## Polish taken from LSDJ
 
@@ -36,8 +38,8 @@ Source: the LSDJ 9.2.6 manual. LSDJ is closed source, so this copies how it beha
 - The cursor moves and values change on the press, never on the release.
 - Adjustable key delay and repeat (LSDJ: Project page). Start with GENMDDJ's 16 and 4 frames.
 - Prelisten: hear notes and instruments while entering them.
-- With a block marked, change every value in it at once (LSDJ: A + D-pad; here B + D-pad would copy the block, so the exact buttons are still to be decided).
-- Quick-mark a whole column, then the whole page, by tapping again.
+- Not built yet: with a block marked, change every value in it at once (LSDJ: A + D-pad; here B + D-pad would copy the block, so the exact buttons are still to be decided).
+- Not built yet: quick-mark a whole column, then the whole page, by tapping again.
 - Screens follow the cursor: from a pattern number to that pattern, from a note to its instrument.
 - Help on the page itself: the bottom line explains the field under the cursor.
 
@@ -46,15 +48,6 @@ Source: the LSDJ 9.2.6 manual. LSDJ is closed source, so this copies how it beha
 - Own files in `src/gui/`, with short hooks in `gui.cpp`. A setting turns it on; Furnace's normal screens stay available with a keyboard or mouse for anything the new pages don't cover yet.
 - One small grid drawer (character, color, background) that every page uses.
 - Pages only describe their fields; moving, editing, repeat, copy and undo are shared code.
-- `src/gui/gamepad.cpp` is an unfinished first draft, never compiled. Its note preview is wrong: the engine takes notes counted as in the pattern (C-0 = 60), so don't subtract 60.
-
-## Build order
-
-1. Grid drawer, side strip, SONG and PHRASE with moving, placing, changing, playing.
-2. Copy, cut, paste, blocks, clone, undo, mute and solo.
-3. INSTR for FM, then the PSG instruments.
-4. FILES: open, save, new. Until then: keyboard or mouse.
-5. Project, macros, samples, waves, mixer.
 
 ## Status (2026-12-25)
 
@@ -97,9 +90,14 @@ labels for A/B and X/Y are the wrong way around: don't trust them.
 Different from GENMDDJ, because Furnace is:
 
 - Hold B, tap C twice on a note: OFF (Furnace needs it to end a note).
-- SONG: A + Start removes a row, C + Start repeats it, for all channels. A
-  pattern number can't be empty, so B + C puts the next unused, empty pattern there.
-- MACRO instead of TABLE: B adds steps, B twice sets the loop, B + C ends it.
+- SONG: a pattern number can't be empty, so B + C puts the next unused, empty
+  pattern there, and a block can't be cut. A + Start takes out the block or number
+  and closes up those channels (GENMDDJ only closes gaps that are already empty);
+  C + Start inserts what was copied and moves those channels down. Empty patterns
+  fill what that leaves open at the end of the song. Mark every channel for whole rows.
+- L2 and R2 only work on SONG, PHRASE, INSTR, MACRO and SAMPLE: Furnace can't undo
+  the rest, and would undo the last note instead.
+- MACRO instead of TABLE: B adds steps, B twice sets or removes the loop, B + C ends it.
 - GROOVE: the first column is the song's own speed, which Furnace treats as a
   groove. Only the last groove can be removed: effect 09 counts on the numbers.
 - Samples play on FM6. KIT on SAMPLE puts every sample on its own note from C-4 up.

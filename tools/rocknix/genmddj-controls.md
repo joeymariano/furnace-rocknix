@@ -1,10 +1,8 @@
 # Button controls for the RG ARC-D, modelled on GENMDDJ
 
-**Status (2026-12-25): design, not built.** Joey chose GENMDDJ as the model because the ARC-D is a Sega pad (A B C / X Y Z). This replaces the control table in `tools/pocketterm/lsdj-entry.md`; that file's list of Furnace functions to reuse still helps.
+**Built, and checked against the code and by pressing every one (2026-12-25).** Joey chose GENMDDJ as the model because the ARC-D is a Sega pad (A B C / X Y Z). The code is `src/gui/gamepad.cpp`; the pages are in `tracker-interface.md`. This replaces the control table in `tools/pocketterm/lsdj-entry.md`.
 
 Source: GENMDDJ v0.29's `MANUAL.md` (sections 2, 3 and 14) and `help.txt`, in Joey's copy at `~/src/genmddj` (upstream: github.com/little-scale/genmddj). Joey has uncommitted work there: read only.
-
-**2026-12-25, later:** these buttons now drive completely new pages, see `tracker-interface.md`. The screen map below is replaced by the one there.
 
 ## The idea
 
@@ -17,36 +15,56 @@ The button you're **already holding** decides what the next one does, so nothing
 
 ## Controls
 
-| Buttons | GENMDDJ | In Furnace |
+"B + C" means: hold B, then tap C. A double tap has to come within 350 ms.
+
+**Every page**
+
+| Buttons | Does | GENMDDJ |
 |---|---|---|
 | D-pad | Move the cursor | Same |
-| B tap | Insert the last value; on a note, listen to it | Same |
-| B hold + left/right | Value -1 / +1 (a semitone) | Same |
-| B hold + up/down | Value +/-16 (an octave) | Same |
-| B hold, tap A | Copy | Same |
-| B hold, tap C | Cut (the next B tap inserts it again) | Same |
-| B twice, on a chain/phrase number | Empty: new one. Filled: clone it | On Orders: new pattern / clone the pattern |
-| A hold + left/right | Previous / next channel | Same |
-| A hold + up/down | Previous / next phrase | Previous / next order |
-| A hold, tap B | Block select: D-pad stretches, B copies, A cuts, C cancels | Same |
-| C hold + D-pad | Change screen | Same, map below |
-| C twice | Paste | Same |
-| C hold, tap B | Play from here | Play from the cursor |
-| Start | Play / stop; on SONG, from the cursor's row | Same; on Orders, from the cursor's row |
-| X / Y / Z | Mute / solo / clear all mutes and solos | Same |
-| A or C hold, tap Start | SONG only, experimental: close / open a gap | Later: remove / add an order |
+| B | Put in the last value; on a note or instrument, listen; press a button | Same |
+| B + left/right | Value -1 / +1 (a note: a semitone) | Same |
+| B + up/down | Value + / - 16 (a note: an octave) | Same |
+| C + D-pad | Another page | Same, other map |
+| C + B | Play from here (PHRASE: from this row). FILES: menu, or back | Same |
+| Start | Play / stop. On SONG from the cursor's row, elsewhere from the start of the pattern | Same |
+| X / Y / Z | Mute / solo / everything on, for the cursor's channel | Same |
+| L2 / R2 | Undo / redo, on SONG, PHRASE, INSTR, MACRO and SAMPLE | None |
 
-Not in GENMDDJ (its pad doesn't have these buttons), proposed: **L2 = undo, R2 = redo**. Leave Select, L1 and R1 alone: ROCKNIX uses Select, Start and L1 for its shortcuts, and L1 + Select + Start closes the program.
+**A + D-pad**
 
-## Screen map (C + D-pad), proposed
+| Page | Left/right | Up/down |
+|---|---|---|
+| SONG | Channel | 16 rows |
+| PHRASE | Channel | The pattern before or after it in the song |
+| INSTR, SAMPLE, WAVE | Another one | Another one |
+| MACRO | Instrument | 16 rows |
+| FILES | | 16 rows |
+| HELP | Effects or buttons | 16 rows |
 
-GENMDDJ keeps its main row as song > chain > phrase > instrument. Furnace has no chains, so:
+**SONG and PHRASE**
 
-```
-  Song      Chips      Wave
-  Orders    Pattern    Ins      Sample
-  Other     Channels   Mixer
-```
+| Buttons | SONG | PHRASE | GENMDDJ |
+|---|---|---|---|
+| B + A | Copy | Copy | Same |
+| C, C | Paste over | Paste over | Same |
+| A + B | Mark a block: D-pad stretches, B copies, C cancels | Same, and A cuts | Same; A cuts on SONG too |
+| B + C | A new, empty pattern | Cut; C again on a note: OFF | Cut |
+| B, B | Clone the pattern | | Same |
+| A + Start | Take out the number or block, close up those channels | | Only closes empty gaps |
+| C + Start | Insert what was copied, move those channels down | | Same |
+
+**Other pages**
+
+| Page | B | B, B | B + C |
+|---|---|---|---|
+| MACRO | Add steps | Loop from here, or no loop | End before this step |
+| GROOVE | New groove, add rows | The song uses this groove | End before this row; first row: remove the last groove |
+| WAVE, on a step | Listen | | A ready-made shape, another each time |
+
+Select, L1 and R1 do nothing here. ROCKNIX uses L1 + a face button (screenshot, MangoHud, game guide), and L1 + Select + Start closes the program.
+
+In Furnace's normal screens and in dialogs, the D-pad moves, B presses and A goes back. In the normal screens R2 opens the menu, and L2 + R2 comes back.
 
 ## How the buttons arrive
 
@@ -59,12 +77,3 @@ ROCKNIX's InputPlumber presents the pad as a DualSense (`/usr/share/inputplumber
 | L2 / R2 | triggers (an axis, not a button) |
 | D-pad, Start, Select, L1, R1 | the same names |
 | A, B, X, Y | the same names (checked by pressing them, 2026-12-25) |
-
-## Build order
-
-1. Gamepad support (`SDL_INIT_GAMECONTROLLER`), Start, D-pad, B tap and B + D-pad on the Pattern screen.
-2. Cut, copy, paste, block select, A + D-pad, X / Y / Z, undo.
-3. C + D-pad screen map; Orders with new / clone.
-4. The Ins screen: moving between and editing FM values with B + D-pad.
-
-New code goes in its own file, `src/gui/gamepad.cpp`, with short hooks in the event loop. Always on when a gamepad is connected and PocketTerm mode is on; the Select + Start switch from the PocketTerm plan is dropped.
