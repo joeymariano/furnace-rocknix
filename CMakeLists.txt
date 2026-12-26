@@ -1128,6 +1128,7 @@ src/gui/rocknix.cpp
 src/gui/arcTracker.cpp
 src/gui/arcPages.cpp
 src/gui/arcFiles.cpp
+src/gui/arcMenus.cpp
 src/gui/arcSounds.cpp
 src/gui/arcTools.cpp
 src/gui/gamepad.cpp

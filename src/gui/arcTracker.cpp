@@ -24,6 +24,7 @@
 //   SONG    the orders: a pattern number per channel
 //   PHRASE  one channel's pattern
 //   arcPages.cpp   INSTR, MACRO, PROJECT
+//   arcMenus.cpp   closing Furnace, warnings and errors
 //   arcFiles.cpp   FILES: songs, sample files, backups, exporting
 //   arcSounds.cpp  SAMPLE, WAVE
 //   arcTools.cpp   GROOVE, HELP, OPTIONS, SCOPE
@@ -165,7 +166,7 @@ void FurnaceGUI::drawArcTracker() {
     (this->*page.draw)(c);
     arcRecordInstrumentUndo();
     drawArcSideStrip(c);
-    if (arcCloseMenu) drawArcCloseMenu(c);
+    if (arcMenuIsOpen()) drawArcMenu(c);
   }
   ImGui::End();
   ImGui::PopStyleColor();

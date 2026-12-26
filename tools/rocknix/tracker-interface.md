@@ -68,7 +68,8 @@ Screen map (C + D-pad):
 | `src/gui/arcTracker.h` | Button names, colors, drawing on the grid, fields, shared helpers |
 | `src/gui/arcTracker.cpp` | SONG, PHRASE, the table of pages (`arcPageSpec`), blocks, playing |
 | `src/gui/arcPages.cpp` | INSTR, MACRO, PROJECT, and what all pages made of fields share |
-| `src/gui/arcFiles.cpp` | FILES: songs, sample files, backups, WAV and VGM |
+| `src/gui/arcFiles.cpp` | FILES: songs (open, save, rename...), sample files, backups, WAV and VGM |
+| `src/gui/arcMenus.cpp` | menus over a page: closing Furnace, Furnace's warnings and errors, WAV progress. Up/down, B chooses, A goes back |
 | `src/gui/arcSounds.cpp` | SAMPLE, WAVE |
 | `src/gui/arcTools.cpp` | GROOVE, HELP, OPTIONS, SCOPE |
 | `src/gui/gamepad.cpp` | Which button does what |

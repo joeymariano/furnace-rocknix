@@ -92,7 +92,7 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
 // C twice, with nothing else in between, pastes. Using C to change pages or
 // to play doesn't count.
 void FurnaceGUI::gamepadReleaseC() {
-  if (!gamepadCAlone || !arcHasGamepad() || arcCloseMenu) return;
+  if (!gamepadCAlone || !arcHasGamepad() || arcMenuIsOpen()) return;
   const Uint32 now=SDL_GetTicks();
   if (gamepadCTapAt!=0 && now-gamepadCTapAt<arcDoubleTapTime) {
     gamepadCTapAt=0;
@@ -112,7 +112,7 @@ void FurnaceGUI::releaseGamepad() {
 }
 
 void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
-  if (arcCloseMenu) return;
+  if (arcMenuIsOpen()) return;
   const bool pressed=(value>=triggerPressedAt);
   if (pressed && !held && arcHasGamepad()) {
     // elsewhere it would undo the last note, out of sight
@@ -187,8 +187,8 @@ void FurnaceGUI::gamepadPress(int button) {
   // Select and L1 start ROCKNIX's own shortcuts (volume, quit...)
   if (gamepadHeld[ARC_SELECT] || gamepadHeld[ARC_L1]) return;
   if (!arcHasGamepad()) return;
-  if (arcCloseMenu) {
-    arcPressInCloseMenu(button);
+  if (arcMenuIsOpen()) {
+    arcPressInMenu(button);
     return;
   }
 

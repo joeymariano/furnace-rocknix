@@ -30,8 +30,10 @@ fi
 
 cd "$DIR" || exit 1
 
-# Runs after every save. Low priority: the music comes first. setsid: ROCKNIX
-# stops whatever Furnace started when it closes, even a copy that isn't finished.
-export FURNACE_AFTER_SAVE="setsid nice -n 19 ionice -c 3 $DIR/backup-songs.sh"
+# Runs after every save. Low priority: the music comes first. systemd-run:
+# ROCKNIX stops whatever a game started when the game closes, and that would cut
+# off the copy of "save and close".
+export FURNACE_AFTER_SAVE="systemd-run --quiet --collect --setenv=HOME=$HOME \
+  --property=Nice=19 --property=IOSchedulingClass=idle $DIR/backup-songs.sh"
 
 ./furnace "$@" > "$DIR/run.log" 2>&1

@@ -20,10 +20,8 @@
 // The ARC-D's FILES page (see arcTracker.cpp). It lists one kind of file:
 //
 //   songs     open, save, new, export; reached from the screen map
-//   samples   sounds to add to the song; reached from SAMPLE's LOAD
+//   samples   sounds to add to the song; reached from SAMPLE's ADD
 //   backups   what Furnace saves by itself every 30 seconds; in the songs menu
-//
-// and the menu of the F button: save and close Furnace.
 
 #include "arcTracker.h"
 #include "../fileutils.h"
@@ -45,6 +43,7 @@ struct FileAction {
 static const FileAction fileActions[]={
   {"OPEN","B: OPEN THIS SONG"},
   {"SAVE","B: SAVE YOUR SONG HERE"},
+  {"RENAME","B: CHANGE THIS SONG'S NAME"},
   {"NEW","B: START AN EMPTY SONG"},
   {"WAV","B: EXPORT YOUR SONG TO LISTEN TO"},
   {"VGM","B: EXPORT YOUR SONG FOR REAL CHIPS"},
@@ -54,6 +53,7 @@ static const FileAction fileActions[]={
 enum FileActions {
   FILE_OPEN=0,
   FILE_SAVE,
+  FILE_RENAME,
   FILE_NEW,
   FILE_WAV,
   FILE_VGM,
@@ -151,11 +151,19 @@ void FurnaceGUI::arcListFiles() {
     if (folder+arcFiles[i]==curFileName) arcFileRow=i;
   }
   arcFilesMenu=false;
+  arcRenaming=false;
   arcClearMessage();
 }
 
 bool FurnaceGUI::arcOnNewFile() {
   return arcFileRow>=(int)arcFiles.size();
+}
+
+// The name being typed under the cursor: a new song's, or a song's new one.
+String* FurnaceGUI::arcTypedName() {
+  if (arcFileKind!=ARC_FILES_SONGS) return NULL;
+  if (arcRenaming) return &arcRename;
+  return arcOnNewFile()?&arcNewName:NULL;
 }
 
 int FurnaceGUI::arcFileRowCount() {
@@ -172,6 +180,7 @@ String FurnaceGUI::arcFileLabel(const String& name) {
 
 String FurnaceGUI::arcFilesHint() {
   if (arcFilesMenu) return fileActions[arcFilesAction].hint;
+  if (arcRenaming) return "HOLD B: CHANGE  HOLD C, TAP B: DONE";
   if (arcFiles.empty() && arcFileKind!=ARC_FILES_SONGS) return "NOTHING HERE  HOLD C, TAP B: BACK";
   if (!arcOnNewFile() && isFolder(arcFiles[arcFileRow])) return "B: OPEN FOLDER";
   switch (arcFileKind) {
@@ -192,23 +201,27 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
   for (int line=0; line<listRows && firstRow+line<arcFileRowCount(); line++) {
     const int row=firstRow+line, y=(listTop+line)*cell;
     const bool selected=(row==arcFileRow);
-    if (row<(int)arcFiles.size()) {
+    if (row<(int)arcFiles.size() && !(selected && arcRenaming)) {
       const String& name=arcFiles[row];
       const bool isOpen=(folder+name==curFileName);
       c.value(2*cell,y,arcFileLabel(name).c_str(),
         isFolder(name)?arcColors.purple:(isOpen?arcColors.green:arcColors.text),selected);
       continue;
     }
-    // the new slot: its name is typed letter by letter
-    c.text(2*cell,y,arcNewName.empty()?"(NEW FILE)":arcNewName.c_str(),arcNewName.empty()?arcColors.dim:arcColors.yellow);
+    // a name that's typed letter by letter
+    const bool isRename=(row<(int)arcFiles.size());
+    const String& typed=isRename?arcRename:arcNewName;
+    const String placeholder=isRename?"":"(NEW FILE)";
+    c.text(2*cell,y,(typed.empty()?placeholder:typed).c_str(),typed.empty()?arcColors.dim:arcColors.yellow);
     if (selected) {
-      const String letter=(arcLetter<(int)arcNewName.size())?arcNewName.substr(arcLetter,1):(arcNewName.empty()?"(":" ");
+      const String letter=(arcLetter<(int)typed.size())?typed.substr(arcLetter,1):(placeholder!="" && typed.empty()?"(":" ");
       c.value((2+arcLetter)*cell,y,letter.c_str(),arcColors.yellow,true);
     }
   }
 
   if (arcFilesMenu) drawArcFilesMenu(c);
   if (arcExported!="" && !e->isExporting()) {
+    e->finishAudioFile();
     const bool whole=(curProgress>0.95f); // the last progress seen, or where Abort was pressed
     arcSay(whole?(arcExported+" IS IN THIS FOLDER"):"STOPPED EARLY: THE WAV IS NOT WHOLE");
     arcExported="";
@@ -216,16 +229,9 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
   drawArcHint(c,arcFilesHint());
 }
 
-// Around lines of text that start at x, y; width in characters.
-static void drawMenuBox(const ArcCanvas& c, int x, int y, int columns, int lines) {
-  const int width=columns*cell, height=lines*2*cell+4;
-  c.box(x-4,y-4,width,height,arcColors.purple);
-  c.box(x-3,y-3,width-2,height-2,arcColors.panel);
-}
-
 void FurnaceGUI::drawArcFilesMenu(const ArcCanvas& c) {
   const int x=24*cell, y=8*cell;
-  drawMenuBox(c,x,y,9,FILE_ACTION_COUNT);
+  arcDrawBox(c,x,y,9*cell,FILE_ACTION_COUNT*2*cell);
   for (int i=0; i<FILE_ACTION_COUNT; i++) {
     c.value(x+4,y+4+i*2*cell,fileActions[i].label,arcColors.text,i==arcFilesAction);
   }
@@ -240,14 +246,24 @@ void FurnaceGUI::arcMoveFiles(int y) {
   }
   arcFileRow=arcClamp(arcFileRow+y,arcFileRowCount()-1);
   arcLetter=0;
+  if (arcRenaming && y!=0) {
+    arcRenaming=false;
+    arcSay("NAME NOT CHANGED");
+  }
 }
 
 void FurnaceGUI::arcChangeFileName(int small, int big) {
-  if (!arcFilesMenu && arcFileKind==ARC_FILES_SONGS && arcOnNewFile()) arcChangeText(arcNewName,small,big);
+  String* name=arcTypedName();
+  if (!arcFilesMenu && name!=NULL) arcChangeText(*name,small,big);
 }
 
-// C + B: the menu for songs, or back to where the other lists were opened from
+// C + B: the menu for songs, or back to where the other lists were opened from.
+// While renaming, the new name is done.
 void FurnaceGUI::arcOpenFilesMenu() {
+  if (arcRenaming) {
+    arcFinishRename();
+    return;
+  }
   if (arcFileKind==ARC_FILES_BACKUPS) {
     arcShowFiles(ARC_FILES_SONGS);
     return;
@@ -274,6 +290,7 @@ String FurnaceGUI::arcFileQuestion() {
         return fileExists(arcExportPath(".wav").c_str())==1?"REPLACE THE LAST WAV? B: SURE":"";
       case FILE_VGM:
         return fileExists(arcExportPath(".vgm").c_str())==1?"REPLACE THE LAST VGM? B: SURE":"";
+      case FILE_RENAME:
       case FILE_BACKUPS:
       case FILE_CLOSE:
         return "";
@@ -291,7 +308,7 @@ bool FurnaceGUI::arcFileSure() {
 void FurnaceGUI::arcTapFiles() {
   const bool onFolder=!arcOnNewFile() && isFolder(arcFiles[arcFileRow]);
   if (!arcFilesMenu) {
-    if (arcOnNewFile()) return;
+    if (arcTypedName()!=NULL) return; // B is held to change letters
     if (onFolder) {
       arcOpenFolder(arcFiles[arcFileRow]);
     } else if (arcFileKind==ARC_FILES_SAMPLES) {
@@ -302,7 +319,7 @@ void FurnaceGUI::arcTapFiles() {
     return;
   }
 
-  if (onFolder && (arcFilesAction==FILE_OPEN || arcFilesAction==FILE_SAVE)) {
+  if (onFolder && (arcFilesAction==FILE_OPEN || arcFilesAction==FILE_SAVE || arcFilesAction==FILE_RENAME)) {
     arcSay("THAT'S A FOLDER");
     return;
   }
@@ -312,6 +329,7 @@ void FurnaceGUI::arcTapFiles() {
   switch (arcFilesAction) {
     case FILE_OPEN: arcOpenSong(); break;
     case FILE_SAVE: arcSaveSong(); break;
+    case FILE_RENAME: arcStartRename(); break;
     case FILE_NEW: arcNewSong(); break;
     case FILE_WAV: arcExportWav(); break;
     case FILE_VGM: arcExportVGM(); break;
@@ -367,14 +385,12 @@ void FurnaceGUI::arcOpenSong() {
   arcSay("OPENED");
 }
 
-// Furnace.sh sets this command: it copies the songs to the second card. It runs
-// in the background, so saving doesn't wait for it.
+// Furnace.sh sets this command. It only starts the copy to the second card, so
+// saving doesn't wait for it.
 static void runAfterSave() {
-#ifndef _WIN32
   const char* command=getenv("FURNACE_AFTER_SAVE");
   if (command==NULL) return;
-  if (system((String(command)+" &").c_str())!=0) logW("could not run %s",command);
-#endif
+  if (system(command)!=0) logW("could not run %s",command);
 }
 
 bool FurnaceGUI::arcSaveTo(const String& path) {
@@ -399,6 +415,44 @@ void FurnaceGUI::arcSaveSong() {
   arcSay("SAVED");
 }
 
+void FurnaceGUI::arcStartRename() {
+  if (arcOnNewFile()) {
+    arcSay("PICK A SONG FIRST");
+    return;
+  }
+  arcRename=baseName(arcFiles[arcFileRow]);
+  arcLetter=0;
+  arcRenaming=true;
+}
+
+void FurnaceGUI::arcFinishRename() {
+  const String oldPath=arcFilePath();
+  const String newName=arcRename+oldPath.substr(oldPath.rfind('.'));
+  const String newPath=arcFilesFolder()+newName;
+  if (arcRename.empty()) {
+    arcSay("IT NEEDS A NAME");
+    return;
+  }
+  if (newPath!=oldPath) {
+    if (fileExists(newPath.c_str())!=0) {
+      arcSay("THAT NAME IS TAKEN");
+      return;
+    }
+    if (rename(oldPath.c_str(),newPath.c_str())!=0) {
+      arcSay("COULD NOT RENAME IT");
+      return;
+    }
+    if (curFileName==oldPath) curFileName=newPath;
+    runAfterSave();
+  }
+  arcListFiles();
+  for (size_t i=0; i<arcFiles.size(); i++) {
+    if (arcFiles[i]==newName) arcFileRow=i;
+  }
+  arcLetter=0;
+  arcSay(newPath==oldPath?"NAME NOT CHANGED":"RENAMED");
+}
+
 void FurnaceGUI::arcNewSong() {
   e->createNewFromDefaults();
   load(""); // without a file, this only resets the editor
@@ -415,97 +469,6 @@ void FurnaceGUI::arcOpenBackup() {
   }
   arcSongRow=0;
   arcShowFiles(ARC_FILES_SONGS); // on the new slot, to save it as a song
-}
-
-// --- closing Furnace ------------------------------------------------------------------
-
-static const int closeMenuX=8, closeMenuY=10; // in characters
-
-// What can be done now, from top to bottom.
-std::vector<ArcField> FurnaceGUI::arcCloseChoices() {
-  std::vector<ArcField> choices;
-  const auto add=[&](const char* label, const char* hint, const std::function<void()>& press) {
-    const int y=closeMenuY+2*((int)choices.size()+1); // the first line is the question
-    choices.push_back(arcButtonField(label,closeMenuX+1,y,hint,press));
-  };
-  const auto close=[this]() {
-    quit=true;
-  };
-  if (modified) {
-    add("SAVE AND CLOSE",arcSavesAsNewFile()?"B: SAVE AS A NEW FILE, THEN CLOSE":"B: SAVE THIS SONG, THEN CLOSE",[this]() {
-      arcSaveAndClose();
-    });
-    add("CLOSE, DON'T SAVE","B: CLOSE WITHOUT YOUR LAST CHANGES",close);
-  } else {
-    add("CLOSE","B: CLOSE FURNACE",close);
-  }
-  add("KEEP WORKING","B: BACK TO YOUR SONG",[this]() {
-    arcCloseMenu=false;
-  });
-  return choices;
-}
-
-void FurnaceGUI::drawArcCloseMenu(const ArcCanvas& c) {
-  const std::vector<ArcField> choices=arcCloseChoices();
-  arcCloseChoice=arcClamp(arcCloseChoice,(int)choices.size()-1);
-  drawMenuBox(c,closeMenuX*cell,closeMenuY*cell,20,(int)choices.size()+1);
-  c.text((closeMenuX+1)*cell,closeMenuY*cell+4,"CLOSE FURNACE?",arcColors.yellow);
-  for (size_t i=0; i<choices.size(); i++) {
-    c.value(choices[i].x*cell,choices[i].y*cell+4,choices[i].shown.c_str(),choices[i].color,(int)i==arcCloseChoice);
-  }
-  drawArcHint(c,choices[arcCloseChoice].hint);
-}
-
-// F opens it, and closes it again. Also from Furnace's normal screens: those
-// stay behind.
-void FurnaceGUI::arcToggleCloseMenu() {
-  if (dialogIsOpen() || newFilePicker->isOpened()) return; // answer that first
-  arcCloseMenu=!arcCloseMenu;
-  arcCloseChoice=0;
-  arcFilesMenu=false;
-  arcTrackerHidden=false;
-  arcBlock=false;
-  arcClearMessage();
-  releaseGamepad();
-}
-
-// A new song or a backup has no file of its own yet; other formats can't be
-// written back.
-bool FurnaceGUI::arcSavesAsNewFile() {
-  return arcOpenSongName().empty() || !arcEndsWith(curFileName,".fur");
-}
-
-void FurnaceGUI::arcSaveAndClose() {
-  String path=curFileName;
-  if (arcSavesAsNewFile()) {
-    arcFileKind=ARC_FILES_SONGS;
-    path=arcNewFilePath();
-    // that name is taken: use the date and time instead of replacing a song
-    if (fileExists(path.c_str())==1) {
-      arcNewName="";
-      path=arcNewFilePath();
-    }
-  }
-  if (arcSaveTo(path)) quit=true;
-}
-
-void FurnaceGUI::arcMoveCloseMenu(int y) {
-  arcClearMessage();
-  arcCloseChoice=arcClamp(arcCloseChoice+y,(int)arcCloseChoices().size()-1);
-}
-
-// B chooses, A goes back.
-void FurnaceGUI::arcPressInCloseMenu(int button) {
-  switch (button) {
-    case SDL_CONTROLLER_BUTTON_DPAD_UP: arcMoveCloseMenu(-1); break;
-    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: arcMoveCloseMenu(1); break;
-    case ARC_A: arcCloseMenu=false; break;
-    case ARC_B: {
-      const std::vector<ArcField> choices=arcCloseChoices();
-      choices[arcClamp(arcCloseChoice,(int)choices.size()-1)].press();
-      break;
-    }
-  }
 }
 
 // --- samples ------------------------------------------------------------------------
@@ -539,12 +502,13 @@ String FurnaceGUI::arcExportPath(const char* extension) {
   return arcFilesFolder()+name+extension;
 }
 
-// Furnace shows the progress; drawArcFiles says when it's done.
+// A menu shows the progress (arcMenus.cpp); drawArcFiles says when it's done.
 void FurnaceGUI::arcExportWav() {
   const String path=arcExportPath(".wav");
   audioExportOptions.mode=DIV_EXPORT_MODE_ONE;
   audioExportOptions.format=DIV_EXPORT_FORMAT_WAV;
   exportAudio(path,DIV_EXPORT_MODE_ONE);
+  displayExporting=false; // Furnace's own progress window
   arcExported=baseName(path)+".WAV";
 }
 

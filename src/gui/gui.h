@@ -1469,6 +1469,7 @@ enum ArcFileKinds {
 
 struct ArcCanvas;
 struct ArcField;
+struct ArcMenu;
 struct ArcPageSpec;
 
 struct ArcRect {
@@ -1997,8 +1998,11 @@ class FurnaceGUI {
   std::vector<String> arcFiles; // folders end with a slash
   int arcFileRow=0, arcFilesAction=0;
   bool arcFilesMenu=false;
+  bool arcRenaming=false;
+  String arcRename; // what the song under the cursor will be called
   bool arcCloseMenu=false; // the F button: close Furnace?
-  int arcCloseChoice=0;
+  String arcDialogText; // a warning or an error is on screen
+  int arcMenuChoice=0;
   Uint32 arcQuestionUntil=0; // B again before this: sure
   ArcFileKinds arcFileKind=ARC_FILES_SONGS;
   String arcExported; // the WAV being written
@@ -3602,6 +3606,9 @@ class FurnaceGUI {
   void arcOpenFilesMenu();
   void arcTapFiles();
   bool arcOnNewFile();
+  String* arcTypedName();
+  void arcStartRename();
+  void arcFinishRename();
   bool arcFileSure();
   String arcFileQuestion();
   String arcOpenSongName();
@@ -3615,15 +3622,23 @@ class FurnaceGUI {
   void arcOpenSong();
   String arcNewFilePath();
   bool arcSaveTo(const String& path);
-  bool arcSavesAsNewFile();
   void arcSaveSong();
-  std::vector<ArcField> arcCloseChoices();
-  void drawArcCloseMenu(const ArcCanvas& c);
-  void arcToggleCloseMenu();
-  void arcSaveAndClose();
-  void arcPressInCloseMenu(int button);
-  void arcMoveCloseMenu(int y);
   void arcNewSong();
+
+  // Menus over a page (arcMenus.cpp)
+  std::vector<WarnChoice> arcDialogChoices;
+  bool arcMenuIsOpen();
+  ArcMenu arcOpenMenu();
+  ArcMenu arcCloseFurnaceMenu();
+  ArcMenu arcDialogMenu();
+  ArcMenu arcExportMenu();
+  void arcToggleCloseMenu();
+  void arcTakeDialogs();
+  void arcShowDialog(const String& text, const std::vector<WarnChoice>& choices);
+  void drawArcMenu(const ArcCanvas& c);
+  void arcPressInMenu(int button);
+  bool arcSavesAsNewFile();
+  void arcSaveAndClose();
 
   // SAMPLE and WAVE (arcSounds.cpp)
   DivSample* arcSample();

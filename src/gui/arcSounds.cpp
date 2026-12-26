@@ -75,7 +75,7 @@ void FurnaceGUI::arcMakeKit() {
 
 std::vector<ArcField> FurnaceGUI::arcSampleFields() {
   std::vector<ArcField> fields;
-  const ArcField load=arcButtonField("LOAD",1,4,"B: ADD A SAMPLE FROM A FILE",[this]() {
+  const ArcField load=arcButtonField("ADD",1,4,"B: ADD A SAMPLE FROM A FILE",[this]() {
     arcShowFiles(ARC_FILES_SAMPLES);
     arcPage=ARC_PAGE_FILES;
   });

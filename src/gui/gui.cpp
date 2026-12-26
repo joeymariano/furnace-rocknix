@@ -6997,6 +6997,8 @@ bool FurnaceGUI::loop() {
       }
     }
 
+    arcTakeDialogs();
+
     if (warnQuit && introPos>=11.0) {
       warnQuit=false;
       ImGui::OpenPopup(_("Warning"));

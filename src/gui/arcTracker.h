@@ -134,6 +134,7 @@ int arcClamp(int value, int last);
 int arcFirstRowShown(int cursorRow, int rowCount, int rowsShown=listRows);
 String arcUpperCase(String text);
 bool arcEndsWith(const String& text, const String& end);
+void arcDrawBox(const ArcCanvas& c, int x, int y, int width, int height);
 void arcDrawRowNumber(const ArcCanvas& c, int line, int row, int rowsPerBeat);
 
 #endif
