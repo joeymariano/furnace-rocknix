@@ -22,6 +22,8 @@
 //   songs     open, save, new, export; reached from the screen map
 //   samples   sounds to add to the song; reached from SAMPLE's LOAD
 //   backups   what Furnace saves by itself every 30 seconds; in the songs menu
+//
+// and the menu of the F button: save and close Furnace.
 
 #include "arcTracker.h"
 #include "../fileutils.h"
@@ -213,10 +215,16 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
   drawArcHint(c,arcFilesHint());
 }
 
-void FurnaceGUI::drawArcFilesMenu(const ArcCanvas& c) {
-  const int x=24*cell, y=8*cell, width=9*cell, height=FILE_ACTION_COUNT*2*cell+4;
+// Around lines of text that start at x, y; width in characters.
+static void drawMenuBox(const ArcCanvas& c, int x, int y, int columns, int lines) {
+  const int width=columns*cell, height=lines*2*cell+4;
   c.box(x-4,y-4,width,height,arcColors.purple);
   c.box(x-3,y-3,width-2,height-2,arcColors.panel);
+}
+
+void FurnaceGUI::drawArcFilesMenu(const ArcCanvas& c) {
+  const int x=24*cell, y=8*cell;
+  drawMenuBox(c,x,y,9,FILE_ACTION_COUNT);
   for (int i=0; i<FILE_ACTION_COUNT; i++) {
     c.value(x+4,y+4+i*2*cell,fileActions[i].label,arcColors.text,i==arcFilesAction);
   }
@@ -334,11 +342,15 @@ static String nameFromTime() {
   return now;
 }
 
-// The song under the cursor, or the new one being named. Without a name it
-// gets the date and time, so nothing is ever replaced.
-String FurnaceGUI::arcFilePath() {
-  if (!arcOnNewFile()) return arcFilesFolder()+arcFiles[arcFileRow];
+// Without a name, a new song gets the date and time, so nothing is ever
+// replaced.
+String FurnaceGUI::arcNewFilePath() {
   return arcFilesFolder()+(arcNewName.empty()?nameFromTime():arcNewName)+".fur";
+}
+
+// The song under the cursor, or the new one being named.
+String FurnaceGUI::arcFilePath() {
+  return arcOnNewFile()?arcNewFilePath():(arcFilesFolder()+arcFiles[arcFileRow]);
 }
 
 void FurnaceGUI::arcOpenSong() {
@@ -354,16 +366,19 @@ void FurnaceGUI::arcOpenSong() {
   arcSay("OPENED");
 }
 
+bool FurnaceGUI::arcSaveTo(const String& path) {
+  if (save(path,0)==0) return true;
+  arcSay("COULD NOT SAVE!");
+  return false;
+}
+
 void FurnaceGUI::arcSaveSong() {
   const String path=arcFilePath();
   if (!arcEndsWith(path,".fur")) {
     arcSay("SAVE THIS ONE AS A NEW FILE");
     return;
   }
-  if (save(path,0)>0) {
-    arcSay("COULD NOT SAVE!");
-    return;
-  }
+  if (!arcSaveTo(path)) return;
   arcNewName="";
   arcLetter=0;
   arcListFiles();
@@ -373,6 +388,7 @@ void FurnaceGUI::arcSaveSong() {
 void FurnaceGUI::arcNewSong() {
   e->createNewFromDefaults();
   load(""); // without a file, this only resets the editor
+  warnQuit=false; // it also repeats the last song's warning
   arcSongRow=0;
   arcListFiles();
   arcSay("NEW SONG");
@@ -385,6 +401,97 @@ void FurnaceGUI::arcOpenBackup() {
   }
   arcSongRow=0;
   arcShowFiles(ARC_FILES_SONGS); // on the new slot, to save it as a song
+}
+
+// --- closing Furnace ------------------------------------------------------------------
+
+static const int closeMenuX=8, closeMenuY=10; // in characters
+
+// What can be done now, from top to bottom.
+std::vector<ArcField> FurnaceGUI::arcCloseChoices() {
+  std::vector<ArcField> choices;
+  const auto add=[&](const char* label, const char* hint, const std::function<void()>& press) {
+    const int y=closeMenuY+2*((int)choices.size()+1); // the first line is the question
+    choices.push_back(arcButtonField(label,closeMenuX+1,y,hint,press));
+  };
+  const auto close=[this]() {
+    quit=true;
+  };
+  if (modified) {
+    add("SAVE AND CLOSE",arcSavesAsNewFile()?"B: SAVE AS A NEW FILE, THEN CLOSE":"B: SAVE THIS SONG, THEN CLOSE",[this]() {
+      arcSaveAndClose();
+    });
+    add("CLOSE, DON'T SAVE","B: CLOSE WITHOUT YOUR LAST CHANGES",close);
+  } else {
+    add("CLOSE","B: CLOSE FURNACE",close);
+  }
+  add("KEEP WORKING","B: BACK TO YOUR SONG",[this]() {
+    arcCloseMenu=false;
+  });
+  return choices;
+}
+
+void FurnaceGUI::drawArcCloseMenu(const ArcCanvas& c) {
+  const std::vector<ArcField> choices=arcCloseChoices();
+  arcCloseChoice=arcClamp(arcCloseChoice,(int)choices.size()-1);
+  drawMenuBox(c,closeMenuX*cell,closeMenuY*cell,20,(int)choices.size()+1);
+  c.text((closeMenuX+1)*cell,closeMenuY*cell+4,"CLOSE FURNACE?",arcColors.yellow);
+  for (size_t i=0; i<choices.size(); i++) {
+    c.value(choices[i].x*cell,choices[i].y*cell+4,choices[i].shown.c_str(),choices[i].color,(int)i==arcCloseChoice);
+  }
+  drawArcHint(c,choices[arcCloseChoice].hint);
+}
+
+// F opens it, and closes it again. Also from Furnace's normal screens: those
+// stay behind.
+void FurnaceGUI::arcToggleCloseMenu() {
+  if (dialogIsOpen() || newFilePicker->isOpened()) return; // answer that first
+  arcCloseMenu=!arcCloseMenu;
+  arcCloseChoice=0;
+  arcFilesMenu=false;
+  arcTrackerHidden=false;
+  arcBlock=false;
+  arcClearMessage();
+  releaseGamepad();
+}
+
+// A new song or a backup has no file of its own yet; other formats can't be
+// written back.
+bool FurnaceGUI::arcSavesAsNewFile() {
+  return arcOpenSongName().empty() || !arcEndsWith(curFileName,".fur");
+}
+
+void FurnaceGUI::arcSaveAndClose() {
+  String path=curFileName;
+  if (arcSavesAsNewFile()) {
+    arcFileKind=ARC_FILES_SONGS;
+    path=arcNewFilePath();
+    // that name is taken: use the date and time instead of replacing a song
+    if (fileExists(path.c_str())==1) {
+      arcNewName="";
+      path=arcNewFilePath();
+    }
+  }
+  if (arcSaveTo(path)) quit=true;
+}
+
+void FurnaceGUI::arcMoveCloseMenu(int y) {
+  arcClearMessage();
+  arcCloseChoice=arcClamp(arcCloseChoice+y,(int)arcCloseChoices().size()-1);
+}
+
+// B chooses, A goes back.
+void FurnaceGUI::arcPressInCloseMenu(int button) {
+  switch (button) {
+    case SDL_CONTROLLER_BUTTON_DPAD_UP: arcMoveCloseMenu(-1); break;
+    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: arcMoveCloseMenu(1); break;
+    case ARC_A: arcCloseMenu=false; break;
+    case ARC_B: {
+      const std::vector<ArcField> choices=arcCloseChoices();
+      choices[arcClamp(arcCloseChoice,(int)choices.size()-1)].press();
+      break;
+    }
+  }
 }
 
 // --- samples ------------------------------------------------------------------------

@@ -29,6 +29,7 @@ The button you're **already holding** decides what the next one does, so nothing
 | C + B | Play from here (PHRASE: from this row). FILES: menu, or back | Same |
 | Start | Play / stop. On SONG from the cursor's row, elsewhere from the start of the pattern | Same |
 | X / Y / Z | Mute / solo / everything on, for the cursor's channel | Same |
+| F (beside the volume) | "Close Furnace?": save and close, close, or keep working. F or A goes back | None |
 | L2 / R2 | Undo / redo, on SONG, PHRASE, INSTR, MACRO and SAMPLE | None |
 
 **A + D-pad**
@@ -75,5 +76,6 @@ ROCKNIX's InputPlumber presents the pad as a DualSense (`/usr/share/inputplumber
 | C | right stick click |
 | Z | left stick click |
 | L2 / R2 | triggers (an axis, not a button) |
+| F | not on the controller: a keyboard's F1 key |
 | D-pad, Start, Select, L1, R1 | the same names |
 | A, B, X, Y | the same names (checked by pressing them, 2026-12-25) |

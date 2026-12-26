@@ -165,6 +165,7 @@ void FurnaceGUI::drawArcTracker() {
     (this->*page.draw)(c);
     arcRecordInstrumentUndo();
     drawArcSideStrip(c);
+    if (arcCloseMenu) drawArcCloseMenu(c);
   }
   ImGui::End();
   ImGui::PopStyleColor();

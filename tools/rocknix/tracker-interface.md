@@ -78,7 +78,7 @@ A new page: add it to `ArcPages`, give it a line in `arcPageSpec`, and return it
 fields from `arcFields()`. Moving, changing and hints then work by themselves.
 
 On in builds with `-DARCD=ON`, otherwise off; saved as `arcTracker` in
-`furnace.cfg`. OPTIONS > FURNACE MENUS (or F1 on a keyboard) shows Furnace's
+`furnace.cfg`. OPTIONS > FURNACE MENUS shows Furnace's
 normal screens: R2 opens their menu, L2+R2 comes back.
 The D-pad and B work there too, but roughly: some lists are selected as a whole,
 and text needs a keyboard.

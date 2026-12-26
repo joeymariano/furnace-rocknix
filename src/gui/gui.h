@@ -1997,6 +1997,8 @@ class FurnaceGUI {
   std::vector<String> arcFiles; // folders end with a slash
   int arcFileRow=0, arcFilesAction=0;
   bool arcFilesMenu=false;
+  bool arcCloseMenu=false; // the F button: close Furnace?
+  int arcCloseChoice=0;
   Uint32 arcQuestionUntil=0; // B again before this: sure
   ArcFileKinds arcFileKind=ARC_FILES_SONGS;
   String arcExported; // the WAV being written
@@ -3610,7 +3612,16 @@ class FurnaceGUI {
   void arcExportVGM();
   String arcFilePath();
   void arcOpenSong();
+  String arcNewFilePath();
+  bool arcSaveTo(const String& path);
+  bool arcSavesAsNewFile();
   void arcSaveSong();
+  std::vector<ArcField> arcCloseChoices();
+  void drawArcCloseMenu(const ArcCanvas& c);
+  void arcToggleCloseMenu();
+  void arcSaveAndClose();
+  void arcPressInCloseMenu(int button);
+  void arcMoveCloseMenu(int y);
   void arcNewSong();
 
   // SAMPLE and WAVE (arcSounds.cpp)

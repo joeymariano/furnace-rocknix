@@ -176,6 +176,7 @@ static const char* const buttonHelp[][2]={
   {"HOLD C, B","PLAY FROM HERE"},
   {"X  Y  Z","MUTE, SOLO, ALL ON"},
   {"L2  R2","UNDO, REDO"},
+  {"F, BY THE VOLUME","CLOSE FURNACE"},
   {"SONG AND PHRASE",""},
   {"HOLD B, A","COPY"},
   {"C, C","PASTE"},

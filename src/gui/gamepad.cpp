@@ -79,11 +79,8 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
       }
       break;
     case SDL_KEYDOWN:
-      // F1 on a keyboard: Furnace's normal screens and back
-      if (ev.key.keysym.sym==SDLK_F1 && ev.key.keysym.mod==KMOD_NONE && !ev.key.repeat) {
-        arcTrackerHidden=!arcTrackerHidden;
-        releaseGamepad();
-      }
+      // the ARC-D's F button (beside the volume): ROCKNIX sends it as a key
+      if (ev.key.keysym.sym==SDLK_F1 && !ev.key.repeat) arcToggleCloseMenu();
       break;
     case SDL_WINDOWEVENT:
       // the release would go to another window: don't leave buttons stuck
@@ -95,7 +92,7 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
 // C twice, with nothing else in between, pastes. Using C to change pages or
 // to play doesn't count.
 void FurnaceGUI::gamepadReleaseC() {
-  if (!gamepadCAlone || !arcHasGamepad()) return;
+  if (!gamepadCAlone || !arcHasGamepad() || arcCloseMenu) return;
   const Uint32 now=SDL_GetTicks();
   if (gamepadCTapAt!=0 && now-gamepadCTapAt<arcDoubleTapTime) {
     gamepadCTapAt=0;
@@ -115,6 +112,7 @@ void FurnaceGUI::releaseGamepad() {
 }
 
 void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
+  if (arcCloseMenu) return;
   const bool pressed=(value>=triggerPressedAt);
   if (pressed && !held && arcHasGamepad()) {
     // elsewhere it would undo the last note, out of sight
@@ -189,6 +187,10 @@ void FurnaceGUI::gamepadPress(int button) {
   // Select and L1 start ROCKNIX's own shortcuts (volume, quit...)
   if (gamepadHeld[ARC_SELECT] || gamepadHeld[ARC_L1]) return;
   if (!arcHasGamepad()) return;
+  if (arcCloseMenu) {
+    arcPressInCloseMenu(button);
+    return;
+  }
 
   gamepadCAlone=(button==ARC_C && !gamepadHeld[ARC_A] && !gamepadHeld[ARC_B] && !arcBlock);
   if (button!=ARC_C) gamepadCTapAt=0;
