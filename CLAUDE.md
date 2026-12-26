@@ -18,6 +18,10 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 - Speed: `jazzFusion.fur` (2 chips, 24 channels) breaks up badly at Furnace's default audio buffer (110 gaps in 6 s at 1024) and plays clean at `audioBufSize=4096`. That adds delay between pressing a note and hearing it: try 2048 once LSDJ entry works. `pw-top` does NOT show these dropouts; record the output and count silent gaps instead. The sound thread uses about half a core
 - ROCKNIX has an on-screen touch keyboard (`wvkbd-mobintl`, setting `rocknix.touchscreen-keyboard.enabled`, off); not tried with Furnace
 - Songs: `/storage/roms/furnace-songs` (copy of Joey's `~/Documents/Furnace`). Settings: `/storage/.config/furnace/furnace.cfg`, log: `/storage/roms/ports/furnace/run.log`
+- **F button** (left of the volume) is the F1 key of the "InputPlumber Keyboard", not a gamepad button. Furnace asks about closing, RetroArch opens its menu (Close Content), the Music Player and PICO-8 close (`tools/rocknix/autostart/f-button-exits.sh`)
+- **Startup scripts:** `tools/rocknix/autostart/` is copied to `/storage/.config/autostart/`, which ROCKNIX runs at every start. `fix-music-player.sh` corrects ROCKNIX's own `start_gmu.sh`, which can't open albums. Album lists for the Music Player need an `#EXTINF` line per song, or it skips them
+- ROCKNIX's menu music plays everything in `roms/music`. Turned off (2026-12-25) with `audio.bgmusic` = false in `es_settings.cfg` (the one in `system.cfg` alone does nothing)
+- Bluetooth is ROCKNIX's own, switched on 2026-12-25 (`controllers.bluetooth.enabled=1`); sound moves to headphones when they connect
 
 ## Build
 
