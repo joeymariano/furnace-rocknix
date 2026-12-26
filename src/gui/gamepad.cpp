@@ -24,10 +24,12 @@
 #include "arcTracker.h"
 #include "../ta-log.h"
 #include "imgui_impl_sdl2.h"
+#include "imgui_internal.h"
 
-// GENMDDJ's timing: 16 frames, then every 4 (60 frames a second)
-static const Uint32 dpadRepeatDelay=267; // ms
-static const Uint32 dpadRepeatInterval=67; // ms
+// The key repeat on the OPTIONS page is in frames, as in GENMDDJ.
+static Uint32 framesToMs(int frames) {
+  return frames*1000/60;
+}
 
 static const int triggerPressedAt=16384; // L2 and R2 report 0 to 32767
 
@@ -115,6 +117,23 @@ void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
   const bool pressed=(value>=triggerPressedAt);
   if (pressed && !held && arcHasGamepad()) doAction(action);
   held=pressed;
+
+  // in Furnace's normal screens: R2 opens their menu, both triggers come back
+  if (!arcTrackerHidden || !pressed) return;
+  if (gamepadL2Held && gamepadR2Held) {
+    arcTrackerHidden=false;
+    releaseGamepad();
+  } else if (gamepadR2Held) {
+    arcOpenFurnaceMenu();
+  }
+}
+
+// Shows Furnace's normal screens with their menu open and selected, so the
+// D-pad and B can go anywhere from there.
+void FurnaceGUI::arcOpenFurnaceMenu() {
+  arcTrackerHidden=true;
+  mobileMenuOpen=true;
+  arcFocusFurnaceMenu=true;
 }
 
 // Once per frame, before ImGui starts drawing.
@@ -132,10 +151,18 @@ void FurnaceGUI::updateGamepad() {
     io.ConfigFlags|=ImGuiConfigFlags_NavEnableGamepad;
   }
 
+  // once it's all the way open: until then, new windows take the focus away
+  ImGuiWindow* furnaceMenu=ImGui::FindWindowByName("Mobile Menu");
+  if (arcFocusFurnaceMenu && furnaceMenu!=NULL && mobileMenuPos>=1.0f) {
+    ImGui::FocusWindow(furnaceMenu);
+    ImGui::NavInitWindow(furnaceMenu,true); // selects its first button
+    arcFocusFurnaceMenu=false;
+  }
+
   if (gamepadRepeatButton==SDL_CONTROLLER_BUTTON_INVALID) return;
   WAKE_UP; // no power-saving sleep while waiting for the next repeat
   if (!SDL_TICKS_PASSED(SDL_GetTicks(),gamepadRepeatAt)) return;
-  gamepadRepeatAt=SDL_GetTicks()+dpadRepeatInterval;
+  gamepadRepeatAt=SDL_GetTicks()+framesToMs(arcKeyRepeat);
   gamepadDpad(gamepadRepeatButton);
 }
 
@@ -158,7 +185,7 @@ void FurnaceGUI::gamepadPress(int button) {
 
   if (isDpad(button)) {
     gamepadRepeatButton=button;
-    gamepadRepeatAt=SDL_GetTicks()+dpadRepeatDelay;
+    gamepadRepeatAt=SDL_GetTicks()+framesToMs(arcKeyDelay);
     gamepadDpad(button);
     return;
   }

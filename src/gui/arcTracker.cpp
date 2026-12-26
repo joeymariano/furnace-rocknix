@@ -23,9 +23,13 @@
 //
 //   SONG    the orders: a pattern number per channel
 //   PHRASE  one channel's pattern
-//   and in arcPages.cpp: INSTR, MACRO, PROJECT, FILES
+//   arcPages.cpp   INSTR, MACRO, PROJECT
+//   arcFiles.cpp   FILES: songs, sample files, backups, exporting
+//   arcSounds.cpp  SAMPLE, WAVE
+//   arcTools.cpp   GROOVE, HELP, OPTIONS, SCOPE
 
 #include "arcTracker.h"
+#include "imgui_internal.h"
 #include <cctype>
 
 // Page layout, in characters
@@ -34,10 +38,77 @@ static const int phraseNoteX=4, phraseInsX=9, phraseVolX=12;
 static const int phraseEffectX=15, phraseEffectWidth=5, phraseEffectsShown=4;
 
 static const Uint32 messageTime=2000; // ms
+static const Uint32 questionTime=3000; // ms to press B again after "SURE?"
 
 String arcHexOr(int value, const char* empty) {
   return value<0?String(empty):fmt::sprintf("%.2X",value);
 }
+
+String arcUpperCase(String text) {
+  for (char& i: text) i=toupper((unsigned char)i);
+  return text;
+}
+
+bool arcEndsWith(const String& text, const String& end) {
+  return text.size()>=end.size() && text.compare(text.size()-end.size(),end.size(),end)==0;
+}
+
+// --- colors -------------------------------------------------------------------
+
+static const ArcPalette dracula={
+  "DRACULA",
+  IM_COL32(0x28,0x2a,0x36,255), // back
+  IM_COL32(0x21,0x22,0x2c,255), // panel
+  IM_COL32(0x34,0x37,0x46,255), // shade
+  IM_COL32(0x54,0x49,0x72,255), // block (marked for copying)
+  IM_COL32(0xf8,0xf8,0xf2,255), // text
+  IM_COL32(0x62,0x72,0xa4,255), // dim
+  IM_COL32(0x8b,0xe9,0xfd,255), // cyan
+  IM_COL32(0x50,0xfa,0x7b,255), // green
+  IM_COL32(0xff,0xb8,0x6c,255), // orange
+  IM_COL32(0xff,0x79,0xc6,255), // pink
+  IM_COL32(0xbd,0x93,0xf9,255), // purple
+  IM_COL32(0xff,0x55,0x55,255), // red
+  IM_COL32(0xf1,0xfa,0x8c,255) // yellow
+};
+ArcPalette arcColors=dracula;
+
+// GENMDDJ's color schemes: a background and a text color each.
+struct TwoColors {
+  const char* name;
+  ImU32 back, text;
+};
+static const TwoColors genmddjColors[]={
+  {"BLACK", IM_COL32(0x00,0x00,0x00,255), IM_COL32(0xee,0xee,0xee,255)},
+  {"WHITE", IM_COL32(0xee,0xee,0xee,255), IM_COL32(0x00,0x00,0x00,255)},
+  {"KIDD",  IM_COL32(0x00,0x44,0xee,255), IM_COL32(0xee,0xee,0x00,255)},
+  {"AMBER", IM_COL32(0x22,0x00,0x00,255), IM_COL32(0xee,0xaa,0x00,255)},
+  {"CYAN",  IM_COL32(0x00,0x00,0x44,255), IM_COL32(0x00,0xee,0xee,255)},
+  {"PINK",  IM_COL32(0x44,0x00,0x44,255), IM_COL32(0xee,0x00,0xee,255)},
+  {"NEON",  IM_COL32(0x44,0xaa,0xee,255), IM_COL32(0xee,0x00,0xaa,255)},
+  {"MINT",  IM_COL32(0x00,0x44,0x44,255), IM_COL32(0x44,0xee,0xaa,255)}
+};
+
+int arcPaletteCount() {
+  return 1+(int)(sizeof(genmddjColors)/sizeof(genmddjColors[0]));
+}
+
+// The shades in between are mixed from the two.
+static ArcPalette fromTwoColors(const TwoColors& from) {
+  const ImVec4 back=ImGui::ColorConvertU32ToFloat4(from.back);
+  const ImVec4 text=ImGui::ColorConvertU32ToFloat4(from.text);
+  const auto mix=[&](float amount) {
+    return ImGui::ColorConvertFloat4ToU32(ImLerp(back,text,amount));
+  };
+  const ImU32 full=from.text;
+  return {from.name, from.back,mix(0.06f),mix(0.15f),mix(0.35f),full,mix(0.55f), full,full,full,full,full,full,full};
+}
+
+void arcUsePalette(int which) {
+  arcColors=(which<=0 || which>=arcPaletteCount())?dracula:fromTwoColors(genmddjColors[which-1]);
+}
+
+// --- drawing ------------------------------------------------------------------
 
 FurnaceGUITexture* FurnaceGUI::arcFontTexture() {
   if (arcFontTex!=NULL && rend->isTextureValid(arcFontTex)) return arcFontTex;
@@ -59,27 +130,28 @@ FurnaceGUITexture* FurnaceGUI::arcFontTexture() {
 }
 
 // The first row to show so the cursor stays in the middle of a long list.
-int arcFirstRowShown(int cursorRow, int rowCount) {
-  return MAX(0,MIN(cursorRow-listRows/2,rowCount-listRows));
+int arcFirstRowShown(int cursorRow, int rowCount, int rowsShown) {
+  return MAX(0,MIN(cursorRow-rowsShown/2,rowCount-rowsShown));
 }
 
 // Row numbers, shaded every other beat as in LSDJ.
 void arcDrawRowNumber(const ArcCanvas& c, int line, int row, int rowsPerBeat) {
   const int y=(listTop+line)*cell;
   const bool shaded=((row/MAX(1,rowsPerBeat))%2)==0;
-  if (shaded) c.box(3,y-1,18,cell+1,colorOrange);
-  c.text(4,y,fmt::sprintf("%.2X",row).c_str(),shaded?colorBack:colorText);
+  if (shaded) c.box(3,y-1,18,cell+1,arcColors.orange);
+  c.text(4,y,fmt::sprintf("%.2X",row).c_str(),shaded?arcColors.back:arcColors.text);
 }
 
 void FurnaceGUI::drawArcTracker() {
   FurnaceGUITexture* fontTex=arcFontTexture();
   if (fontTex==NULL) return;
   arcKeepCursorInSong();
+  arcUsePalette(arcPalette);
 
   ImGui::SetNextWindowPos(ImVec2(0.0f,0.0f));
   ImGui::SetNextWindowSize(ImVec2(canvasW,canvasH));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0.0f,0.0f));
-  ImGui::PushStyleColor(ImGuiCol_WindowBg,colorBack);
+  ImGui::PushStyleColor(ImGuiCol_WindowBg,arcColors.back);
   if (ImGui::Begin("ArcTracker",NULL,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoNav|ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBringToFrontOnFocus)) {
     ArcCanvas c;
     c.dl=ImGui::GetWindowDrawList();
@@ -88,35 +160,9 @@ void FurnaceGUI::drawArcTracker() {
     c.scale=MAX(1.0f,floorf(MIN((float)canvasW/(gridCols*cell),(float)canvasH/(gridRows*cell))));
     c.origin=ImVec2(floorf((canvasW-gridCols*cell*c.scale)*0.5f),floorf((canvasH-gridRows*cell*c.scale)*0.5f));
 
-    switch (arcPage) {
-      case ARC_PAGE_SONG:
-        // a computer keyboard's note keys have nothing to write to here
-        curWindow=GUI_WINDOW_NOTHING;
-        drawArcSong(c);
-        break;
-      case ARC_PAGE_PHRASE:
-        curWindow=GUI_WINDOW_PATTERN;
-        drawArcPhrase(c);
-        break;
-      case ARC_PAGE_INSTR:
-        curWindow=GUI_WINDOW_INS_EDIT;
-        drawArcInstr(c);
-        break;
-      case ARC_PAGE_MACRO:
-        curWindow=GUI_WINDOW_INS_EDIT;
-        drawArcMacro(c);
-        break;
-      case ARC_PAGE_PROJECT:
-        curWindow=GUI_WINDOW_NOTHING;
-        drawArcProject(c);
-        break;
-      case ARC_PAGE_FILES:
-        curWindow=GUI_WINDOW_NOTHING;
-        drawArcFiles(c);
-        break;
-      default:
-        break;
-    }
+    const ArcPageSpec& page=arcPageSpec(arcPage);
+    curWindow=page.window;
+    (this->*page.draw)(c);
     arcRecordInstrumentUndo();
     drawArcSideStrip(c);
   }
@@ -126,67 +172,89 @@ void FurnaceGUI::drawArcTracker() {
 }
 
 void FurnaceGUI::drawArcTitle(const ArcCanvas& c, const char* page, const String& number, const String& detail) {
-  c.box(0,0,gridCols*cell,12,colorPanel);
-  c.text(cell,2,page,colorPurple);
-  c.text((strlen(page)+2)*cell,2,number.c_str(),colorText);
-  c.text(12*cell,2,detail.substr(0,20).c_str(),colorCyan);
+  c.box(0,0,gridCols*cell,12,arcColors.panel);
+  c.text(cell,2,page,arcColors.purple);
+  c.text((strlen(page)+2)*cell,2,number.c_str(),arcColors.text);
+  c.text(12*cell,2,detail.substr(0,20).c_str(),arcColors.cyan);
 }
 
 // The bottom line. A message ("SAVED") replaces the hint for a moment.
 void FurnaceGUI::drawArcHint(const ArcCanvas& c, const String& pageHint) {
   const bool showMessage=(arcMessage!="" && !SDL_TICKS_PASSED(SDL_GetTicks(),arcMessageUntil));
   const String hint=showMessage?arcMessage:(arcBlock?String("B: COPY   A: CUT   C: CANCEL"):pageHint);
-  c.box(0,hintY*cell+4,gridCols*cell,12,colorPurple);
-  c.text(cell,hintY*cell+6,hint.substr(0,gridCols-2).c_str(),colorBack);
+  c.box(0,hintY*cell+4,gridCols*cell,12,arcColors.purple);
+  c.text(cell,hintY*cell+6,hint.substr(0,gridCols-2).c_str(),arcColors.back);
 }
 
-// Always there: play state, tempo, what every channel plays, screen map.
 void FurnaceGUI::arcSay(const String& message) {
   arcMessage=message;
   arcMessageUntil=SDL_GetTicks()+messageTime;
 }
 
-// The screen map, as on GENMDDJ: PROJECT above SONG, FILES below it.
-struct ArcMapSpot {
-  ArcPages page;
-  int column, row;
-  const char* letter;
-};
-static const ArcMapSpot arcMap[ARC_PAGE_COUNT]={
-  {ARC_PAGE_PROJECT, 0, 0, "P"},
-  {ARC_PAGE_SONG, 0, 1, "S"},
-  {ARC_PAGE_PHRASE, 1, 1, "P"},
-  {ARC_PAGE_INSTR, 2, 1, "I"},
-  {ARC_PAGE_MACRO, 3, 1, "M"},
-  {ARC_PAGE_FILES, 0, 2, "F"}
-};
+// For something that can't be undone: false and the question the first time,
+// true if B comes again while it's shown.
+bool FurnaceGUI::arcAskTwice(const String& question) {
+  const bool sure=(arcQuestionUntil!=0 && !SDL_TICKS_PASSED(SDL_GetTicks(),arcQuestionUntil));
+  arcCancelQuestion();
+  if (!sure) {
+    arcSay(question);
+    arcMessageUntil=arcQuestionUntil=SDL_GetTicks()+questionTime;
+  }
+  return sure;
+}
 
+void FurnaceGUI::arcCancelQuestion() {
+  if (arcQuestionUntil!=0) arcMessage="";
+  arcQuestionUntil=0;
+}
+
+// Every page, in the order of ArcPages. Columns and rows are the screen map.
+const ArcPageSpec& FurnaceGUI::arcPageSpec(int page) {
+  static const ArcPageSpec specs[ARC_PAGE_COUNT]={
+    {ARC_PAGE_PROJECT, 0, 0, "P", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcProject},
+    {ARC_PAGE_GROOVE,  1, 0, "G", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcGroove},
+    {ARC_PAGE_HELP,    2, 0, "H", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcHelp},
+    {ARC_PAGE_OPTIONS, 3, 0, "O", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcOptions},
+    {ARC_PAGE_SONG,    0, 1, "S", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcSong},
+    {ARC_PAGE_PHRASE,  1, 1, "P", GUI_WINDOW_PATTERN, &FurnaceGUI::drawArcPhrase},
+    {ARC_PAGE_INSTR,   2, 1, "I", GUI_WINDOW_INS_EDIT, &FurnaceGUI::drawArcInstr},
+    {ARC_PAGE_MACRO,   3, 1, "M", GUI_WINDOW_INS_EDIT, &FurnaceGUI::drawArcMacro},
+    {ARC_PAGE_FILES,   0, 2, "F", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcFiles},
+    {ARC_PAGE_SCOPE,   1, 2, "S", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcScope},
+    {ARC_PAGE_SAMPLE,  2, 2, "S", GUI_WINDOW_SAMPLE_EDIT, &FurnaceGUI::drawArcSample},
+    {ARC_PAGE_WAVE,    3, 2, "W", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcWave}
+  };
+  return specs[page];
+}
+
+// Always there: play state, tempo, what every channel plays, screen map.
 void FurnaceGUI::drawArcSideStrip(const ArcCanvas& c) {
   const int x=sideStripX*cell;
   const bool playing=e->isPlaying();
-  c.box(x,12,(gridCols-sideStripX)*cell,hintY*cell+4-12,colorPanel);
-  c.text(x+4,2,playing?">PLAY":" STOP",playing?colorGreen:colorDim);
+  c.box(x,12,(gridCols-sideStripX)*cell,hintY*cell+4-12,arcColors.panel);
+  c.text(x+4,2,playing?">PLAY":" STOP",playing?arcColors.green:arcColors.dim);
 
   const DivSubSong* sub=e->curSubSong;
   const int bpm=(int)(calcBPM(sub->speeds,sub->hz,sub->virtualTempoN,sub->virtualTempoD)+0.5f);
-  c.text(x+4,2*cell,fmt::sprintf("T%d",bpm).c_str(),colorText);
+  c.text(x+4,2*cell,fmt::sprintf("T%d",bpm).c_str(),arcColors.text);
 
   const int channels=MIN(e->getTotalChannelCount(),18);
   for (int i=0; i<channels; i++) {
     const int y=(listTop+i)*cell;
     const bool current=(i==cursor.xCoarse);
-    c.text(x+2,y,String(e->getChannelShortName(i)).substr(0,2).c_str(),current?colorText:colorDim);
+    c.text(x+2,y,String(e->getChannelShortName(i)).substr(0,2).c_str(),current?arcColors.text:arcColors.dim);
     if (e->isChannelMuted(i)) {
-      c.text(x+21,y,"MUT",colorRed);
+      c.text(x+21,y,"MUT",arcColors.red);
       continue;
     }
     const DivChannelState* state=e->getChanState(i);
     const bool sounding=playing && state!=NULL && state->keyOn && state->note>=0 && state->note<180;
-    c.text(x+21,y,sounding?noteName(state->note):"---",sounding?colorGreen:colorShade);
+    c.text(x+21,y,sounding?noteName(state->note):"---",sounding?arcColors.green:arcColors.shade);
   }
 
-  for (const ArcMapSpot& i: arcMap) {
-    c.value(x+5+i.column*(cell+2),24*cell+i.row*(cell+2),i.letter,colorDim,i.page==arcPage);
+  for (int page=0; page<ARC_PAGE_COUNT; page++) {
+    const ArcPageSpec& i=arcPageSpec(page);
+    c.value(x+5+i.column*(cell+2),24*cell+i.row*(cell+2),i.letter,arcColors.dim,page==arcPage);
   }
 }
 
@@ -202,9 +270,9 @@ void FurnaceGUI::drawArcSong(const ArcCanvas& c) {
 
   for (int i=0; i<shown; i++) {
     const int x=(songChannelsX+i*songChannelWidth)*cell+4;
-    if (i%2==0) c.box(x-3,listTop*cell-4,songChannelWidth*cell-1,listRows*cell+4,colorShade);
+    if (i%2==0) c.box(x-3,listTop*cell-4,songChannelWidth*cell-1,listRows*cell+4,arcColors.shade);
     c.text(x,2*cell,String(e->getChannelShortName(firstChannel+i)).substr(0,2).c_str(),
-      e->isChannelMuted(firstChannel+i)?colorRed:colorCyan);
+      e->isChannelMuted(firstChannel+i)?arcColors.red:arcColors.cyan);
   }
 
   for (int line=0; line<listRows; line++) {
@@ -216,17 +284,17 @@ void FurnaceGUI::drawArcSong(const ArcCanvas& c) {
     for (int i=0; i<shown; i++) {
       const int chan=firstChannel+i;
       const bool filled=(row<sub->ordersLen);
-      if (arcInBlock(chan,row)) c.box((songChannelsX+i*songChannelWidth)*cell+1,y-1,songChannelWidth*cell-1,cell,colorBlock);
+      if (arcInBlock(chan,row)) c.box((songChannelsX+i*songChannelWidth)*cell+1,y-1,songChannelWidth*cell-1,cell,arcColors.block);
       c.value((songChannelsX+i*songChannelWidth)*cell+4,y,
         filled?arcHexOr(e->curOrders->ord[chan][row],"--").c_str():"--",
-        filled?colorText:colorDim,row==arcSongRow && chan==cursor.xCoarse);
+        filled?arcColors.text:arcColors.dim,row==arcSongRow && chan==cursor.xCoarse);
     }
   }
 
   if (arcSongRow>=sub->ordersLen) {
     drawArcHint(c,"B: MAKE THE SONG LONGER");
   } else {
-    drawArcHint(c,"HOLD B: CHANGE  B,B: CLONE  C+>: OPEN");
+    drawArcHint(c,"HOLD B: CHANGE  B,B: CLONE  B+C: EMPTY");
   }
 }
 
@@ -243,14 +311,14 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
   drawArcTitle(c,"PHRASE",arcHexOr(patIndex,""),e->getChannelName(chan));
 
   const int stripTop=listTop*cell-4, stripHeight=listRows*cell+4;
-  c.text(phraseNoteX*cell,2*cell,"NOTE",colorDim);
-  c.text(phraseInsX*cell,2*cell,"IN",colorDim);
-  c.text(phraseVolX*cell,2*cell,"VO",colorDim);
-  c.box(phraseInsX*cell-3,stripTop,2*cell+5,stripHeight,colorShade);
+  c.text(phraseNoteX*cell,2*cell,"NOTE",arcColors.dim);
+  c.text(phraseInsX*cell,2*cell,"IN",arcColors.dim);
+  c.text(phraseVolX*cell,2*cell,"VO",arcColors.dim);
+  c.box(phraseInsX*cell-3,stripTop,2*cell+5,stripHeight,arcColors.shade);
   for (int i=0; i<phraseEffectsShown && firstEffect+i<effects; i++) {
     const int x=(phraseEffectX+i*phraseEffectWidth)*cell;
-    c.text(x,2*cell,fmt::sprintf("FX%d",firstEffect+i+1).c_str(),colorDim);
-    if (i%2==0) c.box(x-3,stripTop,4*cell+5,stripHeight,colorShade);
+    c.text(x,2*cell,fmt::sprintf("FX%d",firstEffect+i+1).c_str(),arcColors.dim);
+    if (i%2==0) c.box(x-3,stripTop,4*cell+5,stripHeight,arcColors.shade);
   }
 
   const bool playingHere=e->isPlaying() && e->curOrders->ord[chan][playOrder]==patIndex;
@@ -264,7 +332,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
     if (playingHere && row==oldRow) c.playhead(phraseNoteX*cell-6,y);
 
     const auto blockBehind=[&](int column, int x, int width) {
-      if (arcInBlock(column,row)) c.box(x-1,y-1,width,cell,colorBlock);
+      if (arcInBlock(column,row)) c.box(x-1,y-1,width,cell,arcColors.block);
     };
     blockBehind(DIV_PAT_NOTE,phraseNoteX*cell,3*cell+2);
     blockBehind(DIV_PAT_INS,phraseInsX*cell,2*cell+2);
@@ -272,18 +340,18 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
 
     const int note=data[DIV_PAT_NOTE];
     c.value(phraseNoteX*cell,y,note<0?"---":noteName(note),
-      note<0?colorDim:(note<180?colorText:colorRed),selected==DIV_PAT_NOTE);
+      note<0?arcColors.dim:(note<180?arcColors.text:arcColors.red),selected==DIV_PAT_NOTE);
     c.value(phraseInsX*cell,y,arcHexOr(data[DIV_PAT_INS],"--").c_str(),
-      data[DIV_PAT_INS]<0?colorDim:colorCyan,selected==DIV_PAT_INS);
+      data[DIV_PAT_INS]<0?arcColors.dim:arcColors.cyan,selected==DIV_PAT_INS);
     c.value(phraseVolX*cell,y,arcHexOr(data[DIV_PAT_VOL],"--").c_str(),
-      data[DIV_PAT_VOL]<0?colorDim:colorGreen,selected==DIV_PAT_VOL);
+      data[DIV_PAT_VOL]<0?arcColors.dim:arcColors.green,selected==DIV_PAT_VOL);
     for (int i=0; i<phraseEffectsShown && firstEffect+i<effects; i++) {
       const int x=(phraseEffectX+i*phraseEffectWidth)*cell;
       const int fx=DIV_PAT_FX(firstEffect+i), fxVal=DIV_PAT_FXVAL(firstEffect+i);
       blockBehind(fx,x,2*cell+2);
       blockBehind(fxVal,x+2*cell+2,2*cell+2);
-      c.value(x,y,arcHexOr(data[fx],"--").c_str(),data[fx]<0?colorDim:colorPink,selected==fx);
-      c.value(x+2*cell+2,y,arcHexOr(data[fxVal],"--").c_str(),data[fxVal]<0?colorDim:colorYellow,selected==fxVal);
+      c.value(x,y,arcHexOr(data[fx],"--").c_str(),data[fx]<0?arcColors.dim:arcColors.pink,selected==fx);
+      c.value(x+2*cell+2,y,arcHexOr(data[fxVal],"--").c_str(),data[fxVal]<0?arcColors.dim:arcColors.yellow,selected==fxVal);
     }
   }
 
@@ -306,9 +374,7 @@ String FurnaceGUI::arcPhraseHint(const short* row) {
   }
   const int effect=row[DIV_PAT_IS_EFFECT(column)?column:(column-1)];
   if (effect<0) return "EFFECT";
-  String description=e->getEffectDesc(effect,cursor.xCoarse,true);
-  for (char& i: description) i=toupper((unsigned char)i);
-  return description;
+  return arcUpperCase(e->getEffectDesc(effect,cursor.xCoarse,true));
 }
 
 // --- moving around ------------------------------------------------------------
@@ -341,6 +407,7 @@ int arcClamp(int value, int last) {
 
 void FurnaceGUI::arcMove(int x, int y) {
   arcTapAt=0; // B, move, B isn't a double tap
+  arcCancelQuestion();
   switch (arcPage) {
     case ARC_PAGE_SONG:
       cursor.xCoarse=arcClamp(cursor.xCoarse+x,e->getTotalChannelCount()-1);
@@ -358,6 +425,15 @@ void FurnaceGUI::arcMove(int x, int y) {
     case ARC_PAGE_FILES:
       arcMoveFiles(y);
       break;
+    case ARC_PAGE_GROOVE:
+      arcMoveGroove(x,y);
+      break;
+    case ARC_PAGE_HELP:
+      arcMoveHelp(y);
+      break;
+    case ARC_PAGE_SCOPE:
+      arcMoveScope(x,y);
+      break;
     default:
       arcMoveField(x,y);
       break;
@@ -369,6 +445,7 @@ void FurnaceGUI::arcMove(int x, int y) {
 void FurnaceGUI::arcFlip(int x, int y) {
   const int pageRows=16;
   arcTapAt=0;
+  arcCancelQuestion();
   switch (arcPage) {
     case ARC_PAGE_INSTR:
       setCurIns(arcClamp(curIns+x+y,(int)e->song.ins.size()-1));
@@ -380,10 +457,21 @@ void FurnaceGUI::arcFlip(int x, int y) {
     case ARC_PAGE_FILES:
       arcMoveFiles(y*pageRows);
       return;
-    case ARC_PAGE_PROJECT:
+    case ARC_PAGE_HELP:
+      arcHelpButtons=(x!=0)?!arcHelpButtons:arcHelpButtons;
+      arcMoveHelp(y*pageRows);
       return;
-    default:
+    case ARC_PAGE_SAMPLE:
+      arcSelectSample(curSample+x+y);
+      return;
+    case ARC_PAGE_WAVE:
+      arcSelectWave(curWave+x+y);
+      return;
+    case ARC_PAGE_SONG:
+    case ARC_PAGE_PHRASE:
       break;
+    default:
+      return;
   }
   cursor.xCoarse=arcClamp(cursor.xCoarse+x,e->getTotalChannelCount()-1);
   cursor.xFine=MIN(cursor.xFine,2+e->curPat[cursor.xCoarse].effectCols*2);
@@ -399,15 +487,14 @@ void FurnaceGUI::arcFlip(int x, int y) {
 // number to that pattern, from a note to its instrument.
 void FurnaceGUI::arcChangePage(int x, int y) {
   arcTapAt=0;
-  const ArcMapSpot* from=NULL;
-  const ArcMapSpot* to=NULL;
-  for (const ArcMapSpot& i: arcMap) {
-    if (i.page==arcPage) from=&i;
-  }
-  for (const ArcMapSpot& i: arcMap) {
-    if (from!=NULL && i.column==from->column+x && i.row==from->row+y) to=&i;
+  const ArcPageSpec& from=arcPageSpec(arcPage);
+  const ArcPageSpec* to=NULL;
+  for (int i=0; i<ARC_PAGE_COUNT; i++) {
+    const ArcPageSpec& page=arcPageSpec(i);
+    if (page.column==from.column+x && page.row==from.row+y) to=&page;
   }
   if (to==NULL) return;
+  arcCancelQuestion();
   arcMessage="";
 
   if (arcPage==ARC_PAGE_SONG && to->page==ARC_PAGE_PHRASE) {
@@ -418,7 +505,9 @@ void FurnaceGUI::arcChangePage(int x, int y) {
     const int ins=arcRow()[DIV_PAT_INS];
     if (ins>=0 && ins<(int)e->song.ins.size()) setCurIns(ins);
   }
-  if (to->page==ARC_PAGE_FILES) arcListFiles();
+  if (arcPage==ARC_PAGE_OPTIONS) arcSaveOptions();
+  if (to->page==ARC_PAGE_FILES) arcShowFiles(ARC_FILES_SONGS);
+  if (to->page==ARC_PAGE_HELP) arcFindHelp();
   arcPage=to->page;
   arcSelectCursor();
 }
@@ -569,13 +658,31 @@ void FurnaceGUI::arcPlayNote(int ins, int note) {
   arcNotePlaying=note;
 }
 
+// SAMPLE and WAVE: the raw sound, without an instrument
+void FurnaceGUI::arcPlaySample() {
+  if (curSample<0 || curSample>=(int)e->song.sample.size()) return;
+  const bool marked=(sampleSelStart>=0 && sampleSelEnd>sampleSelStart);
+  e->previewSample(curSample,-1,marked?sampleSelStart:-1,marked?sampleSelEnd:-1);
+  arcSamplePlaying=true;
+}
+
+void FurnaceGUI::arcPlayWave() {
+  if (curWave<0 || curWave>=(int)e->song.wave.size()) return;
+  e->previewWave(curWave,arcAuditionNote);
+  arcWavePlaying=true;
+}
+
 void FurnaceGUI::arcPlayCell() {
   const short* row=arcRow();
-  if (cursor.xFine>DIV_PAT_INS) return;
+  if (!arcListen || cursor.xFine>DIV_PAT_INS) return;
   arcPlayNote(row[DIV_PAT_INS]<0?curIns:row[DIV_PAT_INS],row[DIV_PAT_NOTE]);
 }
 
 void FurnaceGUI::arcStopNote() {
+  if (arcSamplePlaying) e->stopSamplePreview();
+  if (arcWavePlaying) e->stopWavePreview();
+  arcSamplePlaying=false;
+  arcWavePlaying=false;
   if (arcNotePlaying<0) return;
   const int note=arcNotePlaying;
   arcNotePlaying=-1;
@@ -593,6 +700,9 @@ void FurnaceGUI::arcInsertOrPick() {
     case ARC_PAGE_PHRASE: arcTapPhrase(); break;
     case ARC_PAGE_MACRO: arcTapMacro(); break;
     case ARC_PAGE_FILES: arcTapFiles(); break;
+    case ARC_PAGE_GROOVE: arcTapGroove(); break;
+    case ARC_PAGE_HELP: arcTapHelp(); break;
+    case ARC_PAGE_SCOPE: break;
     default: arcTapField(); break;
   }
 }
@@ -600,22 +710,25 @@ void FurnaceGUI::arcInsertOrPick() {
 // B + D-pad
 void FurnaceGUI::arcChange(int small, int big) {
   arcTapAt=0;
-  if (arcPage==ARC_PAGE_SONG) {
-    if (arcSongRow>=e->curSubSong->ordersLen) return;
-    const int now=e->curOrders->ord[cursor.xCoarse][arcSongRow];
-    arcSetOrder(arcClamp(now+small+big*16,DIV_MAX_PATTERNS-1));
-    return;
-  } else if (arcPage==ARC_PAGE_MACRO) {
-    arcChangeMacro(small,big);
-    return;
-  } else if (arcPage==ARC_PAGE_FILES) {
-    arcChangeFileName(small,big);
-    return;
-  } else if (arcPage!=ARC_PAGE_PHRASE) {
-    arcChangeField(small,big);
-    return;
+  switch (arcPage) {
+    case ARC_PAGE_SONG:
+      if (arcSongRow<e->curSubSong->ordersLen) {
+        const int now=e->curOrders->ord[cursor.xCoarse][arcSongRow];
+        arcSetOrder(arcClamp(now+small+big*16,DIV_MAX_PATTERNS-1));
+      }
+      break;
+    case ARC_PAGE_PHRASE: arcChangePhrase(small,big); break;
+    case ARC_PAGE_MACRO: arcChangeMacro(small,big); break;
+    case ARC_PAGE_FILES: arcChangeFileName(small,big); break;
+    case ARC_PAGE_GROOVE: arcChangeGroove(small,big); break;
+    case ARC_PAGE_WAVE: arcChangeWave(small,big); break;
+    case ARC_PAGE_HELP: break;
+    case ARC_PAGE_SCOPE: break;
+    default: arcChangeField(small,big); break;
   }
+}
 
+void FurnaceGUI::arcChangePhrase(int small, int big) {
   const bool isNote=(cursor.xFine==DIV_PAT_NOTE);
   const int amount=small+big*(isNote?12:16);
   const int value=arcRow()[cursor.xFine]+amount;
@@ -632,9 +745,15 @@ void FurnaceGUI::arcChange(int small, int big) {
 // silences the channel from there.
 void FurnaceGUI::arcCut() {
   arcTapAt=0;
-  if (arcPage==ARC_PAGE_MACRO) arcCutMacro();
-  if (arcPage!=ARC_PAGE_PHRASE) return; // an order always has a pattern
   arcStopNote();
+  switch (arcPage) {
+    case ARC_PAGE_SONG: arcEmptyPattern(); return;
+    case ARC_PAGE_MACRO: arcCutMacro(); return;
+    case ARC_PAGE_GROOVE: arcCutGroove(); return;
+    case ARC_PAGE_WAVE: arcStampWave(); return;
+    case ARC_PAGE_PHRASE: break;
+    default: return;
+  }
   arcSelectCursor();
   if (cursor.xFine==DIV_PAT_NOTE && arcRow()[DIV_PAT_NOTE]<0) {
     arcWriteCell(DIV_NOTE_OFF);
@@ -666,6 +785,19 @@ int FurnaceGUI::arcUnusedPattern() {
     if (!used && (e->curPat[chan].data[i]==NULL || e->curPat[chan].data[i]->isEmpty())) return i;
   }
   return -1;
+}
+
+// B held, C on SONG: an order always has a pattern, so cutting it out leaves the
+// next unused one there, which is empty.
+void FurnaceGUI::arcEmptyPattern() {
+  if (arcSongRow>=e->curSubSong->ordersLen) return;
+  const int unused=arcUnusedPattern();
+  if (unused<0) {
+    arcSay("NO UNUSED PATTERNS LEFT");
+    return;
+  }
+  arcSetOrder(unused);
+  arcSay("EMPTY PATTERN "+arcHexOr(unused,""));
 }
 
 // B past the end: a new row that repeats the last one. B again: a new, empty

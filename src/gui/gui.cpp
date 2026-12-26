@@ -9341,6 +9341,10 @@ void FurnaceGUI::syncState() {
 #endif
   mobileUI=e->getConfBool("mobileUI",MOBILE_UI_DEFAULT);
   arcTracker=e->getConfBool("arcTracker",GUI_ARC_TRACKER_DEFAULT);
+  arcKeyDelay=e->getConfInt("arcKeyDelay",arcKeyDelay);
+  arcKeyRepeat=e->getConfInt("arcKeyRepeat",arcKeyRepeat);
+  arcPalette=e->getConfInt("arcPalette",arcPalette);
+  arcListen=e->getConfBool("arcListen",arcListen);
   edit=e->getConfBool("edit",false);
   orderLock=e->getConfBool("orderLock",false);
   followOrders=e->getConfBool("followOrders",true);
@@ -9523,6 +9527,10 @@ void FurnaceGUI::commitState(DivConfig& conf) {
   conf.set("fullScreen",fullScreen);
   conf.set("mobileUI",mobileUI);
   conf.set("arcTracker",arcTracker);
+  conf.set("arcKeyDelay",arcKeyDelay);
+  conf.set("arcKeyRepeat",arcKeyRepeat);
+  conf.set("arcPalette",arcPalette);
+  conf.set("arcListen",arcListen);
   conf.set("edit",edit);
   conf.set("orderLock",orderLock);
   conf.set("followOrders",followOrders);

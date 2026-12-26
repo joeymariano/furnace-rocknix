@@ -17,8 +17,8 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-// Shared by the ARC-D pages (arcTracker.cpp, arcPages.cpp) and their buttons
-// (gamepad.cpp).
+// Shared by the ARC-D pages (arcTracker.cpp and the other arc*.cpp files) and
+// their buttons (gamepad.cpp).
 
 #ifndef _ARC_TRACKER_H
 #define _ARC_TRACKER_H
@@ -42,6 +42,7 @@ enum ArcButtons {
 };
 
 static const Uint32 arcDoubleTapTime=350; // ms
+static const int arcAuditionNote=108; // C-4
 
 // --- drawing ------------------------------------------------------------------
 //
@@ -52,20 +53,15 @@ static const int gridCols=40, gridRows=30;
 static const int cell=8; // dots per character
 static const int fontTexCols=16, fontTexRows=6;
 
-// Dracula colors
-static const ImU32 colorBack=IM_COL32(0x28,0x2a,0x36,255);
-static const ImU32 colorPanel=IM_COL32(0x21,0x22,0x2c,255);
-static const ImU32 colorShade=IM_COL32(0x34,0x37,0x46,255);
-static const ImU32 colorBlock=IM_COL32(0x54,0x49,0x72,255); // marked for copying
-static const ImU32 colorText=IM_COL32(0xf8,0xf8,0xf2,255);
-static const ImU32 colorDim=IM_COL32(0x62,0x72,0xa4,255);
-static const ImU32 colorCyan=IM_COL32(0x8b,0xe9,0xfd,255);
-static const ImU32 colorGreen=IM_COL32(0x50,0xfa,0x7b,255);
-static const ImU32 colorOrange=IM_COL32(0xff,0xb8,0x6c,255);
-static const ImU32 colorPink=IM_COL32(0xff,0x79,0xc6,255);
-static const ImU32 colorPurple=IM_COL32(0xbd,0x93,0xf9,255);
-static const ImU32 colorRed=IM_COL32(0xff,0x55,0x55,255);
-static const ImU32 colorYellow=IM_COL32(0xf1,0xfa,0x8c,255);
+// The colors in use: Dracula, or one of GENMDDJ's (OPTIONS page).
+struct ArcPalette {
+  const char* name;
+  ImU32 back, panel, shade, block, text, dim;
+  ImU32 cyan, green, orange, pink, purple, red, yellow;
+};
+extern ArcPalette arcColors;
+int arcPaletteCount();
+void arcUsePalette(int which);
 
 // Page layout, in characters
 static const int listTop=4, listRows=24; // the numbered rows
@@ -97,30 +93,46 @@ struct ArcCanvas {
   }
   // a value; under the cursor it's dark on a pink block
   void value(int x, int y, const char* str, ImU32 color, bool selected) const {
-    if (selected) box(x-1,y-1,(int)strlen(str)*cell+1,cell+1,colorPink);
-    text(x,y,str,selected?colorBack:color);
+    if (selected) box(x-1,y-1,(int)strlen(str)*cell+1,cell+1,arcColors.pink);
+    text(x,y,str,selected?arcColors.back:color);
   }
   // the row that's playing
   void playhead(int x, int y) const {
-    for (int i=0; i<4; i++) box(x+i,y+i,1,7-2*i,colorGreen);
+    for (int i=0; i<4; i++) box(x+i,y+i,1,7-2*i,arcColors.green);
   }
 };
 
-// One value on a page made of fields (INSTR, PROJECT). Pages only list their
+// One value on a page made of fields (INSTR, PROJECT, SAMPLE...). Pages only list their
 // fields; drawing, moving and changing them is shared.
 struct ArcField {
   int labelX, x, y; // in characters
   String label, shown, hint;
-  ImU32 color=colorText;
-  int value=0, min=0, max=0, bigStep=16;
+  ImU32 color=arcColors.text;
+  int value=0, min=0, max=0, step=1, bigStep=16;
   std::function<void(int)> set; // B + D-pad
   std::function<void()> press; // B
   String* text=NULL; // a name: B + left/right picks a letter, up/down changes it
+  bool inSong=true; // changing it changes the song
+};
+
+ArcField arcNumberField(const char* label, int labelX, int x, int y, const String& shown, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set);
+ArcField arcButtonField(const char* label, int x, int y, const char* hint, const std::function<void()>& press);
+ArcField arcNameField(const char* label, int labelX, int x, int y, String& text);
+
+// One page: where it is on the screen map, and what draws it.
+struct ArcPageSpec {
+  ArcPages page;
+  int column, row;
+  const char* letter;
+  FurnaceGUIWindows window; // whose undo and note keys work here
+  void (FurnaceGUI::*draw)(const ArcCanvas&);
 };
 
 String arcHexOr(int value, const char* empty);
 int arcClamp(int value, int last);
-int arcFirstRowShown(int cursorRow, int rowCount);
+int arcFirstRowShown(int cursorRow, int rowCount, int rowsShown=listRows);
+String arcUpperCase(String text);
+bool arcEndsWith(const String& text, const String& end);
 void arcDrawRowNumber(const ArcCanvas& c, int line, int row, int rowsPerBeat);
 
 #endif

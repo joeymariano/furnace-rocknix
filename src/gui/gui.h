@@ -1445,17 +1445,31 @@ struct OperationMask {
 
 // The ARC-D pages (arcTracker.cpp)
 enum ArcPages {
-  ARC_PAGE_SONG=0,
+  ARC_PAGE_PROJECT=0,
+  ARC_PAGE_GROOVE,
+  ARC_PAGE_HELP,
+  ARC_PAGE_OPTIONS,
+  ARC_PAGE_SONG,
   ARC_PAGE_PHRASE,
   ARC_PAGE_INSTR,
   ARC_PAGE_MACRO,
-  ARC_PAGE_PROJECT,
   ARC_PAGE_FILES,
+  ARC_PAGE_SCOPE,
+  ARC_PAGE_SAMPLE,
+  ARC_PAGE_WAVE,
   ARC_PAGE_COUNT
+};
+
+// What the FILES page is listing
+enum ArcFileKinds {
+  ARC_FILES_SONGS=0,
+  ARC_FILES_SAMPLES,
+  ARC_FILES_BACKUPS
 };
 
 struct ArcCanvas;
 struct ArcField;
+struct ArcPageSpec;
 
 struct ArcRect {
   int left, top, right, bottom;
@@ -1983,7 +1997,20 @@ class FurnaceGUI {
   std::vector<String> arcFiles; // folders end with a slash
   int arcFileRow=0, arcFilesAction=0;
   bool arcFilesMenu=false;
-  Uint32 arcFileConfirmUntil=0; // B again before this: sure
+  Uint32 arcQuestionUntil=0; // B again before this: sure
+  ArcFileKinds arcFileKind=ARC_FILES_SONGS;
+  String arcExported; // the WAV being written
+  bool arcSamplePlaying=false, arcWavePlaying=false; // B is playing one
+  int arcKitOctave=4; // the octave of the drum kit shown on INSTR
+  int arcWaveShape=0; // the next shape to stamp
+  int arcGrooveColumn=0, arcGrooveRow=0; // column 0 is the song's own speed
+  std::vector<int> arcHelpEffects;
+  int arcHelpRow=0;
+  bool arcHelpButtons=false; // HELP shows the buttons, not the effects
+  // OPTIONS (saved settings). GENMDDJ's key repeat: 16 frames, then every 4
+  int arcKeyDelay=16, arcKeyRepeat=4, arcPalette=0;
+  bool arcListen=true;
+  bool arcFocusFurnaceMenu=false; // as soon as it is drawn
   bool gamepadCAlone=false; // C is down and nothing else was pressed since
   Uint32 gamepadCTapAt=0; // when C was last tapped alone
   bool gamepadHeld[SDL_CONTROLLER_BUTTON_MAX]={};
@@ -3490,6 +3517,7 @@ class FurnaceGUI {
   // The ARC-D pages (arcTracker.cpp)
   FurnaceGUITexture* arcFontTexture();
   void drawArcTracker();
+  static const ArcPageSpec& arcPageSpec(int page);
   void drawArcTitle(const ArcCanvas& c, const char* page, const String& number, const String& detail);
   void drawArcHint(const ArcCanvas& c, const String& hint);
   void drawArcSideStrip(const ArcCanvas& c);
@@ -3505,12 +3533,16 @@ class FurnaceGUI {
   void arcPlayFromCursor();
   void arcPlayNote(int ins, int note);
   void arcPlayCell();
+  void arcPlaySample();
+  void arcPlayWave();
   void arcStopNote();
   void arcInsertOrPick();
   void arcChange(int small, int big);
+  void arcChangePhrase(int small, int big);
   void arcCut();
   void arcSetOrder(int pattern);
   int arcUnusedPattern();
+  void arcEmptyPattern();
   void arcTapSong();
   void arcTapPhrase();
   short* arcRow();
@@ -3518,6 +3550,8 @@ class FurnaceGUI {
   void arcRemember();
   void arcWriteCell(int value);
   void arcSay(const String& message);
+  bool arcAskTwice(const String& question);
+  void arcCancelQuestion();
   void arcStartBlock();
   ArcRect arcMarked();
   bool arcInBlock(int column, int row);
@@ -3526,10 +3560,11 @@ class FurnaceGUI {
   void arcRemoveSongRow();
   void arcInsertSongRow();
 
-  // INSTR, MACRO, PROJECT and FILES (arcPages.cpp)
+  // INSTR, MACRO and PROJECT (arcPages.cpp)
   std::vector<ArcField> arcFields();
   std::vector<ArcField> arcInstrFields();
   std::vector<ArcField> arcProjectFields();
+  void arcAddSampleInstrumentFields(std::vector<ArcField>& fields, DivInstrument* ins);
   ArcField* arcCurrentField(std::vector<ArcField>& fields);
   void drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields);
   void arcMoveField(int x, int y);
@@ -3548,19 +3583,69 @@ class FurnaceGUI {
   void arcChangeMacro(int small, int big);
   void arcCutMacro();
   void drawArcProject(const ArcCanvas& c);
+
+  // FILES (arcFiles.cpp)
   void drawArcFiles(const ArcCanvas& c);
+  void drawArcFilesMenu(const ArcCanvas& c);
+  String arcFileLabel(const String& name);
+  String arcFilesHint();
+  void arcShowFiles(ArcFileKinds kind);
+  String& arcFilesFolder();
+  int arcFileRowCount();
   void arcListFiles();
   void arcMoveFiles(int y);
   void arcChangeFileName(int small, int big);
   void arcOpenFilesMenu();
   void arcTapFiles();
   bool arcOnNewFile();
-  bool arcFileConfirming();
+  bool arcFileSure();
   String arcFileQuestion();
+  String arcOpenSongName();
+  String arcExportPath(const char* extension);
+  void arcOpenFolder(const String& name);
+  void arcOpenBackup();
+  void arcLoadSample();
+  void arcExportWav();
+  void arcExportVGM();
   String arcFilePath();
   void arcOpenSong();
   void arcSaveSong();
   void arcNewSong();
+
+  // SAMPLE and WAVE (arcSounds.cpp)
+  DivSample* arcSample();
+  void arcSelectSample(int which);
+  void drawArcSample(const ArcCanvas& c);
+  std::vector<ArcField> arcSampleFields();
+  void arcSampleAction(int action);
+  void arcMakeKit();
+  DivWavetable* arcWave();
+  void arcSelectWave(int which);
+  bool arcChipsUseWaves();
+  void drawArcWave(const ArcCanvas& c);
+  std::vector<ArcField> arcWaveFields();
+  int arcWaveStep();
+  void arcChangeWave(int across, int up);
+  void arcStampWave();
+
+  // GROOVE, HELP, OPTIONS and SCOPE (arcTools.cpp)
+  DivGroovePattern* arcGroove(int column);
+  void drawArcGroove(const ArcCanvas& c);
+  void arcMoveGroove(int x, int y);
+  void arcTapGroove();
+  void arcChangeGroove(int small, int big);
+  void arcCutGroove();
+  void arcEditGroove(const std::function<void()>& edit);
+  bool arcEffectWorks(int effect);
+  void arcFindHelp();
+  void drawArcHelp(const ArcCanvas& c);
+  void arcMoveHelp(int y);
+  void arcTapHelp();
+  void drawArcOptions(const ArcCanvas& c);
+  std::vector<ArcField> arcOptionFields();
+  void arcSaveOptions();
+  void drawArcScope(const ArcCanvas& c);
+  void arcMoveScope(int x, int y);
 
   // Their buttons (gamepad.cpp)
   void initGamepad();
@@ -3570,6 +3655,7 @@ class FurnaceGUI {
   void updateGamepad();
   bool dialogIsOpen();
   bool arcHasGamepad();
+  void arcOpenFurnaceMenu();
   void gamepadPress(int button);
   bool gamepadPressInBlock(int button);
   void gamepadReleaseC();

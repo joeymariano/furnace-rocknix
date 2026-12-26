@@ -22,29 +22,66 @@
 //   INSTR    one instrument: the whole FM voice on one page
 //   MACRO    how volume, pitch and so on change step by step (GENMDDJ's TABLE)
 //   PROJECT  the song's name, speed and pattern length
-//   FILES    open, save, new
+//
+// and what all pages made of fields share.
 
 #include "arcTracker.h"
 #include "guiConst.h"
-#include "../fileutils.h"
-#include <algorithm>
-#include <ctime>
-#ifndef _WIN32
-#include <dirent.h>
-#endif
 
 // in each algorithm (0 to 7), from which operator on they are all heard:
 // 3 is only OP4. Algorithm 4 is the exception: OP2 and OP4.
 static const int firstCarrier[8]={3,3,3,3,1,1,1,0};
 
-static const int auditionNote=108; // C-4
 static const int maxNameLength=20;
-static const Uint32 confirmTime=3000; // ms to press B again after "SURE?"
 
 // --- pages made of fields -------------------------------------------------------
 
+ArcField arcNumberField(const char* label, int labelX, int x, int y, const String& shown, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
+  ArcField f;
+  f.label=label;
+  f.labelX=labelX;
+  f.x=x;
+  f.y=y;
+  f.shown=shown;
+  f.value=value;
+  f.min=min;
+  f.max=max;
+  f.bigStep=bigStep;
+  f.hint=hint;
+  f.set=set;
+  return f;
+}
+
+ArcField arcButtonField(const char* label, int x, int y, const char* hint, const std::function<void()>& press) {
+  ArcField f;
+  f.labelX=f.x=x;
+  f.y=y;
+  f.shown=label;
+  f.hint=hint;
+  f.press=press;
+  return f;
+}
+
+ArcField arcNameField(const char* label, int labelX, int x, int y, String& text) {
+  ArcField f;
+  f.label=label;
+  f.labelX=labelX;
+  f.x=x;
+  f.y=y;
+  f.text=&text;
+  f.hint="HOLD B: L/R LETTER, UP/DOWN CHANGE";
+  return f;
+}
+
 std::vector<ArcField> FurnaceGUI::arcFields() {
-  return (arcPage==ARC_PAGE_INSTR)?arcInstrFields():arcProjectFields();
+  switch (arcPage) {
+    case ARC_PAGE_INSTR: return arcInstrFields();
+    case ARC_PAGE_PROJECT: return arcProjectFields();
+    case ARC_PAGE_OPTIONS: return arcOptionFields();
+    case ARC_PAGE_SAMPLE: return arcSampleFields();
+    case ARC_PAGE_WAVE: return arcWaveFields();
+    default: return {};
+  }
 }
 
 ArcField* FurnaceGUI::arcCurrentField(std::vector<ArcField>& fields) {
@@ -58,13 +95,13 @@ void FurnaceGUI::drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields
   const ArcField* current=arcCurrentField(fields);
   for (const ArcField& i: fields) {
     const bool selected=(&i==current);
-    c.text(i.labelX*cell,i.y*cell,i.label.c_str(),colorDim);
+    c.text(i.labelX*cell,i.y*cell,i.label.c_str(),arcColors.dim);
     if (i.text==NULL) {
       c.value(i.x*cell,i.y*cell,i.shown.c_str(),i.color,selected);
       continue;
     }
     // a name: only the letter being changed is marked
-    c.text(i.x*cell,i.y*cell,i.text->empty()?"--------":i.text->c_str(),i.text->empty()?colorDim:i.color);
+    c.text(i.x*cell,i.y*cell,i.text->empty()?"--------":i.text->c_str(),i.text->empty()?arcColors.dim:i.color);
     if (selected) {
       const int letter=MIN(arcLetter,(int)i.text->size());
       const String shown=(letter<(int)i.text->size())?i.text->substr(letter,1):" ";
@@ -116,12 +153,14 @@ void FurnaceGUI::arcChangeField(int small, int big) {
   if (field==NULL) return;
   if (field->text!=NULL) {
     arcChangeText(*field->text,small,big);
-    MARK_MODIFIED
   } else if (field->set) {
-    const int value=field->value+small+big*field->bigStep;
+    const int value=field->value+small*field->step+big*field->bigStep;
     field->set(MAX(field->min,MIN(value,field->max)));
-    MARK_MODIFIED
+  } else {
+    return;
   }
+  if (!field->inSong) return;
+  MARK_MODIFIED
   if (arcPage==ARC_PAGE_INSTR) arcInstrumentChanged();
 }
 
@@ -131,7 +170,11 @@ void FurnaceGUI::arcTapField() {
   if (field!=NULL && field->press) {
     field->press();
   } else if (arcPage==ARC_PAGE_INSTR) {
-    arcPlayNote(curIns,auditionNote);
+    arcPlayNote(curIns,arcAuditionNote);
+  } else if (arcPage==ARC_PAGE_SAMPLE) {
+    arcPlaySample();
+  } else if (arcPage==ARC_PAGE_WAVE) {
+    arcPlayWave();
   }
 }
 
@@ -170,28 +213,12 @@ void FurnaceGUI::arcNewInstrument() {
   arcSay("NEW INSTRUMENT "+arcHexOr(created,""));
 }
 
-static String upperCase(String text) {
-  for (char& i: text) i=toupper((unsigned char)i);
-  return text;
-}
-
 // A field for one byte of an instrument.
 static ArcField byteField(const char* label, int labelX, int x, int y, unsigned char& byte, int max, const char* hint) {
-  ArcField f;
-  f.label=label;
-  f.labelX=labelX;
-  f.x=x;
-  f.y=y;
-  f.shown=arcHexOr(byte,"");
-  f.value=byte;
-  f.max=max;
-  f.hint=hint;
-  f.bigStep=(max>31)?16:4;
   unsigned char* target=&byte;
-  f.set=[target](int value) {
+  return arcNumberField(label,labelX,x,y,arcHexOr(byte,""),byte,0,max,(max>31)?16:4,hint,[target](int value) {
     *target=value;
-  };
-  return f;
+  });
 }
 
 // One row of the operator table: the same setting for all four operators.
@@ -225,16 +252,16 @@ static bool isFourOperatorFM(const DivInstrument* ins) {
   return ins->type==DIV_INS_FM;
 }
 
+// A sampled sound: on the Genesis, it plays on FM6.
+static bool isSampleInstrument(const DivInstrument* ins) {
+  return ins->type==DIV_INS_AMIGA;
+}
+
 std::vector<ArcField> FurnaceGUI::arcInstrFields() {
   std::vector<ArcField> fields;
-  ArcField add;
-  add.labelX=add.x=15;
-  add.y=4;
-  add.shown="NEW";
-  add.hint="B: NEW INSTRUMENT FOR THIS CHANNEL";
-  add.press=[this]() {
+  const ArcField add=arcButtonField("NEW",15,4,"B: NEW INSTRUMENT FOR THIS CHANNEL",[this]() {
     arcNewInstrument();
-  };
+  });
 
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) {
@@ -242,40 +269,20 @@ std::vector<ArcField> FurnaceGUI::arcInstrFields() {
     return fields;
   }
 
-  ArcField number;
-  number.labelX=1;
-  number.x=6;
-  number.y=2;
-  number.label="INST";
-  number.shown=arcHexOr(curIns,"");
-  number.color=colorCyan;
-  number.value=curIns;
-  number.max=(int)e->song.ins.size()-1;
-  number.hint="HOLD B: CHOOSE   B: LISTEN";
-  number.set=[this](int value) {
+  ArcField number=arcNumberField("INST",1,6,2,arcHexOr(curIns,""),curIns,0,(int)e->song.ins.size()-1,16,"HOLD B: CHOOSE   B: LISTEN",[this](int value) {
     setCurIns(value);
-  };
+  });
+  number.color=arcColors.cyan;
+  number.inSong=false;
   fields.push_back(number);
-
-  ArcField name;
-  name.labelX=name.x=9;
-  name.y=2;
-  name.text=&ins->name;
-  name.hint="HOLD B: L/R LETTER, UP/DOWN CHANGE";
-  fields.push_back(name);
-
+  fields.push_back(arcNameField("",9,9,2,ins->name));
   fields.push_back(add);
-
-  ArcField clone=add;
-  clone.labelX=clone.x=20;
-  clone.shown="CLONE";
-  clone.hint="B: COPY TO A NEW INSTRUMENT";
-  clone.press=[this]() {
+  fields.push_back(arcButtonField("CLONE",20,4,"B: COPY TO A NEW INSTRUMENT",[this]() {
     doAction(GUI_ACTION_INS_LIST_DUPLICATE);
     arcSay("CLONED TO "+arcHexOr(curIns,""));
-  };
-  fields.push_back(clone);
+  }));
 
+  if (isSampleInstrument(ins)) arcAddSampleInstrumentFields(fields,ins);
   if (!isFourOperatorFM(ins)) return fields;
 
   DivInstrumentFM& fm=ins->fm;
@@ -289,12 +296,50 @@ std::vector<ArcField> FurnaceGUI::arcInstrFields() {
     for (int op=0; op<4; op++) {
       unsigned char& byte=fm.op[opOrder[op]].*(i.byte);
       ArcField f=byteField(op==0?i.label:"",1,operatorX+op*operatorWidth,y,byte,i.max,i.hint);
-      if (i.byte==&DivInstrumentFM::Operator::tl) f.color=colorYellow;
+      if (i.byte==&DivInstrumentFM::Operator::tl) f.color=arcColors.yellow;
       fields.push_back(f);
     }
     y++;
   }
   return fields;
+}
+
+// Which sample it plays, or for a drum kit, which sample on each note.
+void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, DivInstrument* ins) {
+  DivInstrumentAmiga& sampled=ins->amiga;
+  const int lastSample=(int)e->song.sample.size()-1;
+  const auto sampleText=[this,lastSample](int which) {
+    if (which<0 || which>lastSample) return String("--");
+    return arcHexOr(which,"")+" "+e->song.sample[which]->name.substr(0,16);
+  };
+
+  fields.push_back(arcNumberField("KIT",1,9,6,sampled.useNoteMap?"ON":"OFF",sampled.useNoteMap,0,1,1,"ON: ANOTHER SAMPLE ON EVERY NOTE",[&sampled](int value) {
+    sampled.useNoteMap=value;
+  }));
+  if (!sampled.useNoteMap) {
+    fields.push_back(arcNumberField("SAMPLE",1,9,8,sampleText(sampled.initSample),sampled.initSample,-1,lastSample,16,"HOLD B: CHOOSE   B: LISTEN",[&sampled](int value) {
+      sampled.initSample=value;
+    }));
+    return;
+  }
+
+  ArcField octave=arcNumberField("OCTAVE",1,9,8,fmt::sprintf("%d",arcKitOctave),arcKitOctave,0,9,1,"HOLD B: SHOW ANOTHER OCTAVE",[this](int value) {
+    arcKitOctave=value;
+  });
+  octave.inSong=false;
+  fields.push_back(octave);
+  for (int i=0; i<12; i++) {
+    const int note=60+arcKitOctave*12+i; // 60 is C-0
+    DivInstrumentAmiga::SampleMap& key=sampled.noteMap[note];
+    ArcField f=arcNumberField(noteName(note),1,9,10+i,sampleText(key.map),key.map,-1,lastSample,16,"HOLD B: CHOOSE   B: LISTEN",[&key](int value) {
+      key.map=value;
+      key.freq=arcAuditionNote; // every drum at its own speed, whatever the note
+    });
+    f.press=[this,note]() {
+      arcPlayNote(curIns,note);
+    };
+    fields.push_back(f);
+  }
 }
 
 void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
@@ -307,7 +352,7 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
   }
 
   const char* typeName=(ins->type<DIV_INS_MAX)?insTypes[ins->type][0]:"?";
-  c.text(cell,4*cell,upperCase(typeName).substr(0,12).c_str(),colorPurple);
+  c.text(cell,4*cell,arcUpperCase(typeName).substr(0,12).c_str(),arcColors.purple);
 
   if (isFourOperatorFM(ins)) {
     const DivInstrumentFM& fm=ins->fm;
@@ -319,15 +364,15 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
       const DivInstrumentFM::Operator& op=fm.op[opOrder[i]];
       const int x=(operatorX+i*operatorWidth)*cell;
       // same colors as the drawing: pink ones are heard, cyan ones shape them
-      c.text(x,operatorTop*cell,fmt::sprintf("OP%d",i+1).c_str(),isCarrier(fm.alg&7,i)?colorPink:colorCyan);
+      c.text(x,operatorTop*cell,fmt::sprintf("OP%d",i+1).c_str(),isCarrier(fm.alg&7,i)?arcColors.pink:arcColors.cyan);
       ImGui::SetCursorScreenPos(c.at(x-4,envelopeY));
       ImGui::PushID(i);
       drawFMEnv(op.tl,op.ar,op.dr,op.d2r,op.rr,op.sl,0,0,0,127,31,15,ImVec2((operatorWidth*cell-4)*c.scale,3*cell*c.scale),ins->type);
       ImGui::PopID();
     }
-  } else {
-    c.text(cell,8*cell,"THIS SOUND IS SHAPED ON THE",colorText);
-    c.text(cell,9*cell,"MACRO PAGE:  C+>",colorText);
+  } else if (!isSampleInstrument(ins)) {
+    c.text(cell,8*cell,"THIS SOUND IS SHAPED ON THE",arcColors.text);
+    c.text(cell,9*cell,"MACRO PAGE:  C+>",arcColors.text);
   }
   drawArcFields(c,fields);
 }
@@ -347,7 +392,8 @@ struct MacroColumn {
 static std::vector<MacroColumn> macroColumns(DivInstrument* ins) {
   const bool isFM=isFourOperatorFM(ins);
   std::vector<MacroColumn> columns;
-  columns.push_back({"VOL",&ins->std.volMacro,0,isFM?127:15,isFM?16:4,"VOLUME"});
+  const int maxVolume=isFM?127:(isSampleInstrument(ins)?64:15);
+  columns.push_back({"VOL",&ins->std.volMacro,0,maxVolume,isFM?16:4,"VOLUME"});
   columns.push_back({"ARP",&ins->std.arpMacro,-120,120,12,"SEMITONES UP OR DOWN"});
   columns.push_back({"PIT",&ins->std.pitchMacro,-2048,2047,16,"FINE PITCH"});
   if (ins->type==DIV_INS_STD) {
@@ -386,15 +432,15 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   for (size_t i=0; i<columns.size(); i++) {
     const DivInstrumentMacro* macro=columns[i].macro;
     const int x=(macroX+(int)i*macroWidth)*cell;
-    c.text(x,2*cell,columns[i].label,colorCyan);
-    if (i%2==0) c.box(x-3,macroTop*cell-4,macroWidth*cell-2,listRows*cell+4,colorShade);
+    c.text(x,2*cell,columns[i].label,arcColors.cyan);
+    if (i%2==0) c.box(x-3,macroTop*cell-4,macroWidth*cell-2,listRows*cell+4,arcColors.shade);
     for (int line=0; line<listRows; line++) {
       const int row=firstRow+line, y=(macroTop+line)*cell;
       const bool filled=hasSteps(macro) && row<macro->len;
       const bool selected=((int)i==arcMacroColumn && row==arcMacroRow);
       const String shown=filled?macroStepText(columns[i],macro->val[row]):(hasSteps(macro)?"--":"AUTO");
-      c.value(x,y,shown.c_str(),filled?colorText:colorDim,selected);
-      if (filled && row==macro->loop) c.text(x+5*cell+2,y,"@",colorGreen);
+      c.value(x,y,shown.c_str(),filled?arcColors.text:arcColors.dim,selected);
+      if (filled && row==macro->loop) c.text(x+5*cell+2,y,"@",arcColors.green);
     }
   }
 
@@ -444,7 +490,7 @@ void FurnaceGUI::arcTapMacro() {
     arcInstrumentChanged();
   }
   arcTapAt=doubleTap?0:now;
-  arcPlayNote(curIns,auditionNote);
+  arcPlayNote(curIns,arcAuditionNote);
 }
 
 void FurnaceGUI::arcChangeMacro(int small, int big) {
@@ -483,35 +529,16 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   int y=4;
 
   const auto addName=[&](const char* label, String& text) {
-    ArcField f;
-    f.label=label;
-    f.labelX=1;
-    f.x=12;
-    f.y=y;
-    f.text=&text;
-    f.hint="HOLD B: L/R LETTER, UP/DOWN CHANGE";
-    fields.push_back(f);
+    fields.push_back(arcNameField(label,1,12,y,text));
     y+=2;
   };
   const auto addNumber=[&](const char* label, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
-    ArcField f;
-    f.label=label;
-    f.labelX=1;
-    f.x=12;
-    f.y=y;
-    f.value=value;
-    f.min=min;
-    f.max=max;
-    f.bigStep=bigStep;
-    f.shown=fmt::sprintf("%d",value);
-    f.hint=hint;
-    f.set=[this,set](int changed) {
+    fields.push_back(arcNumberField(label,1,12,y,fmt::sprintf("%d",value),value,min,max,bigStep,hint,[this,set](int changed) {
       e->lockEngine([set,changed]() {
         set(changed);
       });
       recalcTimestamps=true;
-    };
-    fields.push_back(f);
+    }));
     y+=2;
   };
 
@@ -547,238 +574,4 @@ void FurnaceGUI::drawArcProject(const ArcCanvas& c) {
   std::vector<ArcField> fields=arcProjectFields();
   drawArcTitle(c,"PROJECT","","");
   drawArcFields(c,fields);
-}
-
-// --- FILES ------------------------------------------------------------------------
-
-static const int fileNameLength=24;
-
-struct FileAction {
-  const char* label;
-  const char* hint;
-};
-static const FileAction fileActions[]={
-  {"OPEN","B: OPEN THIS SONG"},
-  {"SAVE","B: SAVE YOUR SONG HERE"},
-  {"NEW","B: START AN EMPTY SONG"},
-  {"BACK","B: CLOSE THIS MENU"}
-};
-enum FileActions {
-  FILE_OPEN=0,
-  FILE_SAVE,
-  FILE_NEW,
-  FILE_BACK,
-  FILE_ACTION_COUNT
-};
-
-static bool endsWith(const String& text, const String& end) {
-  return text.size()>=end.size() && text.compare(text.size()-end.size(),end.size(),end)==0;
-}
-
-static bool isFolder(const String& name) {
-  return endsWith(name,"/");
-}
-
-// Folders first, then songs. The row after the last one is a new, empty slot.
-void FurnaceGUI::arcListFiles() {
-  std::vector<String> folders, songs;
-  if (arcFolder.empty()) arcFolder=workingDirSong;
-  if (!endsWith(arcFolder,"/")) arcFolder+='/';
-
-#ifndef _WIN32
-  DIR* dir=opendir(arcFolder.c_str());
-  if (dir!=NULL) {
-    while (struct dirent* next=readdir(dir)) {
-      const String name=next->d_name;
-      if (name[0]=='.') continue;
-      if (dirExists((arcFolder+name).c_str())) {
-        folders.push_back(name+"/");
-      } else if (endsWith(name,".fur") || endsWith(name,".dmf")) {
-        songs.push_back(name);
-      }
-    }
-    closedir(dir);
-  }
-#endif
-
-  const auto byName=[](const String& a, const String& b) {
-    return upperCase(a)<upperCase(b);
-  };
-  std::sort(folders.begin(),folders.end(),byName);
-  std::sort(songs.begin(),songs.end(),byName);
-
-  arcFiles.clear();
-  if (arcFolder!="/") arcFiles.push_back("../");
-  arcFiles.insert(arcFiles.end(),folders.begin(),folders.end());
-  arcFiles.insert(arcFiles.end(),songs.begin(),songs.end());
-  // start on the song that's open
-  arcFileRow=(int)arcFiles.size();
-  for (size_t i=0; i<arcFiles.size(); i++) {
-    if (arcFolder+arcFiles[i]==curFileName) arcFileRow=i;
-  }
-  arcFilesMenu=false;
-}
-
-bool FurnaceGUI::arcOnNewFile() {
-  return arcFileRow>=(int)arcFiles.size();
-}
-
-void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
-  const size_t slash=curFileName.rfind('/');
-  const String openSong=(slash==String::npos)?curFileName:curFileName.substr(slash+1);
-  drawArcTitle(c,"FILES",modified?"*":"",openSong.empty()?"NOT SAVED YET":openSong);
-  c.text(cell,2*cell,arcFolder.size()>32?arcFolder.substr(arcFolder.size()-32).c_str():arcFolder.c_str(),colorDim);
-
-  const int firstRow=arcFirstRowShown(arcFileRow,(int)arcFiles.size()+1);
-  for (int line=0; line<listRows; line++) {
-    const int row=firstRow+line, y=(listTop+line)*cell;
-    if (row>(int)arcFiles.size()) break;
-    const bool selected=(row==arcFileRow);
-    if (row<(int)arcFiles.size()) {
-      const String& name=arcFiles[row];
-      const bool isOpen=(arcFolder+name==curFileName);
-      c.value(2*cell,y,name.substr(0,fileNameLength).c_str(),
-        isFolder(name)?colorPurple:(isOpen?colorGreen:colorText),selected);
-      continue;
-    }
-    // the new slot: its name is typed letter by letter
-    c.text(2*cell,y,arcNewName.empty()?"(NEW FILE)":arcNewName.c_str(),arcNewName.empty()?colorDim:colorYellow);
-    if (selected) {
-      const String letter=(arcLetter<(int)arcNewName.size())?arcNewName.substr(arcLetter,1):(arcNewName.empty()?"(":" ");
-      c.value((2+arcLetter)*cell,y,letter.c_str(),colorYellow,true);
-    }
-  }
-
-  if (arcFilesMenu) {
-    const int x=24*cell, y=8*cell;
-    c.box(x-4,y-4,9*cell,(FILE_ACTION_COUNT*2)*cell+4,colorPurple);
-    c.box(x-3,y-3,9*cell-2,(FILE_ACTION_COUNT*2)*cell+2,colorPanel);
-    for (int i=0; i<FILE_ACTION_COUNT; i++) {
-      c.value(x+4,y+4+i*2*cell,fileActions[i].label,colorText,i==arcFilesAction);
-    }
-    drawArcHint(c,arcFileConfirming()?arcFileQuestion():fileActions[arcFilesAction].hint);
-  } else if (arcOnNewFile()) {
-    drawArcHint(c,"HOLD B: NAME IT   C+B: SAVE, NEW");
-  } else if (isFolder(arcFiles[arcFileRow])) {
-    drawArcHint(c,"B: OPEN FOLDER");
-  } else {
-    drawArcHint(c,"C+B: OPEN, SAVE, NEW");
-  }
-}
-
-void FurnaceGUI::arcMoveFiles(int y) {
-  arcFileConfirmUntil=0;
-  if (arcFilesMenu) {
-    arcFilesAction=arcClamp(arcFilesAction+y,FILE_ACTION_COUNT-1);
-    return;
-  }
-  arcFileRow=arcClamp(arcFileRow+y,(int)arcFiles.size());
-  arcLetter=0;
-}
-
-void FurnaceGUI::arcChangeFileName(int small, int big) {
-  if (!arcFilesMenu && arcOnNewFile()) arcChangeText(arcNewName,small,big);
-}
-
-void FurnaceGUI::arcOpenFilesMenu() {
-  arcFilesMenu=!arcFilesMenu;
-  arcFileConfirmUntil=0;
-  // what's most likely wanted here; never something that loses work
-  arcFilesAction=arcOnNewFile()?FILE_SAVE:FILE_OPEN;
-}
-
-bool FurnaceGUI::arcFileConfirming() {
-  return arcFileConfirmUntil!=0 && !SDL_TICKS_PASSED(SDL_GetTicks(),arcFileConfirmUntil);
-}
-
-// What would be lost by going on, or nothing.
-String FurnaceGUI::arcFileQuestion() {
-  if (arcFilesAction==FILE_SAVE) {
-    const bool ownFile=!arcOnNewFile() && arcFolder+arcFiles[arcFileRow]==curFileName;
-    return (fileExists(arcFilePath().c_str())==1 && !ownFile)?"REPLACE THAT SONG? B: SURE":"";
-  }
-  return modified?"LOSE UNSAVED CHANGES? B: SURE":"";
-}
-
-// The song under the cursor, or the new one being named.
-String FurnaceGUI::arcFilePath() {
-  if (!arcOnNewFile()) return arcFolder+arcFiles[arcFileRow];
-  String name=arcNewName;
-  if (name.empty()) {
-    // no name: the date and time, so nothing is ever replaced
-    char now[32];
-    const time_t seconds=time(NULL);
-    strftime(now,sizeof(now),"SONG-%m%d-%H%M%S",localtime(&seconds));
-    name=now;
-  }
-  return arcFolder+name+".fur";
-}
-
-void FurnaceGUI::arcTapFiles() {
-  if (!arcFilesMenu) {
-    if (arcOnNewFile() || !isFolder(arcFiles[arcFileRow])) return;
-    const String& name=arcFiles[arcFileRow];
-    if (name=="../") {
-      arcFolder=arcFolder.substr(0,arcFolder.rfind('/',arcFolder.size()-2)+1);
-    } else {
-      arcFolder+=name;
-    }
-    arcListFiles();
-    return;
-  }
-
-  const bool needsFile=(arcFilesAction==FILE_OPEN || arcFilesAction==FILE_SAVE);
-  if (needsFile && !arcOnNewFile() && isFolder(arcFiles[arcFileRow])) {
-    arcSay("THAT'S A FOLDER");
-    return;
-  }
-  if (arcFilesAction!=FILE_BACK && !arcFileConfirming() && arcFileQuestion()!="") {
-    arcFileConfirmUntil=SDL_GetTicks()+confirmTime;
-    return;
-  }
-  arcFileConfirmUntil=0;
-  arcFilesMenu=false;
-
-  switch (arcFilesAction) {
-    case FILE_OPEN: arcOpenSong(); break;
-    case FILE_SAVE: arcSaveSong(); break;
-    case FILE_NEW: arcNewSong(); break;
-  }
-}
-
-void FurnaceGUI::arcOpenSong() {
-  if (arcOnNewFile()) {
-    arcSay("PICK A SONG FIRST");
-    return;
-  }
-  if (load(arcFilePath())>0) {
-    arcSay("COULD NOT OPEN IT");
-    return;
-  }
-  arcSongRow=0;
-  arcSay("OPENED");
-}
-
-void FurnaceGUI::arcSaveSong() {
-  const String path=arcFilePath();
-  if (!endsWith(path,".fur")) {
-    arcSay("SAVE THIS ONE AS A NEW FILE");
-    return;
-  }
-  if (save(path,0)>0) {
-    arcSay("COULD NOT SAVE!");
-    return;
-  }
-  arcNewName="";
-  arcLetter=0;
-  arcListFiles();
-  arcSay("SAVED");
-}
-
-void FurnaceGUI::arcNewSong() {
-  e->createNewFromDefaults();
-  load(""); // without a file, this only resets the editor
-  arcSongRow=0;
-  arcListFiles();
-  arcSay("NEW SONG");
 }
