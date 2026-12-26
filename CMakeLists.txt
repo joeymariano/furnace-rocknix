@@ -147,8 +147,8 @@ option(SHOW_OPEN_ASSETS_MENU_ENTRY "Show option to open built-in assets director
 option(CONSOLE_SUBSYSTEM "Build Furnace with Console subsystem on Windows" OFF)
 option(FORCE_CODEVIEW "Force -gcodeview on MinGW GCC" OFF)
 option(FLATPAK_WORKAROUNDS "Enable Flatpak-specific workaround for system file picker" OFF)
-option(POCKETTERM "Start with settings for the Waveshare PocketTerm35 handheld (PocketTerm mode, mobile UI, full screen, bigger pattern font)" OFF)
-option(ARCD "Start with the button-driven pages for the Anbernic RG ARC-D (use with POCKETTERM)" OFF)
+option(ROCKNIX "Start with settings for a small handheld screen (ROCKNIX mode, mobile UI, full screen, bigger pattern font)" OFF)
+option(ARCD "Start with the button-driven pages for the Anbernic RG ARC-D (use with ROCKNIX)" OFF)
 option(NO_INTRO "Disable intro animation entirely" OFF)
 option(ORIG_NDS_CORE "Use original NDS emulation core (no acquireDirect)" OFF)
 if (APPLE)
@@ -178,8 +178,8 @@ if (FLATPAK_WORKAROUNDS)
   list(APPEND DEPENDENCIES_DEFINES "FLATPAK_WORKAROUNDS")
 endif()
 
-if (POCKETTERM)
-  list(APPEND DEPENDENCIES_DEFINES "POCKETTERM")
+if (ROCKNIX)
+  list(APPEND DEPENDENCIES_DEFINES "ROCKNIX")
 endif()
 
 if (ARCD)
@@ -1124,7 +1124,7 @@ src/gui/debugWindow.cpp
 src/gui/doAction.cpp
 src/gui/editing.cpp
 src/gui/editControls.cpp
-src/gui/pocketterm.cpp
+src/gui/rocknix.cpp
 src/gui/arcTracker.cpp
 src/gui/arcPages.cpp
 src/gui/arcFiles.cpp

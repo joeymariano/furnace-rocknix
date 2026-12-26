@@ -152,18 +152,18 @@ enum FurnaceGUIRenderBackend {
 #define GUI_DECORATIONS_DEFAULT 1
 #endif
 
-// Settings a fresh install starts with. A PocketTerm35 build
-// (cmake -DPOCKETTERM=ON) starts ready for the small screen; these only
+// Settings a fresh install starts with. A ROCKNIX build
+// (cmake -DROCKNIX=ON) starts ready for the small screen; these only
 // apply when furnace.cfg has no value yet, so user changes still win.
-#ifdef POCKETTERM
-#define GUI_POCKETTERM_MODE_DEFAULT true
+#ifdef ROCKNIX
+#define GUI_ROCKNIX_MODE_DEFAULT true
 #define GUI_MOBILE_UI_DEFAULT true
 #define GUI_FULLSCREEN_DEFAULT true
 #define GUI_PAT_FONT_SIZE_DEFAULT 26
 #define GUI_ORDER_BUTTON_POS_DEFAULT 0
 #define GUI_BASIC_COLORS_DEFAULT false // every color from the Dracula table
 #else
-#define GUI_POCKETTERM_MODE_DEFAULT false
+#define GUI_ROCKNIX_MODE_DEFAULT false
 #ifdef IS_MOBILE
 #define GUI_MOBILE_UI_DEFAULT true
 #else
@@ -677,8 +677,8 @@ enum FurnaceGUIWindows {
   GUI_WINDOW_SPOILER
 };
 
-// PocketTerm sample editor: tool groups and Info/Rate/Loop tabs
-enum PocketTermSampleToolGroups {
+// ROCKNIX sample editor: tool groups and Info/Rate/Loop tabs
+enum RocknixSampleToolGroups {
   SAMPLE_TOOL_GROUP_EDIT=0,
   SAMPLE_TOOL_GROUP_PROCESS,
   SAMPLE_TOOL_GROUP_EFFECTS,
@@ -687,7 +687,7 @@ enum PocketTermSampleToolGroups {
   SAMPLE_TOOL_GROUP_COUNT
 };
 
-enum PocketTermSampleInfoTabs {
+enum RocknixSampleInfoTabs {
   SAMPLE_INFO_TAB_INFO=0,
   SAMPLE_INFO_TAB_RATE,
   SAMPLE_INFO_TAB_LOOP,
@@ -1475,16 +1475,16 @@ struct ArcRect {
   int left, top, right, bottom;
 };
 
-// PocketTerm: a finger event waiting to be handed to ImGui (see
-// feedTouchToImGui in pocketterm.cpp)
-enum PocketTermTouchEventType {
+// ROCKNIX: a finger event waiting to be handed to ImGui (see
+// feedTouchToImGui in rocknix.cpp)
+enum RocknixTouchEventType {
   TOUCH_EVENT_MOVE=0,
   TOUCH_EVENT_PRESS,
   TOUCH_EVENT_RELEASE
 };
 
-struct PocketTermTouchEvent {
-  PocketTermTouchEventType type;
+struct RocknixTouchEvent {
+  RocknixTouchEventType type;
   float x, y; // TOUCH_EVENT_MOVE only
 };
 
@@ -1969,10 +1969,10 @@ class FurnaceGUI {
   int octaveBadgeOctave=0; // octave last seen by drawOctaveBadge()
   bool octaveBadgeSeenOctave=false;
   double octaveBadgeShownAt=-1000.0;
-  int sampleToolGroup=SAMPLE_TOOL_GROUP_EDIT; // PocketTerm sample editor
+  int sampleToolGroup=SAMPLE_TOOL_GROUP_EDIT; // ROCKNIX sample editor
   int sampleInfoTab=SAMPLE_INFO_TAB_INFO;
   bool sampleToolGroupWasSkipping=false;
-  std::deque<PocketTermTouchEvent> touchQueue; // PocketTerm: finger events for ImGui
+  std::deque<RocknixTouchEvent> touchQueue; // ROCKNIX: finger events for ImGui
   bool touchQueuedDown=false; // last press/release put in touchQueue was a press
   // The ARC-D pages (arcTracker.cpp) and their buttons (gamepad.cpp)
   bool arcTracker=GUI_ARC_TRACKER_DEFAULT; // saved setting
@@ -2020,7 +2020,7 @@ class FurnaceGUI {
   int gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID; // the D-pad direction being repeated
   Uint32 gamepadRepeatAt=0;
 
-  bool chipPickerInWindowOpen=false; // PocketTerm: chip list open under Chips' + button
+  bool chipPickerInWindowOpen=false; // ROCKNIX: chip list open under Chips' + button
   ImVec2 mobileEditButtonPos, mobileEditButtonSize;
   const int* curSysSection;
   DivInstrumentFM opllPreview;
@@ -2123,7 +2123,7 @@ class FurnaceGUI {
     bool insFocusesPattern;
     bool stepOnInsert;
     bool unifiedDataView;
-    bool pocketTermMode;
+    bool rocknixMode;
 #ifndef FLATPAK_WORKAROUNDS
     bool sysFileDialog;
 #endif
@@ -2376,7 +2376,7 @@ class FurnaceGUI {
       insFocusesPattern(true),
       stepOnInsert(false),
       unifiedDataView(false),
-      pocketTermMode(GUI_POCKETTERM_MODE_DEFAULT),
+      rocknixMode(GUI_ROCKNIX_MODE_DEFAULT),
 #ifndef FLATPAK_WORKAROUNDS
       sysFileDialog(true),
 #endif
@@ -3368,9 +3368,9 @@ class FurnaceGUI {
 
   void insTabFMModernHeader(DivInstrument* ins);
   void insTabFM(DivInstrument* ins);
-  void insTabFMPocketTermOperator(DivInstrument* ins, DivInstrumentFM::Operator& op, int opIndex);
-  // PocketTerm: the FM envelope sliders are this many finger sizes tall
-  static constexpr float pocketTermEnvelopeSliderShare=2.5f;
+  void insTabFMRocknixOperator(DivInstrument* ins, DivInstrumentFM::Operator& op, int opIndex);
+  // ROCKNIX: the FM envelope sliders are this many finger sizes tall
+  static constexpr float rocknixEnvelopeSliderShare=2.5f;
   void insTabWavetable(DivInstrument* ins);
   void insTabSample(DivInstrument* ins);
   void handleMacroMenu(DivInstrument* ins);
@@ -3479,12 +3479,12 @@ class FurnaceGUI {
   float mobileMenuTabHeight();
   float mobileMenuSceneTabHeight();
   int mobileMenuSceneColumns();
-  float pocketTermFontSize();
+  float rocknixFontSize();
   void pushBigTextFont();
   void popBigTextFont();
   void rememberPopupAnchor();
   void placeNextPopupUnderAnchor();
-  int pocketTermTabRow(const char* const* names, int count, int selected);
+  int rocknixTabRow(const char* const* names, int count, int selected);
   void drawSampleToolGroupTabs();
   void beginSampleToolGroup(int group);
   void endSampleToolGroup();
@@ -3514,7 +3514,7 @@ class FurnaceGUI {
   float dataListRowHeight(float stockHeight);
   void centerTextInListRow();
   void selectMobileScene(FurnaceGUIMobileScenes scene);
-  void drawPocketTermSceneButtons(const ImVec2& buttonSize);
+  void drawRocknixSceneButtons(const ImVec2& buttonSize);
 
   // The ARC-D pages (arcTracker.cpp)
   FurnaceGUITexture* arcFontTexture();
@@ -3678,7 +3678,7 @@ class FurnaceGUI {
   void drawMenuScene();
   ImRect sceneArea();
   void placeMobileSceneWindow();
-  float scaleWithPocketTermFont(float stockSize);
+  float scaleWithRocknixFont(float stockSize);
   unsigned int defaultGUIColor(int color);
   void drawOctaveBadge();
   float mobileEditFontSize();
@@ -3687,7 +3687,7 @@ class FurnaceGUI {
   int mobileEditGridCell(int buttonIndex);
   void mobileEditGridPlace(int cell, float anim, ImVec2& pos, ImVec2& size);
   ImVec2 mobileControlsButtonSize(float stripWidth);
-  bool pocketTermToggleButton(const char* label, bool on, const ImVec2& size);
+  bool rocknixToggleButton(const char* label, bool on, const ImVec2& size);
   void touchMoveTo(float x, float y);
   void touchPress();
   void touchRelease();
@@ -3716,12 +3716,12 @@ class FurnaceGUI {
   float macroLeftColumnWidth(float labelWidth);
   float mixerChipWidth(float stockWidth);
   void sectionGap();
-  void drawPocketTermToolWindows();
+  void drawRocknixToolWindows();
   void sectionBreak();
   float bitMacroHeight(const FurnaceGUIMacroDesc& macro);
   void drawFMAlgorithmBox(DivInstrument* ins, float height);
   float fmAlgorithmBoxHeight();
-  void applyPocketTermStyle(ImGuiStyle& sty);
+  void applyRocknixStyle(ImGuiStyle& sty);
   ImVec2 chipPickerListSize(bool fullWidth);
   ImVec2 chipPickerItemSize();
   void sizeNextDialog();

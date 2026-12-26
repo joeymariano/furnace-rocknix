@@ -226,12 +226,12 @@ void FurnaceGUI::drawMixer() {
     ImGui::SetNextWindowSizeConstraints(ImVec2(400.0f*dpiScale,200.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Mixer",&mixerOpen,globalWinFlags|(settings.allowEditDocking?0:ImGuiWindowFlags_NoDocking),_("Mixer"))) {
-    ImGui::PushFont(NULL,pocketTermFontSize());
+    ImGui::PushFont(NULL,rocknixFontSize());
     if (beginTabBar("MixerView")) {
       if (ImGui::BeginTabItem(_("Mixer"))) {
-        // PocketTerm: sliders and meters widen along with the bigger text
-        const float itemWidth=scaleWithPocketTermFont(60*dpiScale);
-        const float masterWidth=scaleWithPocketTermFont(40*dpiScale);
+        // ROCKNIX: sliders and meters widen along with the bigger text
+        const float itemWidth=scaleWithRocknixFont(60*dpiScale);
+        const float masterWidth=scaleWithRocknixFont(40*dpiScale);
         float maxY=ImGui::GetContentRegionAvail().y;
         if (settings.mixerLayout) {
           ImGui::TextUnformatted(_("Master Volume"));
@@ -297,7 +297,7 @@ void FurnaceGUI::drawMixer() {
           if ((itemCalcWidth*e->song.systemLen)>realwidth) maxY-=ImGui::GetStyle().ScrollbarSize;
         }
         if (ImGui::BeginChild("##mixerPerChipContainer",ImVec2(0,0),0,ImGuiWindowFlags_HorizontalScrollbar)) {
-          const float chipWidth=mixerChipWidth(itemWidth); // PocketTerm: chips share the width
+          const float chipWidth=mixerChipWidth(itemWidth); // ROCKNIX: chips share the width
           for (int i=0; i<e->song.systemLen; i++) {
             if (settings.mixerLayout==0) {
               ImGui::GetWindowDrawList()->AddRectFilled(
@@ -318,9 +318,9 @@ void FurnaceGUI::drawMixer() {
       if (ImGui::BeginTabItem(_("Patchbay"))) {
         std::map<unsigned int,ImVec2> portPos;
 
-        // stock: 3 equal columns. PocketTerm: the labels are too long for
+        // stock: 3 equal columns. ROCKNIX: the labels are too long for
         // that, so each takes the width it needs and wraps if it doesn't fit
-        const bool wrapOptions=settings.pocketTermMode;
+        const bool wrapOptions=settings.rocknixMode;
         auto nextOption=[this,wrapOptions](const char* label) {
           if (!wrapOptions) {
             ImGui::TableNextColumn();
@@ -604,12 +604,12 @@ bool FurnaceGUI::chipMixer(int which, ImVec2 size) {
       ImGui::NewLine();
 
       float volSliderHeight=size.y-ImGui::GetStyle().FramePadding.y*7-textHeight*2;
-      // PocketTerm: down to the two panning sliders, with no space left over
-      if (settings.pocketTermMode) volSliderHeight=size.y-2.0f*ImGui::GetFrameHeightWithSpacing();
+      // ROCKNIX: down to the two panning sliders, with no space left over
+      if (settings.rocknixMode) volSliderHeight=size.y-2.0f*ImGui::GetFrameHeightWithSpacing();
 
       const char* chipName=e->getSystemName(e->song.system[which]);
       const float nameLength=volSliderHeight-(ImGui::GetCursorPosY()-curPos.y);
-      ImGui::PushFont(NULL,mixerNameFontSize(chipName,nameLength)); // PocketTerm: shrinks to fit
+      ImGui::PushFont(NULL,mixerNameFontSize(chipName,nameLength)); // ROCKNIX: shrinks to fit
       VerticalText(nameLength,true,"%s",chipName);
       ImGui::PopFont();
 

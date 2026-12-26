@@ -508,14 +508,14 @@ void FurnaceGUI::drawSampleEdit() {
     ImGui::SetNextWindowSize(patWindowSize);
   }
   if (ImGui::Begin("Sample Editor",&sampleEditOpen,globalWinFlags|(settings.allowEditDocking?0:ImGuiWindowFlags_NoDocking),_("Sample Editor"))) {
-    ImGui::PushFont(NULL,pocketTermFontSize());
-    // PocketTerm: the list sits on top of this screen, not in the > menu
-    if (settings.pocketTermMode) {
+    ImGui::PushFont(NULL,rocknixFontSize());
+    // ROCKNIX: the list sits on top of this screen, not in the > menu
+    if (settings.rocknixMode) {
       drawSampleList(true);
       sectionGap();
     }
-    if (settings.pocketTermMode && (curSample<0||curSample>=(int)e->song.sample.size())) {
-      // PocketTerm: nothing selected shows nothing. The list on top of
+    if (settings.rocknixMode && (curSample<0||curSample>=(int)e->song.sample.size())) {
+      // ROCKNIX: nothing selected shows nothing. The list on top of
       // this screen is where you pick one or create one.
     } else if (curSample<0||curSample>=(int)e->song.sample.size()) {
       ImGui::SetCursorPosY(ImGui::GetCursorPosY()+(ImGui::GetContentRegionAvail().y-ImGui::GetFrameHeightWithSpacing()*2.0f)*0.5f);
@@ -624,7 +624,7 @@ void FurnaceGUI::drawSampleEdit() {
       }
       ImGui::PopID();
 
-      sectionBreak(); // PocketTerm: a gap, not a line
+      sectionBreak(); // ROCKNIX: a gap, not a line
 
       String warnLoop, warnLoopMode, warnLoopPos;
       String warnLoopStart, warnLoopEnd;
@@ -1105,7 +1105,7 @@ void FurnaceGUI::drawSampleEdit() {
         ImGui::EndTable();
       }
 
-      sectionBreak(); // PocketTerm: a gap, not a line
+      sectionBreak(); // ROCKNIX: a gap, not a line
 
       drawSampleToolGroupTabs();
       beginSampleToolGroup(SAMPLE_TOOL_GROUP_EDIT);
@@ -1700,8 +1700,8 @@ void FurnaceGUI::drawSampleEdit() {
       }
       endSampleToolGroup();
 
-      // PocketTerm: always on a row of its own, so the number has room
-      sameLineMaybe(settings.pocketTermMode?FLT_MAX:(ImGui::CalcTextSize("Zoom").x+150.0f*dpiScale+ImGui::CalcTextSize("100%").x));
+      // ROCKNIX: always on a row of its own, so the number has room
+      sameLineMaybe(settings.rocknixMode?FLT_MAX:(ImGui::CalcTextSize("Zoom").x+150.0f*dpiScale+ImGui::CalcTextSize("100%").x));
       double zoomPercent=100.0/sampleZoom;
       bool checkZoomLimit=false;
       ImGui::AlignTextToFramePadding();
@@ -1740,7 +1740,7 @@ void FurnaceGUI::drawSampleEdit() {
         }
       }
 
-      sectionBreak(); // PocketTerm: a gap, not a line
+      sectionBreak(); // ROCKNIX: a gap, not a line
 
       // time
       ImDrawList* dl=ImGui::GetWindowDrawList();
@@ -1798,8 +1798,8 @@ void FurnaceGUI::drawSampleEdit() {
           } else {
             t=fmt::sprintf("%dms",timeMs);
           }
-          // PocketTerm: no half label at the right edge
-          if (settings.pocketTermMode && pos.x+ImGui::CalcTextSize(t.c_str()).x>maxArea.x) break;
+          // ROCKNIX: no half label at the right edge
+          if (settings.rocknixMode && pos.x+ImGui::CalcTextSize(t.c_str()).x>maxArea.x) break;
           dl->AddText(pos,color,t.c_str());
         }
       }
@@ -2599,9 +2599,9 @@ void FurnaceGUI::drawSampleEdit() {
           }
         };
 
-        // PocketTerm: 640px is too narrow for the selection inputs and the
+        // ROCKNIX: 640px is too narrow for the selection inputs and the
         // size info side by side, so the selection gets its own full row
-        if (settings.pocketTermMode) drawSelectionStatus(true);
+        if (settings.rocknixMode) drawSelectionStatus(true);
 
         if (ImGui::BeginTable("SEStatus",3,ImGuiTableFlags_BordersInnerV)) {
           ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthStretch,0.7);
@@ -2610,7 +2610,7 @@ void FurnaceGUI::drawSampleEdit() {
 
           ImGui::TableNextRow();
           ImGui::TableNextColumn();
-          if (settings.pocketTermMode) {
+          if (settings.rocknixMode) {
             // selection is on its own row above; show the selection length here
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(statusBar4.c_str());

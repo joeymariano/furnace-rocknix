@@ -37,13 +37,13 @@ void FurnaceGUI::drawEffectList() {
       ImGui::EndPopup();
     }
     
-    const ImVec2 titlePos=reserveTitleBar(); // PocketTerm: heading above the table
+    const ImVec2 titlePos=reserveTitleBar(); // ROCKNIX: heading above the table
     if (ImGui::BeginTable("effectList",2,ImGuiTableFlags_ScrollY)) {
-      if (!settings.pocketTermMode) ImGui::TableSetupScrollFreeze(0, 1);
+      if (!settings.rocknixMode) ImGui::TableSetupScrollFreeze(0, 1);
       ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,titleColumnWidth(0.0f,_("Name")));
       ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch);
 
-      if (!settings.pocketTermMode) { // PocketTerm: drawTitleBar()
+      if (!settings.rocknixMode) { // ROCKNIX: drawTitleBar()
         ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
         ImGui::TableNextColumn();
         ImGui::Text(_("Name"));

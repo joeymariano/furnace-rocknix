@@ -39,11 +39,11 @@ void FurnaceGUI::drawSysManager() {
     //ImGui::SetNextWindowSizeConstraints(ImVec2(440.0f*dpiScale,400.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Chip Manager",&sysManagerOpen,globalWinFlags,_("Chip Manager"))) {
-    ImGui::PushFont(NULL,pocketTermFontSize());
+    ImGui::PushFont(NULL,rocknixFontSize());
     ImGuiStorage* openedConfig=ImGui::GetStateStorage();
-    // PocketTerm: at 26px the three options don't fit on one 640px line,
+    // ROCKNIX: at 26px the three options don't fit on one 640px line,
     // so each gets its own line
-    const bool optionsOnOneLine=!settings.pocketTermMode;
+    const bool optionsOnOneLine=!settings.rocknixMode;
     ImGui::Checkbox(_("Preserve channel order"),&preserveChanPos);
     if (optionsOnOneLine) ImGui::SameLine();
     ImGui::Checkbox(_("Clone channel data"),&sysDupCloneChannels);
@@ -163,7 +163,7 @@ void FurnaceGUI::drawSysManager() {
         }
 
         if (opened) {
-          sectionBreak(); // PocketTerm: a gap, not a line
+          sectionBreak(); // ROCKNIX: a gap, not a line
           ImGui::Indent();
           if (drawSysConf(i,i,e->song.system[i],e->song.systemFlags[i],e->song.systemChans[i],true)) MARK_MODIFIED
           ImGui::Unindent();
@@ -193,10 +193,10 @@ void FurnaceGUI::drawSysManager() {
         return true;
       };
 
-      if (settings.pocketTermMode) {
-        // PocketTerm: the chip list opens in this window, under the + button,
+      if (settings.rocknixMode) {
+        // ROCKNIX: the chip list opens in this window, under the + button,
         // instead of as a pop-up
-        if (pocketTermToggleButton(ICON_FA_PLUS "##SysAdd",chipPickerInWindowOpen,ImVec2(0.0f,0.0f))) {
+        if (rocknixToggleButton(ICON_FA_PLUS "##SysAdd",chipPickerInWindowOpen,ImVec2(0.0f,0.0f))) {
           chipPickerInWindowOpen=!chipPickerInWindowOpen;
           // scroll so the + button is at the top and the list fills the rest
           if (chipPickerInWindowOpen) ImGui::SetScrollFromPosY(ImGui::GetItemRectMin().y-ImGui::GetWindowPos().y,0.0f);

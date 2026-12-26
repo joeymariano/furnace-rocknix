@@ -99,7 +99,7 @@ void FurnaceGUI::drawSettings() {
     }
     const float buttonsHeight=ImGui::GetFontSize()+ImGui::GetStyle().FramePadding.y*4.0f;
     const bool vertical=ImGui::GetWindowHeight()>ImGui::GetWindowWidth();
-    // import, export and reset. Stock: beside the search box. PocketTerm:
+    // import, export and reset. Stock: beside the search box. ROCKNIX:
     // beside OK/Cancel/Apply, so the search box gets its column's full width
     auto drawImportExportReset=[this]() {
       ImGui::Button(ICON_FA_BARS "##SettingsImportExportReset");
@@ -139,7 +139,7 @@ void FurnaceGUI::drawSettings() {
         settingsRequested=false;
         ImGui::SetKeyboardFocusHere(-1);
       }
-      if (!settings.pocketTermMode) {
+      if (!settings.rocknixMode) {
         ImGui::SameLine();
         drawImportExportReset();
       }
@@ -199,7 +199,7 @@ void FurnaceGUI::drawSettings() {
       settingsChanged=false;
     }
     ImGui::EndDisabled();
-    if (settings.pocketTermMode) {
+    if (settings.rocknixMode) {
       ImGui::SameLine();
       drawImportExportReset();
     }
@@ -909,8 +909,8 @@ void FurnaceGUI::applyUISettings(bool updateFonts) {
   } else {
     sty.PopupRounding=0.0f;
   }
-  // PocketTerm: pop-up corners match the buttons
-  if (settings.pocketTermMode) sty.PopupRounding=sty.FrameRounding;
+  // ROCKNIX: pop-up corners match the buttons
+  if (settings.rocknixMode) sty.PopupRounding=sty.FrameRounding;
   if (settings.roundedTabs) {
     sty.TabRounding=4.0f;
   } else {
@@ -951,7 +951,7 @@ void FurnaceGUI::applyUISettings(bool updateFonts) {
   }
 
   sty.ScaleAllSizes(dpiScale);
-  applyPocketTermStyle(sty); // after scaling: it sets an unscalable FLT_MAX
+  applyRocknixStyle(sty); // after scaling: it sets an unscalable FLT_MAX
 
   ImGui::GetStyle()=sty;
 

@@ -18,8 +18,8 @@
  */
 
 // Layout tweaks for small handheld screens such as the Waveshare
-// PocketTerm35 (640x480). Everything here only changes behavior when
-// settings.pocketTermMode is on; with it off, stock Furnace is unchanged.
+// ROCKNIX (640x480). Everything here only changes behavior when
+// settings.rocknixMode is on; with it off, stock Furnace is unchanged.
 
 #include "gui.h"
 #include "guiConst.h" // guiColors: stock default colors
@@ -44,7 +44,7 @@ ImRect FurnaceGUI::sceneArea() {
 // How wide the slide-out mobile menu is in landscape, in pixels.
 // This is also how far the pattern view slides right when the menu opens.
 float FurnaceGUI::mobileMenuWidth() {
-  if (settings.pocketTermMode) {
+  if (settings.rocknixMode) {
     // fill everything except the strip of play controls, so the menu's
     // buttons and labels aren't cut off on a narrow screen.
     return canvasW-controlsStripWidth(canvasH);
@@ -57,7 +57,7 @@ float FurnaceGUI::mobileMenuWidth() {
 // How many toolbar buttons (+, copy, open, save... in the instrument,
 // wave and sample lists, Orders, Song's file buttons) go in one row.
 int FurnaceGUI::mobileMenuColumns() {
-  if (settings.pocketTermMode) {
+  if (settings.rocknixMode) {
     return 4;
   }
 
@@ -68,14 +68,14 @@ int FurnaceGUI::mobileMenuColumns() {
 // How many scene buttons (Pattern, Orders, Ins...) go in one row of the >
 // menu. Stock Furnace uses the same grid as the toolbars.
 int FurnaceGUI::mobileMenuSceneColumns() {
-  if (settings.pocketTermMode) {
+  if (settings.rocknixMode) {
     // fewer, wider scene buttons: the menu's main choices, easy to hit
     return 3;
   }
   return mobileMenuColumns();
 }
 
-// The smallest a control may be in PocketTerm mode: as tall as a button
+// The smallest a control may be in ROCKNIX mode: as tall as a button
 // in the play strip on the left, about the size of a fingertip (~58px on
 // the 480px screen). The strip's 7 buttons share the screen height, after
 // the window padding, the 7 gaps between its items and the 1px separator
@@ -90,36 +90,36 @@ float FurnaceGUI::fingerSize() {
   return (stripHeight-style.ItemSpacing.y*gapCount-separatorHeight)/buttonCount;
 }
 
-// PocketTerm: every ImGui control (buttons, -/+ steppers, combo arrows,
+// ROCKNIX: every ImGui control (buttons, -/+ steppers, combo arrows,
 // checkboxes, tabs, sliders, input boxes) at least finger-sized. Their
 // height is the text plus the frame padding above and below, so the
 // padding makes up the difference. Called every frame because the screen
 // size can change after the style was set up (e.g. going full screen).
 void FurnaceGUI::applyFingerSizeStyle() {
-  if (!settings.pocketTermMode) return;
-  const float padding=MAX(0.0f,(fingerSize()-pocketTermFontSize())*0.5f);
+  if (!settings.rocknixMode) return;
+  const float padding=MAX(0.0f,(fingerSize()-rocknixFontSize())*0.5f);
   // same on the sides, so an icon button is about as wide as it is tall
   ImGui::GetStyle().FramePadding=ImVec2(padding,padding);
 }
 
-// Height of the big PocketTerm buttons: toolbars (see mobileMenuColumns),
+// Height of the big ROCKNIX buttons: toolbars (see mobileMenuColumns),
 // dialog buttons, the Other screen, list rows. Stock Furnace uses it for
-// the scene tabs too. In PocketTerm mode: finger-sized.
+// the scene tabs too. In ROCKNIX mode: finger-sized.
 float FurnaceGUI::mobileMenuTabHeight() {
-  if (settings.pocketTermMode) return fingerSize();
+  if (settings.rocknixMode) return fingerSize();
 
   // stock Furnace
   return 30.0f*dpiScale;
 }
 
-// The scene buttons of the > menu in PocketTerm mode, in Joey's working
+// The scene buttons of the > menu in ROCKNIX mode, in Joey's working
 // order: song setup first, then the screens used while writing, then the
-// rest. Labels are translated when drawn (drawPocketTermSceneButtons).
-struct PocketTermSceneButton {
+// rest. Labels are translated when drawn (drawRocknixSceneButtons).
+struct RocknixSceneButton {
   const char* label;
   FurnaceGUIMobileScenes scene;
 };
-static const PocketTermSceneButton pocketTermSceneButtons[]={
+static const RocknixSceneButton rocknixSceneButtons[]={
   {"Song",     GUI_SCENE_SONG},
   {"Channels", GUI_SCENE_CHANNELS},
   {"Chips",    GUI_SCENE_CHIPS},
@@ -131,28 +131,28 @@ static const PocketTermSceneButton pocketTermSceneButtons[]={
   {"Mixer",    GUI_SCENE_MIXER},
   {"Other",    GUI_SCENE_OTHER},
 };
-static const int pocketTermSceneButtonCount=sizeof(pocketTermSceneButtons)/sizeof(pocketTermSceneButtons[0]);
+static const int rocknixSceneButtonCount=sizeof(rocknixSceneButtons)/sizeof(rocknixSceneButtons[0]);
 
 // Height of the scene buttons (Pattern, Orders, Ins...) in the > menu.
-// In PocketTerm mode the menu holds nothing but these buttons, so their
+// In ROCKNIX mode the menu holds nothing but these buttons, so their
 // rows share the whole menu height. Call it while drawing the menu: it
 // measures the current window.
 float FurnaceGUI::mobileMenuSceneTabHeight() {
-  if (!settings.pocketTermMode) return mobileMenuTabHeight();
+  if (!settings.rocknixMode) return mobileMenuTabHeight();
 
   const int columns=mobileMenuSceneColumns();
-  const int rows=(pocketTermSceneButtonCount+columns-1)/columns; // last row may be partly empty
+  const int rows=(rocknixSceneButtonCount+columns-1)/columns; // last row may be partly empty
   const ImGuiStyle& style=ImGui::GetStyle();
   const float menuHeight=ImGui::GetWindowHeight()-2.0f*style.WindowPadding.y;
   // each table row adds cell padding above and below its button
   return menuHeight/rows-2.0f*style.CellPadding.y;
 }
 
-// Text size for PocketTerm screens (mobile menu, instrument editor), in
+// Text size for ROCKNIX screens (mobile menu, instrument editor), in
 // pixels. 0 means "keep the current size", which leaves stock Furnace
-// untouched. Use it as ImGui::PushFont(NULL,pocketTermFontSize()).
-float FurnaceGUI::pocketTermFontSize() {
-  if (settings.pocketTermMode) {
+// untouched. Use it as ImGui::PushFont(NULL,rocknixFontSize()).
+float FurnaceGUI::rocknixFontSize() {
+  if (settings.rocknixMode) {
     // big enough to read at arm's length on a 3.5" screen, while
     // "Channels" still fits a menu button with room to spare
     const float fontSize=26.0f;
@@ -171,9 +171,9 @@ float FurnaceGUI::rowItemWidth(int itemCount) {
   return (rowWidth-gap*(itemCount-1))/itemCount;
 }
 
-// Size for each toolbar button in the mobile menu. In PocketTerm mode
+// Size for each toolbar button in the mobile menu. In ROCKNIX mode
 // every button gets the same size as a scene tab, laid out on the same
-// grid (see toolbarSameLine). Returns (0,0) when PocketTerm mode is off,
+// grid (see toolbarSameLine). Returns (0,0) when ROCKNIX mode is off,
 // which tells ImGui to size the button to its label: stock behavior.
 ImVec2 FurnaceGUI::toolbarButtonSize() {
   return gridButtonSize(mobileMenuColumns());
@@ -182,14 +182,14 @@ ImVec2 FurnaceGUI::toolbarButtonSize() {
 // The same for a grid with another number of columns, for labels too long
 // for the toolbar's 4 (e.g. "De-duplicate patterns").
 ImVec2 FurnaceGUI::gridButtonSize(int columns) {
-  if (!settings.pocketTermMode) return ImVec2(0.0f,0.0f);
+  if (!settings.rocknixMode) return ImVec2(0.0f,0.0f);
   return ImVec2(rowItemWidth(columns),mobileMenuTabHeight());
 }
 
 // Size of a toolbar button with a long label ("Restore Backup") that takes
 // several cells of the grid, and the gaps between them.
 ImVec2 FurnaceGUI::spanToolbarCells(const ImVec2& buttonSize, int cells) {
-  if (!settings.pocketTermMode) return buttonSize;
+  if (!settings.rocknixMode) return buttonSize;
   const float gap=ImGui::GetStyle().ItemSpacing.x;
   return ImVec2(buttonSize.x*cells+gap*(cells-1),buttonSize.y);
 }
@@ -203,11 +203,11 @@ ImVec2 FurnaceGUI::labelButtonSize(const char* label) {
 }
 
 // Use between toolbar buttons instead of ImGui::SameLine().
-// Stock Furnace keeps every button on one line. In PocketTerm mode the
+// Stock Furnace keeps every button on one line. In ROCKNIX mode the
 // next button goes on the same line only if it fits; otherwise it wraps
 // to a new row, so no button is ever cut off at the right edge.
 void FurnaceGUI::toolbarSameLine(const ImVec2& buttonSize) {
-  if (!settings.pocketTermMode) {
+  if (!settings.rocknixMode) {
     ImGui::SameLine();
     return;
   }
@@ -231,86 +231,86 @@ void FurnaceGUI::toolbarSameLine(const ImVec2& buttonSize) {
 // Width of the picker with the current instrument's or sample's number:
 // room for the number beside the finger-sized arrow.
 float FurnaceGUI::itemPickerWidth() {
-  if (!settings.pocketTermMode) return 72.0f*dpiScale;
+  if (!settings.rocknixMode) return 72.0f*dpiScale;
   return 2.5f*fingerSize();
 }
 
 // Width of a number box without -/+ buttons that fits its widest number.
 float FurnaceGUI::numberInputWidth(float stockWidth, const char* widestNumber) {
-  if (!settings.pocketTermMode) return stockWidth;
+  if (!settings.rocknixMode) return stockWidth;
   return labelButtonSize(widestNumber).x; // a box pads its text like a button
 }
 
 // Things that sit side by side in stock but don't fit that way in
-// PocketTerm mode (e.g. the two Virtual Tempo boxes) go under each other,
+// ROCKNIX mode (e.g. the two Virtual Tempo boxes) go under each other,
 // each as wide as the space it's in.
 float FurnaceGUI::stackedInputWidth(float stockWidth) {
-  if (!settings.pocketTermMode) return stockWidth;
+  if (!settings.rocknixMode) return stockWidth;
   return ImGui::GetContentRegionAvail().x;
 }
 
 // Use between them instead of ImGui::SameLine().
 void FurnaceGUI::stackedSameLine() {
-  if (!settings.pocketTermMode) ImGui::SameLine();
+  if (!settings.rocknixMode) ImGui::SameLine();
 }
 
 // --- instrument, wave and sample lists --------------------------------------
 //
-// In PocketTerm mode each list sits on top of its own screen (Ins, Wave,
+// In ROCKNIX mode each list sits on top of its own screen (Ins, Wave,
 // Sample) instead of in the > menu: big toolbar first, then every item
 // right underneath. The list is as tall as its items and the whole screen
 // scrolls, so the editor follows below it.
 
-// Child window flags for a list: grow with the items in PocketTerm mode,
+// Child window flags for a list: grow with the items in ROCKNIX mode,
 // fill the space left (stock) otherwise.
 int FurnaceGUI::dataListChildFlags() {
-  return settings.pocketTermMode?ImGuiChildFlags_AutoResizeY:0;
+  return settings.rocknixMode?ImGuiChildFlags_AutoResizeY:0;
 }
 
 // Table flags for a list: stock gives the list its own scroll bar. In
-// PocketTerm mode the screen scrolls instead, and the table must be told
+// ROCKNIX mode the screen scrolls instead, and the table must be told
 // to fill the width: inside a child that grows with its items, ImGui
 // would otherwise shrink the table to its widest item.
 int FurnaceGUI::dataListTableFlags() {
-  return settings.pocketTermMode?ImGuiTableFlags_SizingStretchSame:ImGuiTableFlags_ScrollY;
+  return settings.rocknixMode?ImGuiTableFlags_SizingStretchSame:ImGuiTableFlags_ScrollY;
 }
 
-// Height of one list row (0 = as tall as its text). PocketTerm rows are as
+// Height of one list row (0 = as tall as its text). ROCKNIX rows are as
 // tall as the toolbar buttons, so each item is easy to tap.
 float FurnaceGUI::dataListRowHeight(float stockHeight) {
-  if (!settings.pocketTermMode) return stockHeight;
+  if (!settings.rocknixMode) return stockHeight;
   return mobileMenuTabHeight();
 }
 
 // Call between ImGui::SameLine() and the text beside a list row's
-// Selectable (the item's name). PocketTerm rows are taller than the text,
+// Selectable (the item's name). ROCKNIX rows are taller than the text,
 // so move it down to the middle of the row.
 void FurnaceGUI::centerTextInListRow() {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
   const float spareHeight=dataListRowHeight(0.0f)-ImGui::GetTextLineHeight();
   ImGui::SetCursorPosY(ImGui::GetCursorPosY()+spareHeight*0.5f);
 }
 
 // Called when a scene tab (Pattern, Orders, Ins...) in the mobile menu is
-// tapped. In PocketTerm mode the menu then slides shut so the chosen
+// tapped. In ROCKNIX mode the menu then slides shut so the chosen
 // screen is visible right away.
 // Every scene has a screen of its own (Song and Other get theirs in
-// PocketTerm mode: drawMenuScene), so the menu always closes.
+// ROCKNIX mode: drawMenuScene), so the menu always closes.
 void FurnaceGUI::selectMobileScene(FurnaceGUIMobileScenes scene) {
   mobScene=scene;
 
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
   mobileMenuOpen=false;
 }
 
-// Draws the scene buttons of the > menu in PocketTerm mode (order and
-// labels in pocketTermSceneButtons). Called inside the "SceneSel" table
+// Draws the scene buttons of the > menu in ROCKNIX mode (order and
+// labels in rocknixSceneButtons). Called inside the "SceneSel" table
 // with the first cell already open; each button after the first moves on
 // to the next cell.
-void FurnaceGUI::drawPocketTermSceneButtons(const ImVec2& buttonSize) {
-  for (int i=0; i<pocketTermSceneButtonCount; i++) {
+void FurnaceGUI::drawRocknixSceneButtons(const ImVec2& buttonSize) {
+  for (int i=0; i<rocknixSceneButtonCount; i++) {
     if (i>0) ImGui::TableNextColumn();
-    const PocketTermSceneButton& button=pocketTermSceneButtons[i];
+    const RocknixSceneButton& button=rocknixSceneButtons[i];
     if (ImGui::Button(_(button.label),buttonSize)) {
       selectMobileScene(button.scene);
     }
@@ -320,7 +320,7 @@ void FurnaceGUI::drawPocketTermSceneButtons(const ImVec2& buttonSize) {
 // --- floating pencil (mobile edit) buttons ---------------------------------
 //
 // Stock Furnace fans the 8 edit buttons out in a ring around the pencil.
-// In PocketTerm mode they fly out into a 3x3 grid instead, covering the
+// In ROCKNIX mode they fly out into a 3x3 grid instead, covering the
 // middle 3/4 of the screen to the right of the play controls strip, with
 // the pencil in the middle cell. Every button is a circle
 // as big as its cell allows, and no button can end up past the screen
@@ -335,7 +335,7 @@ static const float mobileEditGridShareOfScreen=0.75f; // grid width and height v
 
 // Text size for the edit buttons' labels. 0 means "keep the current size".
 float FurnaceGUI::mobileEditFontSize() {
-  if (settings.pocketTermMode) {
+  if (settings.rocknixMode) {
     const float labelGrowth=1.75f; // labels about 3/4 bigger than normal text
     return settings.mainFontSize*labelGrowth*dpiScale;
   }
@@ -347,7 +347,7 @@ float FurnaceGUI::mobileEditFontSize() {
 // mobileEditFontSize() would not fit inside its circle with some padding
 // (e.g. "interpolate"). 0 means "keep the current size".
 float FurnaceGUI::mobileEditLabelFontSize(const char* label, const ImVec2& buttonSize) {
-  if (!settings.pocketTermMode) return 0.0f;
+  if (!settings.rocknixMode) return 0.0f;
 
   // the label's box fits the circle when its corners are inside it
   const ImVec2 textSize=ImGui::CalcTextSize(label);
@@ -367,9 +367,9 @@ int FurnaceGUI::mobileEditGridCell(int buttonIndex) {
 
 // Moves a button toward its grid cell. "anim" runs from 0 (still at the
 // pencil) to 1 (in its cell). Leaves pos/size untouched outside
-// PocketTerm mode, so the stock ring layout is used.
+// ROCKNIX mode, so the stock ring layout is used.
 void FurnaceGUI::mobileEditGridPlace(int cell, float anim, ImVec2& pos, ImVec2& size) {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
 
   // the grid area: 3/4 of the space beside the play controls strip,
   // centered in that space, so the strip stays visible
@@ -422,21 +422,21 @@ void FurnaceGUI::mobileEditGridPlace(int cell, float anim, ImVec2& pos, ImVec2& 
 // Size of each button in the play controls strip on the left (the menu
 // button plus play, stop, step, repeat, edit, metronome). Stock: squares
 // as wide as the strip, which leaves a gap at the bottom of a short
-// screen. PocketTerm mode (landscape): buttons stretch taller so the
+// screen. ROCKNIX mode (landscape): buttons stretch taller so the
 // whole strip is filled, top to bottom.
 ImVec2 FurnaceGUI::mobileControlsButtonSize(float stripWidth) {
   const ImVec2 square(stripWidth,stripWidth);
-  if (!settings.pocketTermMode || portrait) return square;
+  if (!settings.rocknixMode || portrait) return square;
   return ImVec2(stripWidth,fingerSize());
 }
 
-// Big text: twice the normal size in PocketTerm mode, for things that
+// Big text: twice the normal size in ROCKNIX mode, for things that
 // should be easy to read and tap, such as the instrument type list that
 // the instrument list's "+" pops up. Wrap the content in pushBigTextFont()/popBigTextFont().
 // Stock Furnace keeps its usual size.
 void FurnaceGUI::pushBigTextFont() {
   float fontSize=0.0f; // 0 means "keep the current size"
-  if (settings.pocketTermMode) {
+  if (settings.rocknixMode) {
     const float growth=2.0f;
     fontSize=settings.mainFontSize*growth*dpiScale;
   }
@@ -451,7 +451,7 @@ void FurnaceGUI::popBigTextFont() {
 //
 // Stock Furnace opens some pop-ups (like the instrument type list) wherever
 // the mouse is. On a touch screen that lands them under your finger, off
-// to one side, or partly off the screen. In PocketTerm mode they open just
+// to one side, or partly off the screen. In ROCKNIX mode they open just
 // below the button that was tapped, as wide as the screen beside the play
 // strip and never taller than the space left below: a long list scrolls.
 
@@ -463,7 +463,7 @@ void FurnaceGUI::rememberPopupAnchor() {
 
 // Call right before ImGui::BeginPopup().
 void FurnaceGUI::placeNextPopupUnderAnchor() {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
 
   // nothing remembered yet (e.g. opened with a keyboard shortcut):
   // let Furnace place it as usual
@@ -483,7 +483,7 @@ void FurnaceGUI::placeNextPopupUnderAnchor() {
 
 // --- sample editor ------------------------------------------------------
 //
-// In PocketTerm mode the sample editor's 28 tool buttons are split into
+// In ROCKNIX mode the sample editor's 28 tool buttons are split into
 // groups (Edit, Process, Effects, Loop, Play) with one row of group tabs,
 // and the Info/Rate/Loop panel shows one section at a time as tabs. Both
 // leave the waveform as much room as possible. Stock Furnace shows
@@ -498,7 +498,7 @@ static const char* sampleInfoTabNames[SAMPLE_INFO_TAB_COUNT]={
 };
 
 // A button that is lit while "on". Returns true when tapped.
-bool FurnaceGUI::pocketTermToggleButton(const char* label, bool on, const ImVec2& size) {
+bool FurnaceGUI::rocknixToggleButton(const char* label, bool on, const ImVec2& size) {
   pushToggleColors(on);
   const bool tapped=ImGui::Button(label,size);
   popToggleColors();
@@ -507,7 +507,7 @@ bool FurnaceGUI::pocketTermToggleButton(const char* label, bool on, const ImVec2
 
 // A row of equal-width tab buttons filling the row; the selected one is
 // lit. Returns the index of the tab tapped this frame, or -1.
-int FurnaceGUI::pocketTermTabRow(const char* const* names, int count, int selected) {
+int FurnaceGUI::rocknixTabRow(const char* const* names, int count, int selected) {
   int tapped=-1;
   const ImVec2 buttonSize(rowItemWidth(count),0.0f);
   // each tab row gets its own ID scope, so two rows can both have a "Loop"
@@ -515,15 +515,15 @@ int FurnaceGUI::pocketTermTabRow(const char* const* names, int count, int select
   ImGui::PushID(names);
   for (int i=0; i<count; i++) {
     if (i>0) ImGui::SameLine();
-    if (pocketTermToggleButton(_(names[i]),i==selected,buttonSize)) tapped=i;
+    if (rocknixToggleButton(_(names[i]),i==selected,buttonSize)) tapped=i;
   }
   ImGui::PopID();
   return tapped;
 }
 
 void FurnaceGUI::drawSampleToolGroupTabs() {
-  if (!settings.pocketTermMode) return;
-  const int tapped=pocketTermTabRow(sampleToolGroupNames,SAMPLE_TOOL_GROUP_COUNT,sampleToolGroup);
+  if (!settings.rocknixMode) return;
+  const int tapped=rocknixTabRow(sampleToolGroupNames,SAMPLE_TOOL_GROUP_COUNT,sampleToolGroup);
   if (tapped>=0) sampleToolGroup=tapped;
 }
 
@@ -533,7 +533,7 @@ void FurnaceGUI::drawSampleToolGroupTabs() {
 void FurnaceGUI::beginSampleToolGroup(int group) {
   ImGuiWindow* window=ImGui::GetCurrentWindow();
   sampleToolGroupWasSkipping=window->SkipItems;
-  if (settings.pocketTermMode && group!=sampleToolGroup) {
+  if (settings.rocknixMode && group!=sampleToolGroup) {
     window->SkipItems=true;
     // skipped buttons don't become the "last item", so hover/click checks
     // after them (tooltips, long-press, right-click) would otherwise react
@@ -549,11 +549,11 @@ void FurnaceGUI::endSampleToolGroup() {
 // Tabs above the Info/Rate/Loop panel. Tapping the open tab again folds
 // the panel away (same as the panel's own collapse button).
 void FurnaceGUI::drawSampleInfoTabs(bool hasChipsTab) {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
   const int tabCount=hasChipsTab?SAMPLE_INFO_TAB_COUNT:SAMPLE_INFO_TAB_COUNT-1;
   if (sampleInfoTab>=tabCount) sampleInfoTab=0;
 
-  const int tapped=pocketTermTabRow(sampleInfoTabNames,tabCount,sampleInfo?sampleInfoTab:-1);
+  const int tapped=rocknixTabRow(sampleInfoTabNames,tabCount,sampleInfo?sampleInfoTab:-1);
   if (tapped<0) return;
   if (tapped==sampleInfoTab && sampleInfo) {
     sampleInfo=false;
@@ -563,17 +563,17 @@ void FurnaceGUI::drawSampleInfoTabs(bool hasChipsTab) {
   }
 }
 
-// Extra table flags for the Info/Rate/Loop panel: in PocketTerm mode its
+// Extra table flags for the Info/Rate/Loop panel: in ROCKNIX mode its
 // columns can be hidden, and that hiding isn't saved to the layout file.
 int FurnaceGUI::sampleInfoTableFlags() {
-  if (!settings.pocketTermMode) return 0;
+  if (!settings.rocknixMode) return 0;
   return ImGuiTableFlags_Hideable|ImGuiTableFlags_NoSavedSettings;
 }
 
-// Call right after BeginTable() of the Info/Rate/Loop panel: in PocketTerm
+// Call right after BeginTable() of the Info/Rate/Loop panel: in ROCKNIX
 // mode only the selected tab's column is shown.
 void FurnaceGUI::showOnlySampleInfoTab(int columnCount) {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
   for (int i=0; i<columnCount; i++) {
     ImGui::TableSetColumnEnabled(i,i==sampleInfoTab);
   }
@@ -581,21 +581,21 @@ void FurnaceGUI::showOnlySampleInfoTab(int columnCount) {
 
 // The waveform normally gets whatever height is left at the bottom of the
 // window. With big text and an open Info/Rate/Loop tab nothing is left on
-// a 480px screen, so in PocketTerm mode it gets at least a share of the
+// a 480px screen, so in ROCKNIX mode it gets at least a share of the
 // screen height; the editor window scrolls if the total doesn't fit.
 static const float sampleViewMinShareOfScreen=0.4f;
 
 float FurnaceGUI::sampleViewHeight(float leftoverHeight) {
-  if (!settings.pocketTermMode) return leftoverHeight;
+  if (!settings.rocknixMode) return leftoverHeight;
   // the selection inputs get their own row under the waveform: leave room
   const float selectionRow=ImGui::GetFrameHeightWithSpacing();
   return MAX(leftoverHeight-selectionRow,sampleViewMinShareOfScreen*canvasH);
 }
 
-// Width of the Zoom box. PocketTerm: Zoom has a row of its own, and the box
+// Width of the Zoom box. ROCKNIX: Zoom has a row of its own, and the box
 // takes what the "100%"/"Auto" and "..." buttons after it leave.
 float FurnaceGUI::sampleZoomInputWidth() {
-  if (!settings.pocketTermMode) return 150.0f*dpiScale;
+  if (!settings.rocknixMode) return 150.0f*dpiScale;
 
   const float resetButton=MAX(labelButtonSize("100%").x,labelButtonSize("Auto").x);
   const float menuButton=MAX(labelButtonSize(ICON_FA_ELLIPSIS_H).x,ImGui::GetFrameHeight());
@@ -604,16 +604,16 @@ float FurnaceGUI::sampleZoomInputWidth() {
   return ImGui::GetContentRegionAvail().x-resetButton-menuButton-gaps-rounding;
 }
 
-// Stock shows up to 6 digits ("43.8141%"). PocketTerm: 3, or whole numbers
+// Stock shows up to 6 digits ("43.8141%"). ROCKNIX: 3, or whole numbers
 // from 1000% up, so it always fits beside the finger-sized -/+ buttons.
 const char* FurnaceGUI::sampleZoomFormat(double zoomPercent) {
-  if (!settings.pocketTermMode) return "%g%%";
+  if (!settings.rocknixMode) return "%g%%";
   return (zoomPercent<999.5)?"%.3g%%":"%.0f%%";
 }
 
 // --- wavetable editor -----------------------------------------------------
 //
-// In PocketTerm mode the header wraps onto three rows that fill the width
+// In ROCKNIX mode the header wraps onto three rows that fill the width
 // (wave number and file buttons; Steps/Lines/Generator; Width and Height),
 // and the generator opens under the waveform instead of in a 250px column
 // beside it.
@@ -622,24 +622,24 @@ const char* FurnaceGUI::sampleZoomFormat(double zoomPercent) {
 // Lines as radio buttons and the generator behind a small arrow button.
 void FurnaceGUI::drawWaveStyleRow() {
   const ImVec2 buttonSize(rowItemWidth(3),0.0f);
-  if (pocketTermToggleButton(_("Steps"),waveEditStyle==0,buttonSize)) {
+  if (rocknixToggleButton(_("Steps"),waveEditStyle==0,buttonSize)) {
     waveEditStyle=0;
   }
   ImGui::SameLine();
-  if (pocketTermToggleButton(_("Lines"),waveEditStyle==1,buttonSize)) {
+  if (rocknixToggleButton(_("Lines"),waveEditStyle==1,buttonSize)) {
     waveEditStyle=1;
   }
   ImGui::SameLine();
-  if (pocketTermToggleButton(_("Generator"),waveGenVisible,buttonSize)) {
+  if (rocknixToggleButton(_("Generator"),waveGenVisible,buttonSize)) {
     waveGenVisible=!waveGenVisible;
   }
 }
 
 // Width of the wavetable's Width and Height inputs. Stock: 96px each.
-// PocketTerm: the two share their row, around the "Height" label between
+// ROCKNIX: the two share their row, around the "Height" label between
 // them; the last one takes whatever is left.
 float FurnaceGUI::waveSizeInputWidth(bool isLastInput) {
-  if (!settings.pocketTermMode) return 96.0f*dpiScale;
+  if (!settings.rocknixMode) return 96.0f*dpiScale;
 
   const float rest=ImGui::GetContentRegionAvail().x;
   if (isLastInput) return rest;
@@ -649,7 +649,7 @@ float FurnaceGUI::waveSizeInputWidth(bool isLastInput) {
 }
 
 // Height of the waveform. Stock: whatever is left in the window. In
-// PocketTerm mode the wave list and finger-sized header above it leave
+// ROCKNIX mode the wave list and finger-sized header above it leave
 // almost nothing, so the waveform gets a fixed share of the screen: big
 // enough to draw on with a finger, and the window scrolls to reach it.
 // With the generator open it's shorter, so the generator below is in view.
@@ -657,41 +657,41 @@ static const float waveViewShare=0.7f; // of canvasH
 static const float waveViewShareWithGenerator=0.4f; // of canvasH
 
 float FurnaceGUI::waveViewHeight(float leftoverHeight) {
-  if (!settings.pocketTermMode) return leftoverHeight;
+  if (!settings.rocknixMode) return leftoverHeight;
   return (waveGenVisible?waveViewShareWithGenerator:waveViewShare)*canvasH;
 }
 
 // The generator panel normally scrolls inside a box as tall as the
-// waveform. Under the waveform (PocketTerm) it grows to fit its contents
+// waveform. Under the waveform (ROCKNIX) it grows to fit its contents
 // instead, so there is one scroll (the window's), not a box inside it.
 ImGuiChildFlags FurnaceGUI::waveGenChildFlags() {
-  if (!settings.pocketTermMode) return ImGuiChildFlags_None;
+  if (!settings.rocknixMode) return ImGuiChildFlags_None;
   return ImGuiChildFlags_AutoResizeY;
 }
 
 // --- sample map (Instrument screen, Sample tab) -----------------------------
 
 // Height of the sample map table. Stock (0): whatever is left in the window.
-// In PocketTerm mode the screen scrolls and leaves almost nothing, so the
+// In ROCKNIX mode the screen scrolls and leaves almost nothing, so the
 // map gets a fixed share of the screen and scrolls inside it.
 static const float sampleMapShareOfScreen=0.7f; // of canvasH
 
 float FurnaceGUI::sampleMapHeight() {
-  if (!settings.pocketTermMode) return 0.0f;
+  if (!settings.rocknixMode) return 0.0f;
   return sampleMapShareOfScreen*canvasH-titleBarHeight();
 }
 
-// Stock draws a grid. PocketTerm has no lines; padding at the sides keeps
+// Stock draws a grid. ROCKNIX has no lines; padding at the sides keeps
 // the text off the edges instead.
 ImGuiTableFlags FurnaceGUI::sampleMapTableFlags() {
   const ImGuiTableFlags flags=ImGuiTableFlags_ScrollY|ImGuiTableFlags_SizingStretchSame;
-  return flags|(settings.pocketTermMode?ImGuiTableFlags_PadOuterX:ImGuiTableFlags_Borders);
+  return flags|(settings.rocknixMode?ImGuiTableFlags_PadOuterX:ImGuiTableFlags_Borders);
 }
 
 // One tappable number or note in the sample map. Stock cells are only as
-// big as their text; PocketTerm cells are at least finger-sized.
+// big as their text; ROCKNIX cells are at least finger-sized.
 bool FurnaceGUI::sampleMapCell(const char* label, bool selected) {
-  if (!settings.pocketTermMode) return ImGui::Selectable(label,selected);
+  if (!settings.rocknixMode) return ImGui::Selectable(label,selected);
 
   // the row moves text down to line up with the sample picker; this cell
   // is as tall as the picker and centers its own text, so start at the top
@@ -704,7 +704,7 @@ bool FurnaceGUI::sampleMapCell(const char* label, bool selected) {
 // --- table headings ----------------------------------------------------------
 //
 // The bar with the column titles on top of a table ("Pat", "Osc", "Name").
-// Stock's is square and tight around the text. In PocketTerm mode it has
+// Stock's is square and tight around the text. In ROCKNIX mode it has
 // padding and the same rounded corners as the buttons. Two kinds:
 // - tables that scroll with their screen: beginTitleRow()
 // - tables with a scroll bar of their own: reserveTitleBar() and
@@ -719,7 +719,7 @@ float FurnaceGUI::titleBarHeight() {
 
 // A fixed column with a title wider than its contents: room for the title.
 float FurnaceGUI::titleColumnWidth(float stockWidth, const char* title) {
-  if (!settings.pocketTermMode) return stockWidth;
+  if (!settings.rocknixMode) return stockWidth;
   return MAX(stockWidth,ImGui::CalcTextSize(title).x+2.0f*titlePadding*dpiScale);
 }
 
@@ -734,7 +734,7 @@ static void hideStrongTableLines(ImGuiTable* table) {
 // checkboxes, so it's as tall as those.
 void FurnaceGUI::beginTitleRow(bool hasControls) {
   ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
 
   ImGuiTable* table=ImGui::GetCurrentTable();
   const ImGuiStyle& style=ImGui::GetStyle();
@@ -768,10 +768,10 @@ void FurnaceGUI::beginTitleRow(bool hasControls) {
 }
 
 // Leaves room for the bar above the table and returns where it goes. Call
-// right before BeginTable(), and skip the stock heading in PocketTerm mode.
+// right before BeginTable(), and skip the stock heading in ROCKNIX mode.
 ImVec2 FurnaceGUI::reserveTitleBar() {
   const ImVec2 pos=ImGui::GetCursorScreenPos();
-  if (settings.pocketTermMode) {
+  if (settings.rocknixMode) {
     const float gap=ImGui::GetStyle().CellPadding.y;
     ImGui::SetCursorScreenPos(ImVec2(pos.x,pos.y+titleBarHeight()+gap));
   }
@@ -781,7 +781,7 @@ ImVec2 FurnaceGUI::reserveTitleBar() {
 // Draws the bar, with one title per column. Call just before EndTable():
 // only then are the column positions known.
 void FurnaceGUI::drawTitleBar(const ImVec2& pos, std::initializer_list<const char*> titles) {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
 
   // the table scrolls in a window of its own; the bar is outside it
   ImGuiTable* table=ImGui::GetCurrentTable();
@@ -804,7 +804,7 @@ void FurnaceGUI::drawTitleBar(const ImVec2& pos, std::initializer_list<const cha
 //
 // A slider's label sits to its right, in whatever room the slider leaves
 // (about a third of the space). With 26px text long labels such as
-// "Feedback" get cut off. In PocketTerm mode a label that doesn't fit
+// "Feedback" get cut off. In ROCKNIX mode a label that doesn't fit
 // beside its slider goes on its own line above it, and the slider takes
 // the whole width. Used by CWSliderScalar, so every such slider in
 // Furnace follows the same rule.
@@ -812,7 +812,7 @@ void FurnaceGUI::drawTitleBar(const ImVec2& pos, std::initializer_list<const cha
 // Returns the label to hand to ImGui: the same one, or (after drawing the
 // label above) a copy in hiddenLabel that ImGui won't draw again.
 const char* FurnaceGUI::fitSliderLabel(const char* label, String& hiddenLabel) {
-  if (!settings.pocketTermMode) return label;
+  if (!settings.rocknixMode) return label;
 
   // the caller chose a width itself: leave its layout alone
   if (GImGui->NextItemData.HasFlags & ImGuiNextItemDataFlags_HasWidth) return label;
@@ -843,12 +843,12 @@ const char* FurnaceGUI::fitSliderLabel(const char* label, String& hiddenLabel) {
 
 // Height of a bit macro's graph (e.g. OpMask: one row per operator, each
 // labeled op1...op4). Stock Furnace makes a collapsed macro 32px tall,
-// which at 26px text piles the labels on top of each other. In PocketTerm
+// which at 26px text piles the labels on top of each other. In ROCKNIX
 // mode the graph is at least one text line per bit, open or collapsed.
 float FurnaceGUI::bitMacroHeight(const FurnaceGUIMacroDesc& macro) {
   const bool open=(macro.macro->open&1);
   const float stockHeight=open?(macro.height*dpiScale):(32.0f*dpiScale);
-  if (!settings.pocketTermMode) return stockHeight;
+  if (!settings.rocknixMode) return stockHeight;
 
   const int bits=macro.max; // for a bit macro, max is its number of bits
   return MAX(stockHeight,bits*ImGui::GetTextLineHeight());
@@ -857,13 +857,13 @@ float FurnaceGUI::bitMacroHeight(const FurnaceGUIMacroDesc& macro) {
 // --- FM instrument editor ---------------------------------------------------
 
 // The algorithm picture (or the FM preview, when switched to it) with its
-// tap/hold handling. Stock: 48px tall beside the sliders. PocketTerm: a
+// tap/hold handling. Stock: 48px tall beside the sliders. ROCKNIX: a
 // row of its own at the top (see insTabFM), as tall as a share of the
 // screen so the operator boxes are easy to read.
 static const float fmAlgorithmShareOfScreen=0.15f; // of canvasH, about 72px
 
 float FurnaceGUI::fmAlgorithmBoxHeight() {
-  if (!settings.pocketTermMode) return 48.0f*dpiScale;
+  if (!settings.rocknixMode) return 48.0f*dpiScale;
   return fmAlgorithmShareOfScreen*canvasH;
 }
 
@@ -884,8 +884,8 @@ void FurnaceGUI::drawFMAlgorithmBox(DivInstrument* ins, float height) {
 // --- whole-UI style ----------------------------------------------------------
 
 // Style changes for every screen, applied with the rest of the UI settings.
-void FurnaceGUI::applyPocketTermStyle(ImGuiStyle& sty) {
-  if (!settings.pocketTermMode) return;
+void FurnaceGUI::applyRocknixStyle(ImGuiStyle& sty) {
+  if (!settings.rocknixMode) return;
 
   // tabs that don't fit used to shrink until their labels were cut off
   // ("OP1 ..."); now they keep their full labels and the tab bar scrolls
@@ -913,42 +913,42 @@ void FurnaceGUI::applyPocketTermStyle(ImGuiStyle& sty) {
 //
 // Warning and error dialogs (e.g. "save before quitting?" after Alt+F4)
 // size themselves to their text, which left small buttons hard to tap.
-// In PocketTerm mode they span most of the screen, use 26px text, and
+// In ROCKNIX mode they span most of the screen, use 26px text, and
 // their buttons split the row evenly, as tall as the toolbar buttons.
 
 // Call right before ImGui::BeginPopupModal of an auto-resizing dialog.
 void FurnaceGUI::sizeNextDialog() {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
   const float shareOfScreenWidth=0.9f;
   const float width=shareOfScreenWidth*canvasW;
   ImGui::SetNextWindowSizeConstraints(ImVec2(width,0.0f),ImVec2(width,FLT_MAX));
 }
 
 // Where the dialog's message wraps: stock wraps at the screen width (the
-// dialog grows to fit); PocketTerm wraps at the dialog's fixed edge.
+// dialog grows to fit); ROCKNIX wraps at the dialog's fixed edge.
 float FurnaceGUI::dialogTextWrapPos() {
-  if (!settings.pocketTermMode) return canvasW;
+  if (!settings.rocknixMode) return canvasW;
   return 0.0f; // 0 = the window's right edge
 }
 
 // Size of a dialog button, given how many buttons (this one included)
 // are still to come on its row. (0,0) in stock mode: sized to the label.
 ImVec2 FurnaceGUI::dialogButtonSize(int buttonsLeftInRow) {
-  if (!settings.pocketTermMode) return ImVec2(0.0f,0.0f);
+  if (!settings.rocknixMode) return ImVec2(0.0f,0.0f);
   return ImVec2(rowItemWidth(buttonsLeftInRow),mobileMenuTabHeight());
 }
 
 // --- chip picker ------------------------------------------------------------
 //
 // The chip list (Chips "+", change chip, new song...) is 500x200px, which
-// at 26px makes the pop-up wider than the screen. In PocketTerm mode it
+// at 26px makes the pop-up wider than the screen. In ROCKNIX mode it
 // fills the space it has instead: in a window (Chips "+") the rest of the
 // window, with at least a share of the screen; in a pop-up the area beside
 // the play strip, so ImGui can keep the whole pop-up on screen.
 static const float chipPickerMinShareOfScreen=0.5f; // of canvasH
 
 ImVec2 FurnaceGUI::chipPickerListSize(bool fullWidth) {
-  if (!settings.pocketTermMode) {
+  if (!settings.rocknixMode) {
     return ImVec2(fullWidth?ImGui::GetContentRegionAvail().x:500.0f*dpiScale,200.0f*dpiScale);
   }
   const ImVec2 avail=ImGui::GetContentRegionAvail();
@@ -969,7 +969,7 @@ ImVec2 FurnaceGUI::chipPickerListSize(bool fullWidth) {
 
 // Each chip in the list: as wide as the list (stock: 500px).
 ImVec2 FurnaceGUI::chipPickerItemSize() {
-  if (!settings.pocketTermMode) return ImVec2(500.0f*dpiScale,0.0f);
+  if (!settings.rocknixMode) return ImVec2(500.0f*dpiScale,0.0f);
   return ImVec2(0.0f,0.0f);
 }
 
@@ -977,7 +977,7 @@ ImVec2 FurnaceGUI::chipPickerItemSize() {
 //
 // Furnace hands finger events to ImGui as mouse events. Stock Furnace
 // passes them straight through, which on a touch screen causes two
-// problems that PocketTerm mode fixes:
+// problems that ROCKNIX mode fixes:
 //
 // 1. Tabs (and other items that may overlap) only react to a press if the
 //    pointer was already over them on the previous frame. A finger jumps
@@ -992,13 +992,13 @@ ImVec2 FurnaceGUI::chipPickerItemSize() {
 // The events wait in touchQueue and feedTouchToImGui() hands them over,
 // one press or release per frame so a quick tap is never lost.
 //
-// On the PocketTerm a tap can reach Furnace twice: as a finger event and
+// On the ROCKNIX a tap can reach Furnace twice: as a finger event and
 // as a mouse click (XWayland offers the touch screen both ways). Both go
 // through the queue, and a press while already pressed (or a release
 // while already released) is dropped, so one tap stays one press.
 
 void FurnaceGUI::touchMoveTo(float x, float y) {
-  if (!settings.pocketTermMode) {
+  if (!settings.rocknixMode) {
     ImGui::GetIO().AddMousePosEvent(x,y);
     return;
   }
@@ -1006,7 +1006,7 @@ void FurnaceGUI::touchMoveTo(float x, float y) {
 }
 
 void FurnaceGUI::touchPress() {
-  if (!settings.pocketTermMode) {
+  if (!settings.rocknixMode) {
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left,true);
     return;
   }
@@ -1016,7 +1016,7 @@ void FurnaceGUI::touchPress() {
 }
 
 void FurnaceGUI::touchRelease() {
-  if (!settings.pocketTermMode) {
+  if (!settings.rocknixMode) {
     ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left,false);
     return;
   }
@@ -1027,12 +1027,12 @@ void FurnaceGUI::touchRelease() {
   touchQueue.push_back({TOUCH_EVENT_MOVE,-FLT_MAX,-FLT_MAX});
 }
 
-// In PocketTerm mode, left-button mouse events (which is how taps often
+// In ROCKNIX mode, left-button mouse events (which is how taps often
 // arrive) go through the touch queue too, instead of straight to ImGui.
 // Returns true if it took the event; ImGui's SDL backend must then not
 // see it as well. Other buttons and the wheel go to ImGui as usual.
 bool FurnaceGUI::queueMouseAsTouch(const SDL_Event& ev) {
-  if (!settings.pocketTermMode) return false;
+  if (!settings.rocknixMode) return false;
   // same scaling ImGui's SDL backend applies (high DPI)
   const float scale=ImGui::GetIO().InputScale;
 
@@ -1059,7 +1059,7 @@ void FurnaceGUI::feedTouchToImGui() {
   ImGuiIO& io=ImGui::GetIO();
   bool movedThisFrame=false;
   while (!touchQueue.empty()) {
-    const PocketTermTouchEvent next=touchQueue.front();
+    const RocknixTouchEvent next=touchQueue.front();
     if (next.type==TOUCH_EVENT_MOVE) {
       io.AddMousePosEvent(next.x,next.y);
       movedThisFrame=true;
@@ -1082,7 +1082,7 @@ void FurnaceGUI::feedTouchToImGui() {
 // scrolling screen do nothing.
 float FurnaceGUI::inertialScrollTolerance() {
   float tolerance=4.0f*dpiScale;
-  if (settings.pocketTermMode) {
+  if (settings.rocknixMode) {
     const float fingerWobble=12.0f; // a fingertip rolls a few pixels when tapping
     tolerance=fingerWobble*dpiScale;
   }
@@ -1090,10 +1090,10 @@ float FurnaceGUI::inertialScrollTolerance() {
 }
 
 // Tooltips are for hovering a mouse. On a touch screen they pop up under
-// the finger on every tap and hide what's being tapped, so PocketTerm mode
+// the finger on every tap and hide what's being tapped, so ROCKNIX mode
 // hides them all. Call right before ImGui::Render().
 void FurnaceGUI::hideTooltips() {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
   for (ImGuiWindow* window: GImGui->Windows) {
     if (window->Flags & ImGuiWindowFlags_Tooltip) window->Hidden=true;
   }
@@ -1115,14 +1115,14 @@ void FurnaceGUI::placeMobileSceneWindow() {
   ImGui::SetNextWindowSize(patWindowSize);
 }
 
-// Song and Other live inside the menu in stock mobile UI. In PocketTerm
+// Song and Other live inside the menu in stock mobile UI. In ROCKNIX
 // mode they open as screens of their own, like Sample: placed like the
 // other scenes, with 26px text.
 void FurnaceGUI::drawMenuScene() {
   const bool isSong=(mobScene==GUI_SCENE_SONG);
   placeMobileSceneWindow();
   if (ImGui::Begin(isSong?"Song":"Other",NULL,globalWinFlags,isSong?_("Song"):_("Other"))) {
-    ImGui::PushFont(NULL,pocketTermFontSize());
+    ImGui::PushFont(NULL,rocknixFontSize());
     if (isSong) {
       drawMobileSongContent();
     } else {
@@ -1133,17 +1133,17 @@ void FurnaceGUI::drawMenuScene() {
   ImGui::End();
 }
 
-// A fixed stock size (e.g. a mixer slider's width), grown in PocketTerm
+// A fixed stock size (e.g. a mixer slider's width), grown in ROCKNIX
 // mode by as much as the text grows (26px vs the normal font size), so the
 // control stays in proportion with its bigger label.
-float FurnaceGUI::scaleWithPocketTermFont(float stockSize) {
-  if (!settings.pocketTermMode) return stockSize;
-  return stockSize*pocketTermFontSize()/MAIN_FONT_SIZE;
+float FurnaceGUI::scaleWithRocknixFont(float stockSize) {
+  if (!settings.rocknixMode) return stockSize;
+  return stockSize*rocknixFontSize()/MAIN_FONT_SIZE;
 }
 
 // --- octave badge -----------------------------------------------------------
 //
-// The PocketTerm has no octave display on screen. In PocketTerm mode, when
+// The ROCKNIX has no octave display on screen. In ROCKNIX mode, when
 // the octave changes (e.g. with < and >) a badge with the new octave shows
 // in the middle of the screen, stays for a second, then fades out.
 
@@ -1152,7 +1152,7 @@ static const double octaveBadgeFadeSeconds=0.3;
 static const float octaveBadgeSizeShareOfScreen=0.3f; // of canvasH
 
 void FurnaceGUI::drawOctaveBadge() {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
 
   const double now=ImGui::GetTime();
   if (!octaveBadgeSeenOctave) {
@@ -1200,12 +1200,12 @@ void FurnaceGUI::drawOctaveBadge() {
 
 // --- default colors: Dracula ------------------------------------------------
 //
-// A PocketTerm build (cmake -DPOCKETTERM=ON) starts with the Dracula theme
+// A ROCKNIX build (cmake -DROCKNIX=ON) starts with the Dracula theme
 // (draculatheme.com). Like the other build defaults it only applies when
 // furnace.cfg has no color of its own, and Settings > Color > Reset
 // defaults goes back to it. Stock builds keep Furnace's own colors.
 
-#ifdef POCKETTERM
+#ifdef ROCKNIX
 // the Dracula palette, as 0xRRGGBB
 static const unsigned int draculaBackground=0x282a36;
 static const unsigned int draculaDarker=0x21222c; // pop-ups and gutters
@@ -1232,7 +1232,7 @@ struct ThemeColor {
 //   "selected" or "on" is a deeper purple (purple over the background at
 //   60%): light text stays readable on both. Full-strength lavender
 //   under light text was hard to read.
-// - outlines (frame borders, on in a PocketTerm build) in Dracula's
+// - outlines (frame borders, on in a ROCKNIX build) in Dracula's
 //   comment blue lift controls off the background.
 // - small markers (slider handles, checkmarks, tab underline) use the
 //   bright colors: pink, green.
@@ -1400,9 +1400,9 @@ static const ThemeColor draculaTheme[]={
 };
 #endif
 
-// Furnace's default for one color, or the Dracula one in a PocketTerm build.
+// Furnace's default for one color, or the Dracula one in a ROCKNIX build.
 unsigned int FurnaceGUI::defaultGUIColor(int color) {
-#ifdef POCKETTERM
+#ifdef ROCKNIX
   for (const ThemeColor& themeColor: draculaTheme) {
     if (themeColor.color!=color) continue;
     const unsigned int rgb=themeColor.rgb;
@@ -1415,13 +1415,13 @@ unsigned int FurnaceGUI::defaultGUIColor(int color) {
 // --- tab bars ---------------------------------------------------------------
 //
 // When tabs don't fit the width, ImGui scrolls the tab bar with two tiny
-// arrows that can't be made bigger. In PocketTerm mode a row of two
+// arrows that can't be made bigger. In ROCKNIX mode a row of two
 // finger-sized buttons above the tab bar goes to the previous and next
 // tab, each named after the tab it goes to.
 
 // Use instead of ImGui::BeginTabBar().
 bool FurnaceGUI::beginTabBar(const char* id, ImGuiTabBarFlags flags) {
-  if (settings.pocketTermMode) drawTabBarArrows(id);
+  if (settings.rocknixMode) drawTabBarArrows(id);
   return ImGui::BeginTabBar(id,flags);
 }
 
@@ -1467,10 +1467,10 @@ void FurnaceGUI::drawTabBarArrows(const char* id) {
 
 // Use instead of ImGui::SmallButton(). A small button drops the frame
 // padding above and below its text, so it stays smaller than a finger; in
-// PocketTerm mode it's a normal (finger-sized) button instead. Takes the
+// ROCKNIX mode it's a normal (finger-sized) button instead. Takes the
 // width from SetNextItemWidth, if one was set.
 bool FurnaceGUI::smallButton(const char* label) {
-  if (!settings.pocketTermMode) return ImGui::SmallButton(label);
+  if (!settings.rocknixMode) return ImGui::SmallButton(label);
   const bool hasWidth=(GImGui->NextItemData.HasFlags & ImGuiNextItemDataFlags_HasWidth);
   const float width=hasWidth?GImGui->NextItemData.Width:0.0f;
   return ImGui::Button(label,ImVec2(width,0.0f));
@@ -1478,12 +1478,12 @@ bool FurnaceGUI::smallButton(const char* label) {
 
 // Width of the macro editor's left column (macro names, length, mode
 // buttons). `labelWidth` is stock Furnace's estimate for the widest name
-// plus its open/close button. PocketTerm: the open/close button is
+// plus its open/close button. ROCKNIX: the open/close button is
 // finger-sized (wider than stock's estimate), and three finger-sized mode
 // buttons share a row, so the column must fit both.
 float FurnaceGUI::macroLeftColumnWidth(float labelWidth) {
   const float stockMinimum=120.0f*dpiScale;
-  if (!settings.pocketTermMode) return MAX(stockMinimum,labelWidth);
+  if (!settings.rocknixMode) return MAX(stockMinimum,labelWidth);
 
   const ImGuiStyle& style=ImGui::GetStyle();
   const float labelWithBigButton=labelWidth+2.0f*style.FramePadding.x;
@@ -1495,12 +1495,12 @@ float FurnaceGUI::macroLeftColumnWidth(float labelWidth) {
 
 // The `size.x` to hand to chipMixer for each chip (horizontal layout).
 // Stock: a fixed width. With finger-sized padding that left the volume
-// slider and level meter about 29px wide. In PocketTerm mode the chips
+// slider and level meter about 29px wide. In ROCKNIX mode the chips
 // share the width left beside Master Volume, and every bar stays at
 // least finger-wide (wider chips then scroll sideways).
 // Call inside "##mixerPerChipContainer", before the first chip.
 float FurnaceGUI::mixerChipWidth(float stockWidth) {
-  if (!settings.pocketTermMode || settings.mixerLayout!=0 || e->song.systemLen<1) return stockWidth;
+  if (!settings.rocknixMode || settings.mixerLayout!=0 || e->song.systemLen<1) return stockWidth;
 
   const ImGuiStyle& style=ImGui::GetStyle();
   const float pad=style.FramePadding.x;
@@ -1520,10 +1520,10 @@ float FurnaceGUI::mixerChipWidth(float stockWidth) {
 }
 
 // Text size for a chip's name, written sideways beside its volume slider.
-// PocketTerm: shrunk just enough to show the whole name, but never below
+// ROCKNIX: shrunk just enough to show the whole name, but never below
 // a readable size. 0 means "keep the current size".
 float FurnaceGUI::mixerNameFontSize(const char* name, float maxLength) {
-  if (!settings.pocketTermMode) return 0.0f;
+  if (!settings.rocknixMode) return 0.0f;
   const float smallestReadable=14.0f*dpiScale;
   // try each size: letter widths are rounded to whole pixels, so the
   // length doesn't shrink evenly with the size
@@ -1542,19 +1542,19 @@ float FurnaceGUI::mixerNameFontSize(const char* name, float maxLength) {
 //
 // Under each chip's name is a row with its channel lights and an arrow that
 // opens the chip's settings. Stock makes the arrow as tall as the lights
-// (16px). In PocketTerm mode it's a finger-sized button at the right edge,
+// (16px). In ROCKNIX mode it's a finger-sized button at the right edge,
 // with the lights in the middle of the row beside it.
 
 // How much of the row the arrow takes, gap included.
 float FurnaceGUI::sysConfigToggleWidth() {
   const float gap=ImGui::GetStyle().ItemSpacing.x;
-  if (!settings.pocketTermMode) return ImGui::CalcTextSize(ICON_FA_CHEVRON_DOWN).x+gap;
+  if (!settings.rocknixMode) return ImGui::CalcTextSize(ICON_FA_CHEVRON_DOWN).x+gap;
   return fingerSize()+gap;
 }
 
 // Call right before drawing the lights.
 void FurnaceGUI::centerSystemLEDs() {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
   const float lightHeight=settings.iconSize*dpiScale; // as in drawSystemChannelInfo
   ImGui::SetCursorPosY(ImGui::GetCursorPosY()+MAX(0.0f,(fingerSize()-lightHeight)*0.5f));
 }
@@ -1563,7 +1563,7 @@ void FurnaceGUI::centerSystemLEDs() {
 // (ImGui::GetCursorPos() before the lights).
 bool FurnaceGUI::sysConfigToggle(bool opened, const ImVec2& rowStart, float stockHeight) {
   const char* label=opened?(ICON_FA_CHEVRON_UP "###OpenThing"):(ICON_FA_CHEVRON_DOWN "###OpenThing");
-  if (!settings.pocketTermMode) {
+  if (!settings.rocknixMode) {
     ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign,ImVec2(0.5f,0.5f));
     const bool tapped=ImGui::Selectable(label,false,0,ImVec2(0,stockHeight));
     ImGui::PopStyleVar();
@@ -1580,9 +1580,9 @@ bool FurnaceGUI::sysConfigToggle(bool opened, const ImVec2& rowStart, float stoc
 
 // Height to keep free for the buttons at the bottom (Save and Close,
 // Import, Import (replace), Export). They don't fit on one row in
-// PocketTerm mode: 2 rows of 2.
+// ROCKNIX mode: 2 rows of 2.
 float FurnaceGUI::userPresetsFooterHeight() {
-  const int rows=settings.pocketTermMode?2:1;
+  const int rows=settings.rocknixMode?2:1;
   return rows*ImGui::GetFrameHeightWithSpacing();
 }
 
@@ -1594,7 +1594,7 @@ float FurnaceGUI::userPresetsFooterHeight() {
 
 // Leaves that space. Nothing in stock Furnace.
 void FurnaceGUI::sectionGap() {
-  if (!settings.pocketTermMode) return;
+  if (!settings.rocknixMode) return;
   const ImGuiStyle& style=ImGui::GetStyle();
   const float navGap=2.0f*style.WindowPadding.x;
   // ImGui already leaves ItemSpacing.y above and below any item
@@ -1603,9 +1603,9 @@ void FurnaceGUI::sectionGap() {
 }
 
 // Use instead of ImGui::Separator() between sections: stock draws a line,
-// PocketTerm (no lines) leaves the section gap.
+// ROCKNIX (no lines) leaves the section gap.
 void FurnaceGUI::sectionBreak() {
-  if (!settings.pocketTermMode) {
+  if (!settings.rocknixMode) {
     ImGui::Separator();
     return;
   }
@@ -1616,11 +1616,11 @@ void FurnaceGUI::sectionBreak() {
 //
 // The Other screen's buttons open Furnace's tool windows (oscilloscope,
 // statistics, grooves...). Stock mobile UI shows them as small floating
-// windows with a tiny close button in the title bar. In PocketTerm mode
+// windows with a tiny close button in the title bar. In ROCKNIX mode
 // each one fills the screen beside the play strip, at the big font, under
 // a finger-sized Close bar. One at a time: opening a tool closes the last.
 
-void FurnaceGUI::drawPocketTermToolWindows() {
+void FurnaceGUI::drawRocknixToolWindows() {
   struct ToolWindow {
     bool* open;
     void (FurnaceGUI::*draw)();
@@ -1667,7 +1667,7 @@ void FurnaceGUI::drawPocketTermToolWindows() {
 
   const ImRect area=sceneArea();
   const float closeBarHeight=fingerSize()+2.0f*ImGui::GetStyle().WindowPadding.y;
-  ImGui::PushFont(NULL,pocketTermFontSize());
+  ImGui::PushFont(NULL,rocknixFontSize());
 
   // the tool's own title bar is replaced by the Close bar
   globalWinFlags=ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoCollapse|ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings;
@@ -1684,7 +1684,7 @@ void FurnaceGUI::drawPocketTermToolWindows() {
   if (shownTool!=NULL) {
     ImGui::SetNextWindowPos(area.Min);
     ImGui::SetNextWindowSize(ImVec2(area.GetWidth(),closeBarHeight));
-    if (ImGui::Begin("##PocketTermToolClose",NULL,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings)) {
+    if (ImGui::Begin("##RocknixToolClose",NULL,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings)) {
       String closeLabel=fmt::sprintf(ICON_FA_TIMES "  %s",shownTitle);
       if (ImGui::Button(closeLabel.c_str(),ImVec2(-FLT_MIN,fingerSize()))) {
         *shownTool=false;

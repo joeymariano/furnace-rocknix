@@ -805,8 +805,8 @@ void FurnaceGUI::drawMacros(std::vector<FurnaceGUIMacroDesc>& macros, FurnaceGUI
         float lenAvail=ImGui::GetContentRegionAvail().x;
         //ImGui::Dummy(ImVec2(120.0f*dpiScale,dpiScale));
         if (settings.autoMacroStepSize==0) {
-          // PocketTerm: the whole column, room for the number beside its -/+
-          ImGui::SetNextItemWidth(settings.pocketTermMode?lenAvail:120.0f*dpiScale);
+          // ROCKNIX: the whole column, room for the number beside its -/+
+          ImGui::SetNextItemWidth(settings.rocknixMode?lenAvail:120.0f*dpiScale);
           if (ImGui::InputInt("##MacroPointSize",&macroPointSize,1,4)) {
             if (macroPointSize<1) macroPointSize=1;
             if (macroPointSize>256) macroPointSize=256;

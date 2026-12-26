@@ -24,7 +24,7 @@ docker run --rm --platform linux/arm64 \
   "$IMAGE" bash -euc '
     # SDL2 comes from ROCKNIX itself, which knows its own screen and buttons
     cmake -S /src -B /work/build -DCMAKE_BUILD_TYPE=Release \
-      -DSYSTEM_SDL2=ON -DUSE_GLES=ON -DWITH_RENDER_OPENGL1=OFF -DPOCKETTERM=ON -DARCD=ON \
+      -DSYSTEM_SDL2=ON -DUSE_GLES=ON -DWITH_RENDER_OPENGL1=OFF -DROCKNIX=ON -DARCD=ON \
       -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
     make -C /work/build -j"$1" furnace
     strip -o /out/furnace /work/build/furnace

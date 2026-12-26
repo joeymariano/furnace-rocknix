@@ -33,7 +33,7 @@ void FurnaceGUI::drawPatManager() {
   unsigned char isUsed[DIV_MAX_PATTERNS];
   bool isNull[DIV_MAX_PATTERNS];
   if (ImGui::Begin("Pattern Manager",&patManagerOpen,globalWinFlags,_("Pattern Manager"))) {
-    // PocketTerm: 2 per row, so every label fits
+    // ROCKNIX: 2 per row, so every label fits
     const ImVec2 actionButton=gridButtonSize(2);
     if (ImGui::Button(_("De-duplicate patterns"),actionButton)) {
       e->lockEngine([this]() {

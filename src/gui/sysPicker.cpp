@@ -87,9 +87,9 @@ DivSystem FurnaceGUI::systemPicker(bool fullWidth) {
     }
     ImGui::EndTable();
   }
-  // PocketTerm: the description is for the chip under the pointer, and a
+  // ROCKNIX: the description is for the chip under the pointer, and a
   // finger doesn't hover, so the list gets that room instead
-  if (settings.pocketTermMode) return ret;
+  if (settings.rocknixMode) return ret;
   if (ImGui::BeginChild("SysDesc",ImVec2(0.0f,150.0f*dpiScale),0,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse)) {
     if (hoveredSys!=DIV_SYSTEM_NULL) {
       const DivSysDef* sysDef=e->getSystemDef(hoveredSys);

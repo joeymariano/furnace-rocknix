@@ -309,14 +309,14 @@ void FurnaceGUI::drawBackupsManager() {
       purgeBackups(0,0,0);
     }
 
-    const ImVec2 titlePos=reserveTitleBar(); // PocketTerm: heading above the table
+    const ImVec2 titlePos=reserveTitleBar(); // ROCKNIX: heading above the table
     if (ImGui::BeginTable("BackupList",3,ImGuiTableFlags_ScrollY|ImGuiTableFlags_Borders)) {
-      if (!settings.pocketTermMode) ImGui::TableSetupScrollFreeze(0, 1);
+      if (!settings.rocknixMode) ImGui::TableSetupScrollFreeze(0, 1);
       ImGui::TableSetupColumn(_("Name"),ImGuiTableColumnFlags_WidthStretch,0.6f);
       ImGui::TableSetupColumn(_("Size"),ImGuiTableColumnFlags_WidthStretch,0.15f);
       ImGui::TableSetupColumn(_("Latest"),ImGuiTableColumnFlags_WidthStretch,0.25f);
 
-      if (!settings.pocketTermMode) { // PocketTerm: drawTitleBar()
+      if (!settings.rocknixMode) { // ROCKNIX: drawTitleBar()
         ImGui::TableHeadersRow();
       }
 

@@ -38,20 +38,20 @@ void FurnaceGUI::drawChannels() {
     //ImGui::SetNextWindowSizeConstraints(ImVec2(440.0f*dpiScale,400.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Channels",&channelsOpen,globalWinFlags,_("Channels"))) {
-    ImGui::PushFont(NULL,pocketTermFontSize());
-    // PocketTerm has no swap arrows (dragging one can't work: a touch drag
+    ImGui::PushFont(NULL,rocknixFontSize());
+    // ROCKNIX has no swap arrows (dragging one can't work: a touch drag
     // scrolls), so it has no column for them either
-    const bool hasSwapColumn=!settings.pocketTermMode;
+    const bool hasSwapColumn=!settings.rocknixMode;
     if (ImGui::BeginTable("ChannelList",hasSwapColumn?6:5)) {
       ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,0.0);
       ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed,0.0);
       if (hasSwapColumn) ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthFixed,0.0);
       ImGui::TableSetupColumn("c3",ImGuiTableColumnFlags_WidthStretch,0.0);
-      // short name ("F1", "S3"): in PocketTerm mode sized to the bigger text
-      const float shortNameWidth=settings.pocketTermMode?3.0f*ImGui::GetFontSize():48.0f*dpiScale;
+      // short name ("F1", "S3"): in ROCKNIX mode sized to the bigger text
+      const float shortNameWidth=settings.rocknixMode?3.0f*ImGui::GetFontSize():48.0f*dpiScale;
       ImGui::TableSetupColumn("c4",ImGuiTableColumnFlags_WidthFixed,shortNameWidth);
       ImGui::TableSetupColumn("c5",ImGuiTableColumnFlags_WidthFixed,0.0f);
-      beginTitleRow(); // PocketTerm: padded, with rounded corners
+      beginTitleRow(); // ROCKNIX: padded, with rounded corners
       ImGui::TableNextColumn();
       ImGui::Text(_("Pat"));
       ImGui::TableNextColumn();

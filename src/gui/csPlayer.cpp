@@ -237,7 +237,7 @@ void FurnaceGUI::drawCSPlayer() {
     } else {
       if (ImGui::Button("Pause")) e->halt();
     }
-    toolbarSameLine(labelButtonSize(_("Burn Options"))); // PocketTerm: wraps if it doesn't fit
+    toolbarSameLine(labelButtonSize(_("Burn Options"))); // ROCKNIX: wraps if it doesn't fit
     ImGui::Button(_("Burn Options"));
     if (ImGui::BeginPopupContextItem("CSOptions",ImGuiPopupFlags_MouseButtonLeft)) {
       commandExportOptions();

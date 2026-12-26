@@ -122,12 +122,12 @@ void FurnaceGUI::drawOrderButtons() {
     buttonColumns++;
   }
 
-  // PocketTerm mode with buttons on top: big buttons on the same grid as
+  // ROCKNIX mode with buttons on top: big buttons on the same grid as
   // the toolbars in the mobile menu. Stock: ImGui's default size.
-  const bool bigButtons=(settings.pocketTermMode && settings.orderButtonPos==0);
+  const bool bigButtons=(settings.rocknixMode && settings.orderButtonPos==0);
   const ImVec2 buttonSize=bigButtons?toolbarButtonSize():ImVec2(0.0f,0.0f);
   if (bigButtons) buttonColumns=mobileMenuColumns();
-  ImGui::PushFont(NULL,bigButtons?pocketTermFontSize():0.0f);
+  ImGui::PushFont(NULL,bigButtons?rocknixFontSize():0.0f);
 
   if (ImGui::Button(ICON_FA_PLUS,buttonSize)) { handleUnimportant
     // add order row (new)
@@ -213,8 +213,8 @@ void FurnaceGUI::drawOrderButtons() {
   NEXT_BUTTON;
 
   if (orderEditMode==0 && mobileUI) {
-    // PocketTerm starts in "type and move right" mode (2); stock mobile in "don't move" (1)
-    orderEditMode=settings.pocketTermMode?2:1;
+    // ROCKNIX starts in "type and move right" mode (2); stock mobile in "don't move" (1)
+    orderEditMode=settings.rocknixMode?2:1;
   }
 
   const char* orderEditModeLabel="?##OrderEditMode";

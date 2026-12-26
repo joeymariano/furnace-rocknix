@@ -1181,9 +1181,9 @@ void FurnaceGUI::drawFMPreview(const ImVec2& size) {
     ImGui::SetTooltip("%s", text); \
   }
 
-// PocketTerm: no swap arrow (a touch drag scrolls instead of dragging)
+// ROCKNIX: no swap arrow (a touch drag scrolls instead of dragging)
 #define OP_DRAG_POINT \
-  if (!settings.pocketTermMode) { \
+  if (!settings.rocknixMode) { \
   if (ImGui::Button(ICON_FA_ARROWS)) { \
   } \
   if (ImGui::BeginDragDropSource()) { \
@@ -1446,10 +1446,10 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
       }
     }
 
-    // PocketTerm (OPN/OPM): the algorithm picture gets a full-width row at
+    // ROCKNIX (OPN/OPM): the algorithm picture gets a full-width row at
     // the top, and the sliders share two columns underneath it instead of
     // squeezing in beside it
-    const bool algorithmOwnRow=settings.pocketTermMode && (ins->type==DIV_INS_FM || ins->type==DIV_INS_OPM);
+    const bool algorithmOwnRow=settings.rocknixMode && (ins->type==DIV_INS_FM || ins->type==DIV_INS_OPM);
     if (algorithmOwnRow) drawFMAlgorithmBox(ins,fmAlgorithmBoxHeight());
 
     if (ImGui::BeginTable("fmDetails",algorithmOwnRow?2:3,(ins->type==DIV_INS_ESFM)?ImGuiTableFlags_SizingStretchProp:ImGuiTableFlags_SizingStretchSame)) {
@@ -2360,8 +2360,8 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
       char tempID[1024];
       ImVec2 oldPadding=ImGui::GetStyle().CellPadding;
       ImGui::PushStyleVar(ImGuiStyleVar_CellPadding,ImVec2(8.0f*dpiScale,4.0f*dpiScale));
-      // PocketTerm: operators are set apart by a gap (sectionGap), not lines
-      if (ImGui::BeginTable("AltFMOperators",columns,ImGuiTableFlags_SizingStretchSame|(settings.pocketTermMode?0:ImGuiTableFlags_BordersInner))) {
+      // ROCKNIX: operators are set apart by a gap (sectionGap), not lines
+      if (ImGui::BeginTable("AltFMOperators",columns,ImGuiTableFlags_SizingStretchSame|(settings.rocknixMode?0:ImGuiTableFlags_BordersInner))) {
         for (int i=0; i<opCount; i++) {
           DivInstrumentFM::Operator& op=fmOrigin.op[(opCount==4 && ins->type!=DIV_INS_OPL_DRUMS && ins->type!=DIV_INS_ESFM)?opOrder[i]:i];
           DivInstrumentESFM::Operator& opE=ins->esfm.op[i];
@@ -2411,10 +2411,10 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
             }
           }
 
-          // PocketTerm: OPN/OPM operators get a layout of their own, made
-          // for the small screen (insTabFMPocketTermOperator, end of file)
-          if (settings.pocketTermMode && (ins->type==DIV_INS_FM || ins->type==DIV_INS_OPM)) {
-            insTabFMPocketTermOperator(ins,op,i);
+          // ROCKNIX: OPN/OPM operators get a layout of their own, made
+          // for the small screen (insTabFMRocknixOperator, end of file)
+          if (settings.rocknixMode && (ins->type==DIV_INS_FM || ins->type==DIV_INS_OPM)) {
+            insTabFMRocknixOperator(ins,op,i);
             if (settings.separateFMColors) popAccentColors();
             ImGui::PopID();
             continue;
@@ -3654,11 +3654,11 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
   }
 }
 
-// ==== PocketTerm: operator layout for OPN (YM2612) and OPM =================
+// ==== ROCKNIX: operator layout for OPN (YM2612) and OPM =================
 //
 // The stock "alternate" layout puts an operator's controls in four narrow
 // columns. On the 640x480 screen with finger-sized controls they don't
-// fit, so in PocketTerm mode each OPN/OPM operator is a stack of rows, the
+// fit, so in ROCKNIX mode each OPN/OPM operator is a stack of rows, the
 // most used first:
 //
 //   Operator N (on/off)
@@ -3670,7 +3670,7 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
 //
 // Values, ranges and slider directions are the same as the stock layout.
 
-void FurnaceGUI::insTabFMPocketTermOperator(DivInstrument* ins, DivInstrumentFM::Operator& op, int opIndex) {
+void FurnaceGUI::insTabFMRocknixOperator(DivInstrument* ins, DivInstrumentFM::Operator& op, int opIndex) {
   const bool isOPN=(ins->type==DIV_INS_FM);
   const int maxArDr=31;
   const int maxTl=127;
@@ -3682,7 +3682,7 @@ void FurnaceGUI::insTabFMPocketTermOperator(DivInstrument* ins, DivInstrumentFM:
 
   // Operator N: tap to turn the operator on or off
   snprintf(label,1024,_("Operator %d"),opIndex+1);
-  if (pocketTermToggleButton(label,op.enable,ImVec2(ImGui::GetContentRegionAvail().x,0.0f))) {
+  if (rocknixToggleButton(label,op.enable,ImVec2(ImGui::GetContentRegionAvail().x,0.0f))) {
     op.enable=!op.enable;
     PARAMETER;
   }
@@ -3739,7 +3739,7 @@ void FurnaceGUI::insTabFMPocketTermOperator(DivInstrument* ins, DivInstrumentFM:
   const float sliderWidth=fingerSize();
   const float gap=ImGui::GetStyle().ItemSpacing.x;
   const float slidersWidth=envelopeSliderCount*sliderWidth+(envelopeSliderCount-1)*gap;
-  const float envelopeSliderHeight=pocketTermEnvelopeSliderShare*fingerSize();
+  const float envelopeSliderHeight=rocknixEnvelopeSliderShare*fingerSize();
 
   if (ImGui::BeginTable("PTEnvelope",2)) {
     ImGui::TableSetupColumn("sliders",ImGuiTableColumnFlags_WidthFixed,slidersWidth);
@@ -3796,7 +3796,7 @@ void FurnaceGUI::insTabFMPocketTermOperator(DivInstrument* ins, DivInstrumentFM:
 
     ImGui::TableNextColumn();
     snprintf(label,1024,"%s##AM",FM_NAME(FM_AM));
-    if (pocketTermToggleButton(label,op.am,ImVec2(-FLT_MIN,0.0f))) {
+    if (rocknixToggleButton(label,op.am,ImVec2(-FLT_MIN,0.0f))) {
       op.am=!op.am;
       PARAMETER;
     }
@@ -3804,7 +3804,7 @@ void FurnaceGUI::insTabFMPocketTermOperator(DivInstrument* ins, DivInstrumentFM:
     if (tlRampAvailable) {
       ImGui::TableNextColumn();
       snprintf(label,1024,"%s##TLRamp",FM_NAME(FM_TLRAMP));
-      if (pocketTermToggleButton(label,op.ksr,ImVec2(-FLT_MIN,0.0f))) {
+      if (rocknixToggleButton(label,op.ksr,ImVec2(-FLT_MIN,0.0f))) {
         op.ksr=!op.ksr;
         PARAMETER;
       }
@@ -3819,7 +3819,7 @@ void FurnaceGUI::insTabFMPocketTermOperator(DivInstrument* ins, DivInstrumentFM:
     if (ImGui::BeginTable("PTSSG",2)) {
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
-      if (pocketTermToggleButton(_("SSG-EG##SSGOn"),ssgOn,ImVec2(-FLT_MIN,0.0f))) {
+      if (rocknixToggleButton(_("SSG-EG##SSGOn"),ssgOn,ImVec2(-FLT_MIN,0.0f))) {
         op.ssgEnv^=8;
         PARAMETER;
       }

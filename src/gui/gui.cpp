@@ -473,7 +473,7 @@ void FurnaceGUI::VerticalText(float maxSize, bool centered, const char* fmt, ...
 bool FurnaceGUI::CWSliderScalar(const char* label, ImGuiDataType data_type, void* p_data, const void* p_min, const void* p_max, const char* format, ImGuiSliderFlags flags) {
   flags^=ImGuiSliderFlags_AlwaysClamp;
   String hiddenLabel;
-  label=fitSliderLabel(label,hiddenLabel); // PocketTerm: label above if it won't fit beside
+  label=fitSliderLabel(label,hiddenLabel); // ROCKNIX: label above if it won't fit beside
   if (ImGui::SliderScalar(label,data_type,p_data,p_min,p_max,format,flags)) {
     return true;
   }
@@ -1839,9 +1839,9 @@ void FurnaceGUI::orderInput(int num) {
           orderCursor++;
           if (orderCursor>=e->getTotalChannelCount()) {
             orderCursor=0;
-            // PocketTerm: typing flows like text, so after the last channel
+            // ROCKNIX: typing flows like text, so after the last channel
             // carry on at the start of the next row (if there is one)
-            if (settings.pocketTermMode && curOrder<e->curSubSong->ordersLen-1) {
+            if (settings.rocknixMode && curOrder<e->curSubSong->ordersLen-1) {
               setOrder(curOrder+1);
             }
           }
@@ -4689,7 +4689,7 @@ bool FurnaceGUI::loop() {
 
     while (SDL_PollEvent(&ev)) {
       WAKE_UP;
-      // PocketTerm: taps that arrive as mouse clicks go through the touch queue
+      // ROCKNIX: taps that arrive as mouse clicks go through the touch queue
       if (!queueMouseAsTouch(ev)) ImGui_ImplSDL2_ProcessEvent(&ev);
       processGamepadEvent(ev); // ARC-D pages
       processPoint(ev);
@@ -5328,7 +5328,7 @@ bool FurnaceGUI::loop() {
     }
 
     updateGamepad(); // ARC-D pages: held D-pad, dialogs
-    feedTouchToImGui(); // PocketTerm: finger events, a step per frame
+    feedTouchToImGui(); // ROCKNIX: finger events, a step per frame
     rend->newFrame();
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
@@ -5841,7 +5841,7 @@ bool FurnaceGUI::loop() {
 
     MEASURE(calcChanOsc,calcChanOsc());
     updateKeyHitPre();
-    applyFingerSizeStyle(); // PocketTerm: finger-sized controls
+    applyFingerSizeStyle(); // ROCKNIX: finger-sized controls
 
     if (arcTracker && !arcTrackerHidden) {
       MEASURE(pattern,drawArcTracker());
@@ -5850,7 +5850,7 @@ bool FurnaceGUI::loop() {
       //globalWinFlags=ImGuiWindowFlags_NoTitleBar;
       // scene handling goes here!
       MEASURE(mobileControls,drawMobileControls());
-      drawOctaveBadge(); // PocketTerm: shows the octave briefly when it changes
+      drawOctaveBadge(); // ROCKNIX: shows the octave briefly when it changes
       switch (mobScene) {
         case GUI_SCENE_ORDERS:
           ordersOpen=true;
@@ -5893,7 +5893,7 @@ bool FurnaceGUI::loop() {
           break;
         case GUI_SCENE_SONG:
         case GUI_SCENE_OTHER:
-          if (settings.pocketTermMode) {
+          if (settings.rocknixMode) {
             drawMenuScene();
             break;
           }
@@ -5912,10 +5912,10 @@ bool FurnaceGUI::loop() {
 
       globalWinFlags=0;
       MEASURE(settings,drawSettings());
-      // PocketTerm: the tool windows fill the screen, one at a time
-      if (settings.pocketTermMode) {
+      // ROCKNIX: the tool windows fill the screen, one at a time
+      if (settings.rocknixMode) {
         MEASURE(readOsc,readOsc());
-        drawPocketTermToolWindows();
+        drawRocknixToolWindows();
         MEASURE(multiInsSetup,drawMultiInsSetup());
       } else {
       MEASURE(debug,drawDebug());
@@ -7334,10 +7334,10 @@ bool FurnaceGUI::loop() {
     centerNextWindow(_("Error"),canvasW,canvasH);
     sizeNextDialog();
     if (ImGui::BeginPopupModal(_("Error"),NULL,ImGuiWindowFlags_AlwaysAutoResize)) {
-      ImGui::PushFont(NULL,pocketTermFontSize());
-      if (settings.pocketTermMode) ImGui::PushTextWrapPos(dialogTextWrapPos());
+      ImGui::PushFont(NULL,rocknixFontSize());
+      if (settings.rocknixMode) ImGui::PushTextWrapPos(dialogTextWrapPos());
       ImGui::Text(_("%s"),errorString.c_str());
-      if (settings.pocketTermMode) ImGui::PopTextWrapPos();
+      if (settings.rocknixMode) ImGui::PopTextWrapPos();
       if (ImGui::Button(_("OK"),dialogButtonSize(1))) {
         ImGui::CloseCurrentPopup();
       }
@@ -7348,7 +7348,7 @@ bool FurnaceGUI::loop() {
     centerNextWindow(_("Warning"),canvasW,canvasH);
     sizeNextDialog();
     if (ImGui::BeginPopupModal(_("Warning"),NULL,ImGuiWindowFlags_AlwaysAutoResize)) {
-      ImGui::PushFont(NULL,pocketTermFontSize());
+      ImGui::PushFont(NULL,rocknixFontSize());
       ImGui::PushTextWrapPos(dialogTextWrapPos());
       ImGui::TextUnformatted(warnString.c_str());
       ImGui::PopTextWrapPos();
@@ -8244,8 +8244,8 @@ bool FurnaceGUI::loop() {
 #endif
 
 #ifdef DIV_UNSTABLE
-    // PocketTerm: no room to spare in the corner; the version is in About
-    if (!settings.pocketTermMode) {
+    // ROCKNIX: no room to spare in the corner; the version is in About
+    if (!settings.rocknixMode) {
       ImDrawList* dl=ImGui::GetForegroundDrawList();
       ImVec2 markPos=ImVec2(canvasW-ImGui::CalcTextSize(DIV_VERSION).x-6.0*dpiScale,4.0*dpiScale);
       ImVec4 markColor=uiColors[GUI_COLOR_TEXT];
@@ -8443,7 +8443,7 @@ bool FurnaceGUI::loop() {
       rend->clear(uiColors[GUI_COLOR_BACKGROUND]);
     }
     renderTimeBegin=SDL_GetPerformanceCounter();
-    hideTooltips(); // PocketTerm: no tooltips on a touch screen
+    hideTooltips(); // ROCKNIX: no tooltips on a touch screen
     ImGui::Render();
     renderTimeEnd=SDL_GetPerformanceCounter();
     drawTimeBegin=SDL_GetPerformanceCounter();

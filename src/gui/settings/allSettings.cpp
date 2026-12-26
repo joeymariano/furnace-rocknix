@@ -1698,9 +1698,9 @@ void FurnaceGUI::initSettings() {
         }
       ),
       SETTING_CHECKBOX(
-        _N("PocketTerm mode (small screen tweaks)"),
-        pocketTermMode
-      ).Tooltip(_("makes the mobile layout fit small handheld screens such as the PocketTerm35.")),
+        _N("ROCKNIX mode (small screen tweaks)"),
+        rocknixMode
+      ).Tooltip(_("makes the mobile layout fit small handheld screens such as the RG ARC-D's.")),
       SettingEntry::Radio(
         _N("Position of buttons in Orders:"),
         "orderButtonPos",&settings.orderButtonPos,{

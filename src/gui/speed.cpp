@@ -321,7 +321,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       ImGui::EndTable();
     }
 
-    sectionBreak(); // PocketTerm: a gap, not a line
+    sectionBreak(); // ROCKNIX: a gap, not a line
 
     if (ImGui::BeginTable("Props2",3,ImGuiTableFlags_SizingStretchProp)) {
       ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,0.0);

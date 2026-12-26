@@ -490,7 +490,7 @@ void FurnaceGUI::drawFindReplace() {
       if (ImGui::BeginTabItem(_("Find"))) {
         if (queryViewingResults) {
           if (!curQueryResults.empty()) {
-            const ImVec2 titlePos=reserveTitleBar(); // PocketTerm: heading above the table
+            const ImVec2 titlePos=reserveTitleBar(); // ROCKNIX: heading above the table
             ImVec2 avail=ImGui::GetContentRegionAvail();
             avail.y-=ImGui::GetFrameHeightWithSpacing();
             if (ImGui::BeginTable("FindResults",4,ImGuiTableFlags_Borders|ImGuiTableFlags_ScrollY,avail)) {
@@ -499,7 +499,7 @@ void FurnaceGUI::drawFindReplace() {
               ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch);
               ImGui::TableSetupColumn("c3",ImGuiTableColumnFlags_WidthFixed);
 
-              if (!settings.pocketTermMode) { // PocketTerm: drawTitleBar()
+              if (!settings.rocknixMode) { // ROCKNIX: drawTitleBar()
                 ImGui::TableSetupScrollFreeze(0,1);
 
                 ImGui::TableNextRow(ImGuiTableRowFlags_Headers);

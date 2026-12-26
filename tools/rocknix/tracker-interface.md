@@ -130,4 +130,4 @@ Good to know:
 
 **Next:** find logical places for the list above with Joey; rename and delete
 files; change every value in a block at once. Later: remove the other themes and
-the PocketTerm look from this project (furnace-pocketTerm35 keeps them).
+the touch screens from this project (the older project keeps them).

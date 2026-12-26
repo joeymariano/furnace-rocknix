@@ -301,14 +301,14 @@ void FurnaceGUI::drawWaveEdit() {
     ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f*dpiScale,300.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Wavetable Editor",&waveEditOpen,globalWinFlags|(settings.allowEditDocking?0:ImGuiWindowFlags_NoDocking),_("Wavetable Editor"))) {
-    ImGui::PushFont(NULL,pocketTermFontSize());
-    // PocketTerm: the list sits on top of this screen, not in the > menu
-    if (settings.pocketTermMode) {
+    ImGui::PushFont(NULL,rocknixFontSize());
+    // ROCKNIX: the list sits on top of this screen, not in the > menu
+    if (settings.rocknixMode) {
       drawWaveList(true);
       sectionGap();
     }
-    if (settings.pocketTermMode && (curWave<0 || curWave>=(int)e->song.wave.size())) {
-      // PocketTerm: nothing selected shows nothing. The list on top of
+    if (settings.rocknixMode && (curWave<0 || curWave>=(int)e->song.wave.size())) {
+      // ROCKNIX: nothing selected shows nothing. The list on top of
       // this screen is where you pick one or create one.
     } else if (curWave<0 || curWave>=(int)e->song.wave.size()) {
       ImGui::SetCursorPosY(ImGui::GetCursorPosY()+(ImGui::GetContentRegionAvail().y-ImGui::GetFrameHeightWithSpacing()*2.0f)*0.5f);
@@ -351,23 +351,23 @@ void FurnaceGUI::drawWaveEdit() {
     } else {
       DivWavetable* wave=e->song.wave[curWave];
 
-      // PocketTerm: 640px is too narrow for the header on one row. With one
+      // ROCKNIX: 640px is too narrow for the header on one row. With one
       // column the Width/Height cell wraps onto a row of its own, and the
       // wave number and file buttons share the first row evenly.
-      const int headerColumns=settings.pocketTermMode?1:2;
+      const int headerColumns=settings.rocknixMode?1:2;
       if (ImGui::BeginTable("WEProps",headerColumns)) {
         ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthStretch);
         if (headerColumns>1) ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableNextRow();
 
         ImGui::TableNextColumn();
-        // PocketTerm: the wave number gets half the row (room for its digits
+        // ROCKNIX: the wave number gets half the row (room for its digits
         // beside the finger-sized -/+), the three file buttons share the
         // other half. (0,0) sizes a button to its label: stock behavior.
         const float halfRow=rowItemWidth(2);
         const float buttonWidth=(halfRow-2.0f*ImGui::GetStyle().ItemSpacing.x)/3.0f;
-        const ImVec2 headerCell=settings.pocketTermMode?ImVec2(buttonWidth,0.0f):ImVec2(0.0f,0.0f);
-        ImGui::SetNextItemWidth(settings.pocketTermMode?halfRow:80.0f*dpiScale);
+        const ImVec2 headerCell=settings.rocknixMode?ImVec2(buttonWidth,0.0f):ImVec2(0.0f,0.0f);
+        ImGui::SetNextItemWidth(settings.rocknixMode?halfRow:80.0f*dpiScale);
         if (ImGui::InputInt("##CurWave",&curWave,1,10)) {
           if (curWave<0) curWave=0;
           if (curWave>=(int)e->song.wave.size()) curWave=e->song.wave.size()-1;
@@ -403,7 +403,7 @@ void FurnaceGUI::drawWaveEdit() {
           ImGui::SetTooltip(_("convert to sample"));
         }
 
-        if (settings.pocketTermMode) {
+        if (settings.rocknixMode) {
           drawWaveStyleRow(); // Steps / Lines / Generator on a row of their own
         } else {
           ImGui::SameLine();
@@ -447,8 +447,8 @@ void FurnaceGUI::drawWaveEdit() {
           MARK_MODIFIED;
         }
 
-        // PocketTerm: the generator toggle is in drawWaveStyleRow()
-        if (!settings.pocketTermMode) {
+        // ROCKNIX: the generator toggle is in drawWaveStyleRow()
+        if (!settings.rocknixMode) {
           ImGui::SameLine();
           if (ImGui::Button(waveGenVisible?(ICON_FA_CHEVRON_RIGHT "##WEWaveGen"):(ICON_FA_CHEVRON_LEFT "##WEWaveGen"))) {
             waveGenVisible=!waveGenVisible;
@@ -467,9 +467,9 @@ void FurnaceGUI::drawWaveEdit() {
       }
       if (wave->len>0) wavePreview[wave->len]=wave->data[wave->len-1];
 
-      // PocketTerm: no room for the generator beside the waveform. With one
+      // ROCKNIX: no room for the generator beside the waveform. With one
       // column its cell wraps onto the next row, under the waveform.
-      const bool waveGenBeside=waveGenVisible && !settings.pocketTermMode;
+      const bool waveGenBeside=waveGenVisible && !settings.rocknixMode;
       if (ImGui::BeginTable("WEWaveSection",waveGenBeside?2:1)) {
         ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthStretch);
         if (waveGenBeside) ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed,250.0f*dpiScale);
@@ -498,8 +498,8 @@ void FurnaceGUI::drawWaveEdit() {
           e->notifyWaveChange(curWave);
           modified=true;
         }
-        // PocketTerm: drawing with a finger must not scroll the window as well
-        if (settings.pocketTermMode && waveDragActive) ImGui::InhibitInertialScroll();
+        // ROCKNIX: drawing with a finger must not scroll the window as well
+        if (settings.rocknixMode && waveDragActive) ImGui::InhibitInertialScroll();
         ImGui::PopStyleVar();
 
         if (waveGenVisible) {

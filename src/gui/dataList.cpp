@@ -391,9 +391,9 @@ void FurnaceGUI::drawInsList(bool asChild) {
   }
   if (began) {
     if (settings.unifiedDataView) settings.horizontalDataView=0;
-    if (settings.pocketTermMode) insListDir=false; // PocketTerm: a plain list, no folders
+    if (settings.rocknixMode) insListDir=false; // ROCKNIX: a plain list, no folders
     const ImVec2 toolbarButton=toolbarButtonSize();
-    ImGui::PushFont(NULL,pocketTermFontSize());
+    ImGui::PushFont(NULL,rocknixFontSize());
 
     if (ImGui::Button(ICON_FA_PLUS "##InsAdd",toolbarButton)) {
       rememberPopupAnchor();
@@ -567,8 +567,8 @@ void FurnaceGUI::drawInsList(bool asChild) {
       }
       ImGui::EndPopup();
     }
-    // PocketTerm: always a plain list, so no folder view button
-    if (!settings.pocketTermMode) {
+    // ROCKNIX: always a plain list, so no folder view button
+    if (!settings.rocknixMode) {
       toolbarSameLine(toolbarButton);
       pushToggleColors(insListDir);
       if (ImGui::Button(ICON_FA_SITEMAP "##DirMode",toolbarButton)) {
@@ -699,7 +699,7 @@ void FurnaceGUI::drawInsList(bool asChild) {
     if (ImGui::IsItemHovered()) {
       ImGui::SetTooltip(_("Delete"));
     }
-    sectionBreak(); // PocketTerm: a gap, not a line
+    sectionBreak(); // ROCKNIX: a gap, not a line
     int availableRows=ImGui::GetContentRegionAvail().y/ImGui::GetFrameHeight();
     if (availableRows<1) availableRows=1;
     int columns=settings.horizontalDataView?(int)(ceil((double)(e->song.ins.size()+1)/(double)availableRows)):1;
@@ -761,8 +761,8 @@ void FurnaceGUI::drawInsList(bool asChild) {
         }
       } else {
         int curRow=0;
-        // -1 is the "- None -" row; PocketTerm lists only the instruments
-        const int firstRow=settings.pocketTermMode?0:-1;
+        // -1 is the "- None -" row; ROCKNIX lists only the instruments
+        const int firstRow=settings.rocknixMode?0:-1;
         for (int i=firstRow; i<(int)e->song.ins.size(); i++) {
           if (!settings.horizontalDataView) {
             ImGui::TableNextRow();
@@ -781,8 +781,8 @@ void FurnaceGUI::drawInsList(bool asChild) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         pushToggleColors(mobileMultiInsToggle);
-        // PocketTerm: a full-width row
-        if (settings.pocketTermMode) ImGui::SetNextItemWidth(rowItemWidth(1));
+        // ROCKNIX: a full-width row
+        if (settings.rocknixMode) ImGui::SetNextItemWidth(rowItemWidth(1));
         if (smallButton("Select multiple")) {
           mobileMultiInsToggle=!mobileMultiInsToggle;
         }
@@ -859,12 +859,12 @@ void FurnaceGUI::drawWaveList(bool asChild) {
     float buttonSize=ImGui::GetStyle().FramePadding.x*2.0f+settings.iconSize*dpiScale+ImGui::GetStyle().ItemSpacing.x;
     float buttonSpace=ImGui::GetContentRegionAvail().x/MAX(1.0f,buttonSize);
     bool mustOpenNewFolder=false;
-    // PocketTerm: buttons wrap onto new rows (toolbarSameLine), so every one
+    // ROCKNIX: buttons wrap onto new rows (toolbarSameLine), so every one
     // of them shows and none hide behind the "more" button
-    if (settings.pocketTermMode) buttonSpace=FLT_MAX;
-    if (settings.pocketTermMode) waveListDir=false; // PocketTerm: a plain list, no folders
+    if (settings.rocknixMode) buttonSpace=FLT_MAX;
+    if (settings.rocknixMode) waveListDir=false; // ROCKNIX: a plain list, no folders
     const ImVec2 toolbarButton=toolbarButtonSize();
-    ImGui::PushFont(NULL,pocketTermFontSize());
+    ImGui::PushFont(NULL,rocknixFontSize());
 
     if (buttonSpace>=2.0f) {
       // add
@@ -931,8 +931,8 @@ void FurnaceGUI::drawWaveList(bool asChild) {
       toolbarSameLine(toolbarButton);
     }
 
-    // PocketTerm: always a plain list, so no folder view button
-    if (buttonSpace>=7.0f && !settings.pocketTermMode) {
+    // ROCKNIX: always a plain list, so no folder view button
+    if (buttonSpace>=7.0f && !settings.rocknixMode) {
       // dir mode
       pushToggleColors(waveListDir);
       if (ImGui::Button(ICON_FA_SITEMAP "##WaveDirMode",toolbarButton)) {
@@ -1062,7 +1062,7 @@ void FurnaceGUI::drawWaveList(bool asChild) {
       ImGui::EndPopup();
     }
 
-    sectionBreak(); // PocketTerm: a gap, not a line
+    sectionBreak(); // ROCKNIX: a gap, not a line
     if (ImGui::BeginTable("WaveListScroll",1,dataListTableFlags())) {
       actualWaveList();
       ImGui::EndTable();
@@ -1110,17 +1110,17 @@ void FurnaceGUI::drawSampleList(bool asChild) {
     float buttonSize=ImGui::GetStyle().FramePadding.x*2.0f+settings.iconSize*dpiScale+ImGui::GetStyle().ItemSpacing.x;
     float buttonSpace=ImGui::GetContentRegionAvail().x/MAX(1.0f,buttonSize);
     bool mustOpenNewFolder=false;
-    // PocketTerm: buttons wrap onto new rows (toolbarSameLine), so every one
+    // ROCKNIX: buttons wrap onto new rows (toolbarSameLine), so every one
     // of them shows and none hide behind the "more" button
-    if (settings.pocketTermMode) buttonSpace=FLT_MAX;
-    if (settings.pocketTermMode) sampleListDir=false; // PocketTerm: a plain list, no folders
+    if (settings.rocknixMode) buttonSpace=FLT_MAX;
+    if (settings.rocknixMode) sampleListDir=false; // ROCKNIX: a plain list, no folders
     const ImVec2 toolbarButton=toolbarButtonSize();
-    ImGui::PushFont(NULL,pocketTermFontSize());
+    ImGui::PushFont(NULL,rocknixFontSize());
 
     if (buttonSpace>=2.0f) {
       // add
-      // PocketTerm: a + like the instrument and wave lists
-      if (ImGui::Button(settings.pocketTermMode?(ICON_FA_PLUS "##SampleAdd"):(ICON_FA_FILE "##SampleAdd"),toolbarButton)) {
+      // ROCKNIX: a + like the instrument and wave lists
+      if (ImGui::Button(settings.rocknixMode?(ICON_FA_PLUS "##SampleAdd"):(ICON_FA_FILE "##SampleAdd"),toolbarButton)) {
         doAction(GUI_ACTION_SAMPLE_LIST_ADD);
       }
       if (ImGui::IsItemHovered()) {
@@ -1192,8 +1192,8 @@ void FurnaceGUI::drawSampleList(bool asChild) {
       toolbarSameLine(toolbarButton);
     }
 
-    // PocketTerm: always a plain list, so no folder view button
-    if (buttonSpace>=8.0f && !settings.pocketTermMode) {
+    // ROCKNIX: always a plain list, so no folder view button
+    if (buttonSpace>=8.0f && !settings.rocknixMode) {
       // dir mode
       pushToggleColors(sampleListDir);
       if (ImGui::Button(ICON_FA_SITEMAP "##SampleDirMode",toolbarButton)) {
@@ -1346,7 +1346,7 @@ void FurnaceGUI::drawSampleList(bool asChild) {
       ImGui::EndPopup();
     }
 
-    sectionBreak(); // PocketTerm: a gap, not a line
+    sectionBreak(); // ROCKNIX: a gap, not a line
     if (ImGui::BeginTable("SampleListScroll",1,dataListTableFlags())) {
       actualSampleList();
       ImGui::EndTable();

@@ -54,9 +54,9 @@ void FurnaceGUI::drawInsEdit() {
     ImGui::SetNextWindowSizeConstraints(ImVec2(440.0f*dpiScale,400.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Instrument Editor",&insEditOpen,globalWinFlags|(settings.allowEditDocking?0:ImGuiWindowFlags_NoDocking),_("Instrument Editor"))) {
-    ImGui::PushFont(NULL,pocketTermFontSize());
-    // PocketTerm: the list sits on top of this screen, not in the > menu
-    if (settings.pocketTermMode) {
+    ImGui::PushFont(NULL,rocknixFontSize());
+    // ROCKNIX: the list sits on top of this screen, not in the > menu
+    if (settings.rocknixMode) {
       drawInsList(true);
       sectionGap();
     }
@@ -67,8 +67,8 @@ void FurnaceGUI::drawInsEdit() {
       ImGui::SetCursorPosY(ImGui::GetCursorPosY()+(ImGui::GetContentRegionAvail().y-ImGui::GetFrameHeightWithSpacing()+ImGui::GetStyle().ItemSpacing.y)*0.5f);
       CENTER_TEXT(_("waiting..."));
       ImGui::Text(_("waiting..."));
-    } else if (settings.pocketTermMode && (curIns<0 || curIns>=(int)e->song.ins.size())) {
-      // PocketTerm: nothing selected shows nothing. The list on top of
+    } else if (settings.rocknixMode && (curIns<0 || curIns>=(int)e->song.ins.size())) {
+      // ROCKNIX: nothing selected shows nothing. The list on top of
       // this screen is where you pick one or create one.
     } else if (curIns<0 || curIns>=(int)e->song.ins.size()) {
       // no instrument selected

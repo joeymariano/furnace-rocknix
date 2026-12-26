@@ -9,7 +9,7 @@ SONGS=/storage/roms/furnace-songs  # not under ports: ROCKNIX scans every file t
 CONFIG="$HOME/.config/furnace/furnace.cfg"
 
 # First start: Furnace's own file browser (ROCKNIX has no system one), opening
-# in the songs folder, no welcome page, and Joey's layout from the PocketTerm.
+# in the songs folder, no welcome page, and Joey's layout.
 # audioBufSize: with Furnace's usual 1024 the sound breaks up on this chip.
 if [ ! -f "$CONFIG" ]; then
   mkdir -p "$(dirname "$CONFIG")"

@@ -51,7 +51,7 @@ void FurnaceGUI::drawLog() {
     ImGui::SameLine();
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
     ImGui::Combo("##LogLevel",&logLevel,LocalizedComboGetter,logLevels,5);
-    const ImVec2 titlePos=reserveTitleBar(); // PocketTerm: heading above the table
+    const ImVec2 titlePos=reserveTitleBar(); // ROCKNIX: heading above the table
     if (ImGui::BeginTable("LogView",3,ImGuiTableFlags_ScrollY|ImGuiTableFlags_BordersInnerV)) {
       ImGui::PushFont(patFont);
 
@@ -62,7 +62,7 @@ void FurnaceGUI::drawLog() {
       ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed,levelChars);
       ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch);
 
-      if (!settings.pocketTermMode) { // PocketTerm: drawTitleBar()
+      if (!settings.rocknixMode) { // ROCKNIX: drawTitleBar()
         ImGui::TableSetupScrollFreeze(0,1);
 
         ImGui::TableNextRow(ImGuiTableRowFlags_Headers);

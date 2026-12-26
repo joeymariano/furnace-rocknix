@@ -434,7 +434,7 @@ void FurnaceGUI::drawMobileControls() {
   ImGui::SetNextWindowPos(portrait?ImVec2(0.0f,((1.0-mobileMenuPos*0.65)*canvasH)):ImVec2(mobileMenuWidth()*(mobileMenuPos-1.0),0.0f));
   ImGui::SetNextWindowSize(portrait?ImVec2(canvasW,0.65*canvasH):ImVec2(mobileMenuWidth(),canvasH));
   if (ImGui::Begin("Mobile Menu",NULL,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|globalWinFlags,_("Mobile Menu"))) {
-    ImGui::PushFont(NULL,pocketTermFontSize());
+    ImGui::PushFont(NULL,rocknixFontSize());
     const int sceneColumns=mobileMenuSceneColumns();
     if (ImGui::BeginTable("SceneSel",sceneColumns)) {
       for (int i=0; i<sceneColumns; i++) {
@@ -446,9 +446,9 @@ void FurnaceGUI::drawMobileControls() {
       ImVec2 buttonSize=ImGui::GetContentRegionAvail();
       buttonSize.y=mobileMenuSceneTabHeight();
 
-      // PocketTerm: its own button order (see drawPocketTermSceneButtons)
-      if (settings.pocketTermMode) {
-        drawPocketTermSceneButtons(buttonSize);
+      // ROCKNIX: its own button order (see drawRocknixSceneButtons)
+      if (settings.rocknixMode) {
+        drawRocknixSceneButtons(buttonSize);
       } else {
         if (ImGui::Button(_("Pattern"),buttonSize)) {
           selectMobileScene(GUI_SCENE_PATTERN);
@@ -494,11 +494,11 @@ void FurnaceGUI::drawMobileControls() {
     }
     ImGui::PopFont();
 
-    // PocketTerm: the menu is only the scene buttons. Each list is on top of
+    // ROCKNIX: the menu is only the scene buttons. Each list is on top of
     // its own screen instead (Ins, Wave, Sample), so no line and no content.
-    if (!settings.pocketTermMode) ImGui::Separator();
+    if (!settings.rocknixMode) ImGui::Separator();
 
-    if (!settings.pocketTermMode) switch (mobScene) {
+    if (!settings.rocknixMode) switch (mobScene) {
       case GUI_SCENE_PATTERN:
       case GUI_SCENE_ORDERS:
       case GUI_SCENE_INSTRUMENT:
@@ -1084,8 +1084,8 @@ void FurnaceGUI::drawEditControls() {
 }
 
 // Song file buttons and Song Info/Subsongs/Speed/Comments tabs. Stock mobile
-// UI shows them inside the menu; PocketTerm mode on their own screen
-// (drawMenuScene in pocketterm.cpp).
+// UI shows them inside the menu; ROCKNIX mode on their own screen
+// (drawMenuScene in rocknix.cpp).
 void FurnaceGUI::drawMobileSongContent() {
   const ImVec2 fileButton=toolbarButtonSize();
   if (ImGui::Button(_("New"),fileButton)) {
@@ -1116,14 +1116,14 @@ void FurnaceGUI::drawMobileSongContent() {
   if (ImGui::Button(_("Export"),fileButton)) {
     doAction(GUI_ACTION_EXPORT);
   }
-  // PocketTerm: continue the menu's grid; stock starts a new line here
-  if (settings.pocketTermMode) toolbarSameLine(fileButton);
+  // ROCKNIX: continue the menu's grid; stock starts a new line here
+  if (settings.rocknixMode) toolbarSameLine(fileButton);
   if (ImGui::Button(_("Restore Backup"),spanToolbarCells(fileButton,2))) {
     mobileMenuOpen=false;
     doAction(GUI_ACTION_OPEN_BACKUP);
   }
 
-  sectionBreak(); // PocketTerm: a gap, not a line
+  sectionBreak(); // ROCKNIX: a gap, not a line
 
   if (beginTabBar("MobileSong")) {
     if (ImGui::BeginTabItem(_("Song Info"))) {
@@ -1147,11 +1147,11 @@ void FurnaceGUI::drawMobileSongContent() {
 }
 
 // Other's grid of tool buttons. Stock mobile UI shows them inside the menu;
-// PocketTerm mode on their own screen (drawMenuScene in pocketterm.cpp),
+// ROCKNIX mode on their own screen (drawMenuScene in rocknix.cpp),
 // 3 per row: labels such as "Compat Flags" don't fit in a quarter at 26px.
 void FurnaceGUI::drawMobileOtherContent() {
-  const ImVec2 otherButton=settings.pocketTermMode?ImVec2(rowItemWidth(3),mobileMenuTabHeight()):ImVec2(0,0);
-  const ImVec2 wideButton=settings.pocketTermMode?ImVec2(ImGui::GetContentRegionAvail().x,mobileMenuTabHeight()):ImVec2(0,0);
+  const ImVec2 otherButton=settings.rocknixMode?ImVec2(rowItemWidth(3),mobileMenuTabHeight()):ImVec2(0,0);
+  const ImVec2 wideButton=settings.rocknixMode?ImVec2(ImGui::GetContentRegionAvail().x,mobileMenuTabHeight()):ImVec2(0,0);
   if (ImGui::Button(_("Osc"),otherButton)) {
     oscOpen=!oscOpen;
   }
@@ -1171,7 +1171,7 @@ void FurnaceGUI::drawMobileOtherContent() {
   if (ImGui::Button(_("Grooves"),otherButton)) {
     groovesOpen=!groovesOpen;
   }
-  if (settings.pocketTermMode) toolbarSameLine(otherButton); // stock: new line
+  if (settings.rocknixMode) toolbarSameLine(otherButton); // stock: new line
   if (ImGui::Button(_("Compat Flags"),otherButton)) {
     compatFlagsOpen=!compatFlagsOpen;
   }
@@ -1188,7 +1188,7 @@ void FurnaceGUI::drawMobileOtherContent() {
     memoryOpen=!memoryOpen;
   }
 
-  if (settings.pocketTermMode) toolbarSameLine(otherButton); // stock: new line
+  if (settings.rocknixMode) toolbarSameLine(otherButton); // stock: new line
   if (ImGui::Button(_("CV"),otherButton)) {
     cvOpen=!cvOpen;
   }
@@ -1209,7 +1209,7 @@ void FurnaceGUI::drawMobileOtherContent() {
     csPlayerOpen=!csPlayerOpen;
   }
 
-  sectionBreak(); // PocketTerm: a gap, not a line
+  sectionBreak(); // ROCKNIX: a gap, not a line
 
   ImGui::Button(_("Panic"),otherButton);
   toolbarSameLine(otherButton);
@@ -1231,7 +1231,7 @@ void FurnaceGUI::drawMobileOtherContent() {
     mobileMenuPos=0.0f;
     aboutOpen=true;
   }
-  if (settings.pocketTermMode) toolbarSameLine(otherButton); // stock: new line
+  if (settings.rocknixMode) toolbarSameLine(otherButton); // stock: new line
   if (ImGui::Button(_("WelcPopup"),otherButton)) {
     tutorial.protoWelcome=false;
   }
@@ -1243,7 +1243,7 @@ void FurnaceGUI::drawMobileOtherContent() {
   if (ImGui::Button(_("RefPlayer"),otherButton)) {
     refPlayerOpen=!refPlayerOpen;
   }
-  if (settings.pocketTermMode) toolbarSameLine(otherButton); // stock: new line
+  if (settings.rocknixMode) toolbarSameLine(otherButton); // stock: new line
   if (ImGui::Button(_("Tuner"),otherButton)) {
     tunerOpen=!tunerOpen;
   }
