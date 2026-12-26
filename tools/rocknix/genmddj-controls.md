@@ -1,6 +1,6 @@
 # Button controls for the RG ARC-D, modelled on GENMDDJ
 
-**Built, and checked against the code and by pressing every one (2026-12-25).** Joey chose GENMDDJ as the model because the ARC-D is a Sega pad (A B C / X Y Z). The code is `src/gui/gamepad.cpp`; the pages are in `tracker-interface.md`. This replaces the control table in `tools/pocketterm/lsdj-entry.md`.
+**Built. Checked on 2026-12-25 against the code and by pressing them with a pretend controller, on every page; how they feel is for Joey to judge.** Joey chose GENMDDJ as the model because the ARC-D is a Sega pad (A B C / X Y Z). The code is `src/gui/gamepad.cpp`; the pages are in `tracker-interface.md`. This replaces the control table in `tools/pocketterm/lsdj-entry.md`.
 
 Source: GENMDDJ v0.29's `MANUAL.md` (sections 2, 3 and 14) and `help.txt`, in Joey's copy at `~/src/genmddj` (upstream: github.com/little-scale/genmddj). Joey has uncommitted work there: read only.
 
@@ -64,7 +64,7 @@ The button you're **already holding** decides what the next one does, so nothing
 
 Select, L1 and R1 do nothing here. ROCKNIX uses L1 + a face button (screenshot, MangoHud, game guide), and L1 + Select + Start closes the program.
 
-In Furnace's normal screens and in dialogs, the D-pad moves, B presses and A goes back. In the normal screens R2 opens the menu, and L2 + R2 comes back.
+In Furnace's normal screens and in dialogs, the D-pad moves, B presses and A goes back. In the normal screens R2 opens the menu (and closes an open tool window, which would cover it), and L2 + R2 comes back.
 
 ## How the buttons arrive
 
