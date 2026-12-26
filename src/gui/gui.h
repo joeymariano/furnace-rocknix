@@ -3566,6 +3566,7 @@ class FurnaceGUI {
   // INSTR, MACRO and PROJECT (arcPages.cpp)
   std::vector<ArcField> arcFields();
   std::vector<ArcField> arcInstrFields();
+  ArcField arcInstrTypeField(DivInstrument* ins);
   std::vector<ArcField> arcProjectFields();
   void arcAddSampleInstrumentFields(std::vector<ArcField>& fields, DivInstrument* ins);
   ArcField* arcCurrentField(std::vector<ArcField>& fields);

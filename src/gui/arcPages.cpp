@@ -27,6 +27,7 @@
 
 #include "arcTracker.h"
 #include "guiConst.h"
+#include <algorithm>
 
 // in each algorithm (0 to 7), from which operator on they are all heard:
 // 3 is only OP4. Algorithm 4 is the exception: OP2 and OP4.
@@ -257,6 +258,53 @@ static bool isSampleInstrument(const DivInstrument* ins) {
   return ins->type==DIV_INS_AMIGA;
 }
 
+// Game Boy, PC Engine, Virtual Boy...: the sound is a wave from the WAVE page.
+static bool isWaveInstrument(const DivInstrument* ins) {
+  switch (ins->type) {
+    case DIV_INS_GB:
+    case DIV_INS_PCE:
+    case DIV_INS_VBOY:
+    case DIV_INS_SWAN:
+    case DIV_INS_N163:
+    case DIV_INS_FDS:
+    case DIV_INS_SCC:
+    case DIV_INS_NAMCO:
+      return true;
+    default:
+      return false;
+  }
+}
+
+static String typeName(DivInstrumentType type) {
+  switch (type) {
+    case DIV_INS_FM: return "FM";
+    case DIV_INS_STD: return "PSG";
+    case DIV_INS_AMIGA: return "SAMPLE";
+    default: return (type<DIV_INS_MAX)?arcUpperCase(insTypes[type][0]).substr(0,12):"?";
+  }
+}
+
+// FM, PSG or sample: whatever the song's chips can play. The settings of the
+// other types stay in the instrument, so switching back loses nothing.
+ArcField FurnaceGUI::arcInstrTypeField(DivInstrument* ins) {
+  const std::vector<DivInstrumentType> types=e->getPossibleInsTypes();
+  const int current=std::find(types.begin(),types.end(),ins->type)-types.begin();
+
+  String channels;
+  for (int i=0; i<e->song.chans; i++) {
+    if (e->getPreferInsType(i)!=ins->type && e->getPreferInsSecondType(i)!=ins->type) continue;
+    channels+=String(" ")+e->getChannelShortName(i);
+  }
+  const String hint="HOLD B: TYPE  ON"+(channels.empty()?" NO CHANNEL":channels);
+
+  ArcField field=arcNumberField("",1,1,4,typeName(ins->type),current,0,(int)types.size()-1,1,hint.c_str(),[this,ins,types](int value) {
+    ins->type=types[value];
+    if (isSampleInstrument(ins) && ins->amiga.initSample<0 && !e->song.sample.empty()) ins->amiga.initSample=0;
+  });
+  field.color=arcColors.purple;
+  return field;
+}
+
 std::vector<ArcField> FurnaceGUI::arcInstrFields() {
   std::vector<ArcField> fields;
   const ArcField add=arcButtonField("NEW",15,4,"B: NEW INSTRUMENT FOR THIS CHANNEL",[this]() {
@@ -276,6 +324,7 @@ std::vector<ArcField> FurnaceGUI::arcInstrFields() {
   number.inSong=false;
   fields.push_back(number);
   fields.push_back(arcNameField("",9,9,2,ins->name));
+  fields.push_back(arcInstrTypeField(ins));
   fields.push_back(add);
   fields.push_back(arcButtonField("CLONE",20,4,"B: COPY TO A NEW INSTRUMENT",[this]() {
     doAction(GUI_ACTION_INS_LIST_DUPLICATE);
@@ -283,6 +332,15 @@ std::vector<ArcField> FurnaceGUI::arcInstrFields() {
   }));
 
   if (isSampleInstrument(ins)) arcAddSampleInstrumentFields(fields,ins);
+  if (isWaveInstrument(ins)) {
+    // Furnace keeps an instrument's wave as the first step of its wave macro
+    DivInstrumentMacro& waves=ins->std.waveMacro;
+    const int wave=(waves.len>0)?waves.val[0]:0;
+    fields.push_back(arcNumberField("WAVE",1,9,6,e->song.wave.empty()?"--":arcHexOr(wave,""),wave,0,MAX(0,(int)e->song.wave.size()-1),16,"HOLD B: CHOOSE   B: LISTEN",[&waves](int value) {
+      if (waves.len==0) waves.len=1;
+      waves.val[0]=value;
+    }));
+  }
   if (!isFourOperatorFM(ins)) return fields;
 
   DivInstrumentFM& fm=ins->fm;
@@ -313,7 +371,7 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
     return arcHexOr(which,"")+" "+e->song.sample[which]->name.substr(0,16);
   };
 
-  fields.push_back(arcNumberField("KIT",1,9,6,sampled.useNoteMap?"ON":"OFF",sampled.useNoteMap,0,1,1,"ON: ANOTHER SAMPLE ON EVERY NOTE",[&sampled](int value) {
+  fields.push_back(arcNumberField("SAMPLE MAP",1,12,6,sampled.useNoteMap?"ON":"OFF",sampled.useNoteMap,0,1,1,"ON: ANOTHER SAMPLE ON EVERY NOTE",[&sampled](int value) {
     sampled.useNoteMap=value;
   }));
   if (!sampled.useNoteMap) {
@@ -331,14 +389,22 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
   for (int i=0; i<12; i++) {
     const int note=60+arcKitOctave*12+i; // 60 is C-0
     DivInstrumentAmiga::SampleMap& key=sampled.noteMap[note];
-    ArcField f=arcNumberField(noteName(note),1,9,10+i,sampleText(key.map),key.map,-1,lastSample,16,"HOLD B: CHOOSE   B: LISTEN",[&key](int value) {
-      key.map=value;
-      key.freq=arcAuditionNote; // every drum at its own speed, whatever the note
-    });
-    f.press=[this,note]() {
+    const auto listen=[this,note]() {
       arcPlayNote(curIns,note);
     };
-    fields.push_back(f);
+    ArcField which=arcNumberField(noteName(note),1,6,10+i,sampleText(key.map),key.map,-1,lastSample,16,"HOLD B: CHOOSE   B: LISTEN",[&key](int value) {
+      if (key.map<0) key.freq=arcAuditionNote; // a new sound starts at its own speed, whatever the note
+      key.map=value;
+    });
+    which.press=listen;
+    fields.push_back(which);
+    if (key.map<0) continue;
+
+    ArcField pitch=arcNumberField("AT",27,30,10+i,noteName(key.freq),key.freq,0,179,12,"HOLD B: PITCH, C-4 IS NORMAL SPEED",[&key](int value) {
+      key.freq=value;
+    });
+    pitch.press=listen;
+    fields.push_back(pitch);
   }
 }
 
@@ -350,9 +416,6 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
     drawArcFields(c,fields);
     return;
   }
-
-  const char* typeName=(ins->type<DIV_INS_MAX)?insTypes[ins->type][0]:"?";
-  c.text(cell,4*cell,arcUpperCase(typeName).substr(0,12).c_str(),arcColors.purple);
 
   if (isFourOperatorFM(ins)) {
     const DivInstrumentFM& fm=ins->fm;
@@ -370,7 +433,12 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
       drawFMEnv(op.tl,op.ar,op.dr,op.d2r,op.rr,op.sl,0,0,0,127,31,15,ImVec2((operatorWidth*cell-4)*c.scale,3*cell*c.scale),ins->type);
       ImGui::PopID();
     }
-  } else if (!isSampleInstrument(ins)) {
+  } else if (isSampleInstrument(ins)) {
+    if (e->song.sample.empty() && !ins->amiga.useNoteMap) c.text(cell,10*cell,"NO SAMPLES YET: HOLD C + DOWN",arcColors.text);
+  } else if (isWaveInstrument(ins) && e->song.wave.empty()) {
+    c.text(cell,8*cell,"NO WAVES YET: MAKE ONE ON THE",arcColors.text);
+    c.text(cell,9*cell,"WAVE PAGE: C + DOWN, C + RIGHT",arcColors.text);
+  } else {
     c.text(cell,8*cell,"THIS SOUND IS SHAPED ON THE",arcColors.text);
     c.text(cell,9*cell,"MACRO PAGE: HOLD C + RIGHT",arcColors.text);
   }
@@ -389,15 +457,28 @@ struct MacroColumn {
   const char* hint;
 };
 
-static std::vector<MacroColumn> macroColumns(DivInstrument* ins) {
+static int loudestVolume(const DivInstrument* ins) {
+  switch (ins->type) {
+    case DIV_INS_FM: return 127;
+    case DIV_INS_AMIGA: return 64;
+    case DIV_INS_FDS: return 32;
+    case DIV_INS_PCE: return 31;
+    default: return 15;
+  }
+}
+
+static std::vector<MacroColumn> macroColumns(DivInstrument* ins, int waveCount) {
   const bool isFM=isFourOperatorFM(ins);
   std::vector<MacroColumn> columns;
-  const int maxVolume=isFM?127:(isSampleInstrument(ins)?64:15);
+  const int maxVolume=loudestVolume(ins);
   columns.push_back({"VOL",&ins->std.volMacro,0,maxVolume,isFM?16:4,"VOLUME"});
   columns.push_back({"ARP",&ins->std.arpMacro,-120,120,12,"SEMITONES UP OR DOWN"});
   columns.push_back({"PIT",&ins->std.pitchMacro,-2048,2047,16,"FINE PITCH"});
   if (ins->type==DIV_INS_STD) {
     columns.push_back({"NOI",&ins->std.dutyMacro,0,3,1,"NOISE: 1 NOISE, 0 BUZZ"});
+  }
+  if (isWaveInstrument(ins)) {
+    columns.push_back({"WAV",&ins->std.waveMacro,0,MAX(0,waveCount-1),16,"WHICH WAVE"});
   }
   return columns;
 }
@@ -424,7 +505,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
     return;
   }
 
-  const std::vector<MacroColumn> columns=macroColumns(ins);
+  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
   arcMacroColumn=arcClamp(arcMacroColumn,(int)columns.size()-1);
   const int firstRow=arcFirstRowShown(arcMacroRow,255);
 
@@ -462,7 +543,7 @@ void FurnaceGUI::arcMoveMacro(int x, int y) {
 DivInstrumentMacro* FurnaceGUI::arcCurrentMacro() {
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) return NULL;
-  const std::vector<MacroColumn> columns=macroColumns(ins);
+  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
   DivInstrumentMacro* macro=columns[arcClamp(arcMacroColumn,(int)columns.size()-1)].macro;
   return hasSteps(macro)?macro:NULL;
 }
@@ -477,7 +558,7 @@ void FurnaceGUI::arcTapMacro() {
 
   if (row>=macro->len) {
     // a new volume macro starts at full volume: at 0 there's nothing to hear
-    const MacroColumn volume=macroColumns(arcInstrument())[0];
+    const MacroColumn volume=macroColumns(arcInstrument(),(int)e->song.wave.size())[0];
     const int first=(macro==volume.macro)?volume.max:0;
     e->lockEngine([macro,row,first]() {
       const int last=(macro->len>0)?macro->val[macro->len-1]:first;
@@ -496,7 +577,7 @@ void FurnaceGUI::arcTapMacro() {
 void FurnaceGUI::arcChangeMacro(int small, int big) {
   DivInstrumentMacro* macro=arcCurrentMacro();
   if (macro==NULL || arcMacroRow>=macro->len) return;
-  const std::vector<MacroColumn> columns=macroColumns(arcInstrument());
+  const std::vector<MacroColumn> columns=macroColumns(arcInstrument(),(int)e->song.wave.size());
   const MacroColumn& column=columns[arcClamp(arcMacroColumn,(int)columns.size()-1)];
 
   int& step=macro->val[arcMacroRow];

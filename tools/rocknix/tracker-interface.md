@@ -101,7 +101,12 @@ Different from GENMDDJ, because Furnace is:
 - GROOVE: the first column is the song's own speed, which Furnace treats as a
   groove. Only the last groove can be removed: effect 09 counts on the numbers.
 - Samples play on FM6. KIT on SAMPLE puts every sample on its own note from C-4 up.
-- WAVE works, but the Genesis chips don't use wavetables.
+- INSTR: the type (FM, PSG, SAMPLE...) is a field: only what the song's chips can play.
+  Switching keeps the other types' settings. SAMPLE MAP gives every note its own
+  sample and pitch. Wavetable types (Virtual Boy, Game Boy...) choose their wave there,
+  or step by step in MACRO's WAV column.
+- WAVE works, but the Genesis chips don't use wavetables. Songs for other consoles can
+  be opened, not started: NEW always makes a Genesis song.
 - FILES: renaming and deleting are left out. Names are for new files only.
 
 Good to know:
