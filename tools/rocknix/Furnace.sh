@@ -27,4 +27,12 @@ SETTINGS
 fi
 
 cd "$DIR" || exit 1
+
+# Songs are also saved to the second card, at low priority: the music comes first.
+nice -n 19 ionice -c 3 ./backup-songs.sh --watch > "$DIR/backup.log" 2>&1 &
+BACKUP_WATCHER=$!
+
 ./furnace "$@" > "$DIR/run.log" 2>&1
+
+kill "$BACKUP_WATCHER"
+./backup-songs.sh >> "$DIR/backup.log" 2>&1  # the last save, right away

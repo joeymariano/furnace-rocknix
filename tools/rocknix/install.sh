@@ -25,7 +25,8 @@ ssh "$ARC_HOST" mkdir -p "$PORTS/furnace" "$SONGS_ON_ARC"
 # no owner/permission syncing: the games card may not support it
 rsync -rt "$ROOT/build-rocknix/furnace" "$ARC_HOST:$PORTS/furnace/"
 rsync -rt "$HERE/Furnace.sh" "$ARC_HOST:$PORTS/"
-ssh "$ARC_HOST" chmod +x "$PORTS/furnace/furnace" "$PORTS/Furnace.sh"
+rsync -rt "$HERE/backup-songs.sh" "$ARC_HOST:$PORTS/furnace/"
+ssh "$ARC_HOST" chmod +x "$PORTS/furnace/furnace" "$PORTS/Furnace.sh" "$PORTS/furnace/backup-songs.sh"
 
 if [ "${1:-}" = "--songs" ]; then
   rsync -rt --ignore-existing --exclude=.DS_Store "$SONGS/" "$ARC_HOST:$SONGS_ON_ARC/"
