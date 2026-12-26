@@ -1,6 +1,6 @@
 # The ARC-D tracker interface
 
-**Status (2026-12-25): design and mockups, waiting for Joey's verdict on the look.** Not built.
+**Built and in use: see Status at the end.** The sections before it are the original design.
 
 Joey's decision: on the RG ARC-D, Furnace gets completely new full-screen pages that look and work like **GENMDDJ**. **Buttons come from GENMDDJ** (the ARC-D is a Sega pad); **polish comes from LSDJ**. Furnace's engine, song files and undo stay underneath.
 
@@ -58,29 +58,37 @@ Source: the LSDJ 9.2.6 manual. LSDJ is closed source, so this copies how it beha
 
 ## Status (2026-12-25)
 
-Built and installed: SONG, PHRASE, INSTR, MACRO, PROJECT, FILES, with
-GENMDDJ's buttons, copy/paste and block select. Joey tried the first version:
-"this is a great start". The buttons of the second version still need Joey's
-hands.
-
-| Code | What |
-|---|---|
-| `src/gui/arcTracker.h` | Button names, drawing on the grid, shared helpers |
-| `src/gui/arcTracker.cpp` | SONG, PHRASE, side strip, screen map, blocks, playing |
-| `src/gui/arcPages.cpp` | INSTR, MACRO, PROJECT, FILES |
-| `src/gui/gamepad.cpp` | Which button does what |
-| `src/gui/arcFont.h` | GENMDDJ's font |
-
-On in builds with `-DARCD=ON`, otherwise off; saved as `arcTracker` in
-`furnace.cfg`. F1 on a keyboard switches to Furnace's normal screens.
+All twelve pages of the screen map are built, with GENMDDJ's buttons, copy/paste
+and block select. Joey tried the first version ("this is a great start"); how the
+buttons of the later ones feel still needs Joey's hands.
 
 Screen map (C + D-pad):
 
 ```
-  PROJECT
-  SONG     PHRASE   INSTR   MACRO
-  FILES
+  PROJECT  GROOVE   HELP     OPTIONS
+  SONG     PHRASE   INSTR    MACRO
+  FILES    SCOPE    SAMPLE   WAVE
 ```
+
+| Code | What |
+|---|---|
+| `src/gui/arcTracker.h` | Button names, colors, drawing on the grid, fields, shared helpers |
+| `src/gui/arcTracker.cpp` | SONG, PHRASE, the table of pages (`arcPageSpec`), blocks, playing |
+| `src/gui/arcPages.cpp` | INSTR, MACRO, PROJECT, and what all pages made of fields share |
+| `src/gui/arcFiles.cpp` | FILES: songs, sample files, backups, WAV and VGM |
+| `src/gui/arcSounds.cpp` | SAMPLE, WAVE |
+| `src/gui/arcTools.cpp` | GROOVE, HELP, OPTIONS, SCOPE |
+| `src/gui/gamepad.cpp` | Which button does what |
+| `src/gui/arcFont.h` | GENMDDJ's font |
+
+A new page: add it to `ArcPages`, give it a line in `arcPageSpec`, and return its
+fields from `arcFields()`. Moving, changing and hints then work by themselves.
+
+On in builds with `-DARCD=ON`, otherwise off; saved as `arcTracker` in
+`furnace.cfg`. OPTIONS > FURNACE MENUS (or F1 on a keyboard) shows Furnace's
+normal screens: R2 opens their menu, L2+R2 comes back.
+The D-pad and B work there too, but roughly: some lists are selected as a whole,
+and text needs a keyboard.
 
 **Buttons, checked by Joey pressing each one:** A = SDL A, B = SDL B, X = SDL X,
 Y = SDL Y, C = right stick click, Z = left stick click. ROCKNIX's device-tree
@@ -90,8 +98,12 @@ Different from GENMDDJ, because Furnace is:
 
 - Hold B, tap C twice on a note: OFF (Furnace needs it to end a note).
 - SONG: A + Start removes a row, C + Start repeats it, for all channels. A
-  pattern number can't be empty, so cutting there only copies.
+  pattern number can't be empty, so B + C puts the next unused, empty pattern there.
 - MACRO instead of TABLE: B adds steps, B twice sets the loop, B + C ends it.
+- GROOVE: the first column is the song's own speed, which Furnace treats as a
+  groove. Only the last groove can be removed: effect 09 counts on the numbers.
+- Samples play on FM6. KIT on SAMPLE puts every sample on its own note from C-4 up.
+- WAVE works, but the Genesis chips don't use wavetables.
 - FILES: renaming and deleting are left out. Names are for new files only.
 
 Good to know:
@@ -99,7 +111,25 @@ Good to know:
 - ROCKNIX's quit shortcut (L1+Select+Start) force-closes a program 5 seconds
   after asking it to stop, so "save before quitting?" can't be relied on.
   Furnace backs up unsaved changes every 30 seconds to
-  `/storage/.config/furnace/backups`.
+  `/storage/.config/furnace/backups`: FILES > BACKUPS.
+- OPTIONS are written to `furnace.cfg` when leaving the page, for the same reason.
+- Exporting a WAV takes about half as long as the song.
 
-**Next:** WAVE and samples (F6), a groove page, HELP and OPTIONS (key repeat),
-changing every value in a block at once.
+## Only in Furnace's normal screens
+
+- **Song:** chips (add, change, set up), several songs in one file (subsongs),
+  comments, compatibility flags
+- **Mixing:** mixer and patchbay, channel names and order
+- **Editing:** find/replace, pattern manager, interpolate/expand/collapse
+- **Sound:** instrument and wave files, instrument delete, macros made from an
+  envelope or LFO, macros other than volume/arpeggio/pitch/noise, sample
+  resize/resample/filter/draw
+- **Export:** ROM, S98, text, command stream
+- **Watching:** X-Y scope, spectrum, tuner, volume meter, register view,
+  statistics, memory
+- **The program:** all settings, presets, log, debug, music player, command
+  stream player, CV
+
+**Next:** find logical places for the list above with Joey; rename and delete
+files; change every value in a block at once. Later: remove the other themes and
+the PocketTerm look from this project (furnace-pocketTerm35 keeps them).

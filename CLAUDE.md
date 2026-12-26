@@ -1,10 +1,10 @@
-# Furnace for the RG ARC-D
+# furnace-rocknix: Furnace for the RG ARC-D
 
 Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tracker, for the **Anbernic RG ARC-D** running **ROCKNIX**. Started 2026-12-25 from the PocketTerm35 version (branch `pocketterm` of github.com/joeymariano/furnace-pocketTerm35), after that device broke.
 
 **Main goal: LSDJ-style note entry on the gamepad** (no keyboard on this device). **The ARC-D is a Sega control pad layout (A B C / X Y Z), so model the controls mostly on GENMDDJ**, the adaptation of LSDJ for a Sega pad (Joey, 2026-12-25). Where the two differ, GENMDDJ wins. Design: `tools/rocknix/genmddj-controls.md`. The older `tools/pocketterm/lsdj-entry.md` was for the PocketTerm, whose buttons were keyboard keys.
 
-- Work on branch **`rgarcd`**. Remotes: `pocketterm35` (the old project), `upstream` (tildearrow/furnace). The GitHub repo for this one isn't created yet.
+- Work on branch **`rgarcd`**. Remotes: `pocketterm35` (the old project), `upstream` (tildearrow/furnace). The repo is called **furnace-rocknix** (Joey, 2026-12-25; the folder was `furnace-rgarcd` before). It isn't on GitHub yet: Joey has to create it there first. **Keep furnace-pocketTerm35**, that project stays.
 - The screen is the same size as the PocketTerm's (640 x 480, touch), so its layouts are the starting point. The setting is still called PocketTerm mode (`pocketTermMode`, `-DPOCKETTERM=ON`).
 
 ## Device facts
@@ -21,13 +21,15 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 
 ## Build
 
-`tools/rocknix/build.sh` builds on the Mac in a Debian container (Docker through Colima, which needs this folder mounted writable: `colima start --cpu 6 --memory 4 --mount ~/Documents/code/furnace-rgarcd:w`). The Mac has 8 GB RAM, so don't give Colima more than 4. Result: `build-rocknix/furnace`. Then `ARC_HOST=root@RK3566.local tools/rocknix/install.sh` copies it over (`--songs` for the songs too); it starts from Ports > Furnace.
+`tools/rocknix/build.sh` builds on the Mac in a Debian container (Docker through Colima, which needs this folder mounted writable: `colima start --cpu 6 --memory 4 --mount ~/Documents/code/furnace-rocknix:w`). The Mac has 8 GB RAM, so don't give Colima more than 4. Result: `build-rocknix/furnace`. Then `ARC_HOST=root@RK3566.local tools/rocknix/install.sh` copies it over (`--songs` for the songs too); it starts from Ports > Furnace.
 
-## Next steps
+## Status and next steps
 
-1. Done 2026-12-25: Furnace opens and plays a song, songs copied. Still to check with Joey: sound by ear, touch, opening from the Ports menu.
-2. Capture what each button sends.
-3. LSDJ entry: place, change, cut, play first; then copy/paste, undo, effects and switching screens.
+The GENMDDJ-style interface has all twelve pages: see the Status section of `tools/rocknix/tracker-interface.md` for the screen map, the code, and what can only be done in Furnace's normal screens.
+
+1. Joey to try the buttons and pages by hand.
+2. Find logical places for what's still only in the normal screens. Joey wants it all to work with buttons eventually.
+3. Later: remove the other themes and the PocketTerm look here, and streamline (Joey, 2026-12-25).
 
 ---
 
