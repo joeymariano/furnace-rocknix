@@ -28,6 +28,7 @@
 #include "arcTracker.h"
 #include "../fileutils.h"
 #include <algorithm>
+#include <cstdlib>
 #include <ctime>
 #ifndef _WIN32
 #include <dirent.h>
@@ -366,10 +367,23 @@ void FurnaceGUI::arcOpenSong() {
   arcSay("OPENED");
 }
 
+// Furnace.sh sets this command: it copies the songs to the second card. It runs
+// in the background, so saving doesn't wait for it.
+static void runAfterSave() {
+#ifndef _WIN32
+  const char* command=getenv("FURNACE_AFTER_SAVE");
+  if (command==NULL) return;
+  if (system((String(command)+" &").c_str())!=0) logW("could not run %s",command);
+#endif
+}
+
 bool FurnaceGUI::arcSaveTo(const String& path) {
-  if (save(path,0)==0) return true;
-  arcSay("COULD NOT SAVE!");
-  return false;
+  if (save(path,0)!=0) {
+    arcSay("COULD NOT SAVE!");
+    return false;
+  }
+  runAfterSave();
+  return true;
 }
 
 void FurnaceGUI::arcSaveSong() {
