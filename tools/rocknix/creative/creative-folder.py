@@ -51,6 +51,27 @@ FIRST_IN_MENU = "0"  # the menu is sorted by manufacturer
 # tracker's own save.
 ROM_SETTINGS = {"autosave": "0", "rewind": "0", "runahead": "0"}
 
+# RetroArch keeps Select for its own shortcuts (Select + Start even closes it),
+# but trackers change pages and play with it. F still opens RetroArch's menu.
+RETROARCH = "/storage/.config/retroarch/config"
+CORE_FOLDERS = {
+    "fceumm": "FCEUmm",
+    "gambatte": "Gambatte",
+    "gearsystem": "Gearsystem",
+    "mgba": "mGBA",
+    "nestopia": "Nestopia",
+    "snes9x": "Snes9x",
+}
+NO_SHORTCUTS = {
+    "input_enable_hotkey_btn": "nul",
+    "input_menu_toggle_btn": "nul",
+    "input_menu_toggle_gamepad_combo": "0",
+    "input_exit_emulator_btn": "nul",
+    "input_fps_toggle_btn": "nul",
+    "input_save_state_btn": "nul",
+    "input_load_state_btn": "nul",
+}
+
 
 def write(path, text):
     """In one step, so a power cut never leaves half a file."""
@@ -87,6 +108,24 @@ def set_emulators(tools):
     write(SYSTEM_CFG, "\n".join(lines + [f"{key}={value}" for key, value in wanted.items()]) + "\n")
 
 
+def free_select(tools):
+    usual = usual_emulators()
+    for file, _, core in tools:
+        system, rom = file.split("/", 1)
+        folder = CORE_FOLDERS.get(core or usual[system][1])
+        if folder is None:
+            continue  # not RetroArch, or GENMDDJ: no Select on a Sega pad
+        os.makedirs(f"{RETROARCH}/{folder}", exist_ok=True)
+        path = f"{RETROARCH}/{folder}/{os.path.splitext(rom)[0]}.cfg"
+        lines = []
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as old:
+                lines = [line for line in old.read().splitlines()
+                         if line.split("=")[0].strip() not in NO_SHORTCUTS]
+        lines += [f'{key} = "{value}"' for key, value in NO_SHORTCUTS.items()]
+        write(path, "\n".join(lines) + "\n")
+
+
 def link_tools(tools):
     os.makedirs(CREATIVE, exist_ok=True)
     for name in os.listdir(CREATIVE):
@@ -120,6 +159,7 @@ def add_to_menu(tools):
 
 here = [tool for tool in TOOLS if os.path.exists(f"{ROMS}/{tool[0]}")]
 set_emulators(here)
+free_select(here)
 link_tools(here)
 add_to_menu(here)
 print(f"{len(here)} of {len(TOOLS)} tools are in Creative")
