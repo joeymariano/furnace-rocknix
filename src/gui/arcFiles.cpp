@@ -148,7 +148,7 @@ void FurnaceGUI::arcListFiles() {
     if (folder+arcFiles[i]==curFileName) arcFileRow=i;
   }
   arcFilesMenu=false;
-  arcCancelQuestion();
+  arcClearMessage();
 }
 
 bool FurnaceGUI::arcOnNewFile() {
@@ -248,7 +248,7 @@ void FurnaceGUI::arcOpenFilesMenu() {
     return;
   }
   arcFilesMenu=!arcFilesMenu;
-  arcCancelQuestion();
+  arcClearMessage();
   // what's most likely wanted here; never something that loses work
   arcFilesAction=arcOnNewFile()?FILE_SAVE:FILE_OPEN;
 }

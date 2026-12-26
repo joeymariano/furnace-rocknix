@@ -119,6 +119,7 @@ void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
   if (pressed && !held && arcHasGamepad()) {
     // elsewhere it would undo the last note, out of sight
     if (arcPageSpec(arcPage).hasUndo) {
+      arcClearMessage();
       doAction(action);
     } else {
       arcSay("NO UNDO ON THIS PAGE");

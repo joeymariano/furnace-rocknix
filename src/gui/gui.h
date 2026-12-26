@@ -3552,7 +3552,7 @@ class FurnaceGUI {
   void arcWriteCell(int value);
   void arcSay(const String& message);
   bool arcAskTwice(const String& question);
-  void arcCancelQuestion();
+  void arcClearMessage();
   void arcStartBlock();
   ArcRect arcMarked();
   bool arcInBlock(int column, int row);

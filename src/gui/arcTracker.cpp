@@ -196,7 +196,7 @@ void FurnaceGUI::arcSay(const String& message) {
 // true if B comes again while it's shown.
 bool FurnaceGUI::arcAskTwice(const String& question) {
   const bool sure=(arcQuestionUntil!=0 && !SDL_TICKS_PASSED(SDL_GetTicks(),arcQuestionUntil));
-  arcCancelQuestion();
+  arcClearMessage();
   if (!sure) {
     arcSay(question);
     arcMessageUntil=arcQuestionUntil=SDL_GetTicks()+questionTime;
@@ -204,8 +204,10 @@ bool FurnaceGUI::arcAskTwice(const String& question) {
   return sure;
 }
 
-void FurnaceGUI::arcCancelQuestion() {
-  if (arcQuestionUntil!=0) arcMessage="";
+// Moving on: back to the hint for what's under the cursor now. An unanswered
+// question is cancelled.
+void FurnaceGUI::arcClearMessage() {
+  arcMessage="";
   arcQuestionUntil=0;
 }
 
@@ -410,7 +412,7 @@ int arcClamp(int value, int last) {
 
 void FurnaceGUI::arcMove(int x, int y) {
   arcTapAt=0; // B, move, B isn't a double tap
-  arcCancelQuestion();
+  arcClearMessage();
   switch (arcPage) {
     case ARC_PAGE_SONG:
       cursor.xCoarse=arcClamp(cursor.xCoarse+x,e->getTotalChannelCount()-1);
@@ -448,7 +450,7 @@ void FurnaceGUI::arcMove(int x, int y) {
 void FurnaceGUI::arcFlip(int x, int y) {
   const int pageRows=16;
   arcTapAt=0;
-  arcCancelQuestion();
+  arcClearMessage();
   switch (arcPage) {
     case ARC_PAGE_INSTR:
       setCurIns(arcClamp(curIns+x+y,(int)e->song.ins.size()-1));
@@ -497,8 +499,7 @@ void FurnaceGUI::arcChangePage(int x, int y) {
     if (page.column==from.column+x && page.row==from.row+y) to=&page;
   }
   if (to==NULL) return;
-  arcCancelQuestion();
-  arcMessage="";
+  arcClearMessage();
 
   if (arcPage==ARC_PAGE_SONG && to->page==ARC_PAGE_PHRASE) {
     curOrder=arcClamp(arcSongRow,e->curSubSong->ordersLen-1);
