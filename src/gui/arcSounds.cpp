@@ -328,7 +328,7 @@ std::vector<ArcField> FurnaceGUI::arcWaveFields() {
     step.labelX=step.x=waveX+i-first;
     step.y=waveTop+waveHeight;
     step.shown=visible?" ":"";
-    step.hint="HOLD B: DRAW  B+C: SHAPE  B: LISTEN";
+    step.hint="HOLD B: DRAW  HOLD B, TAP C: SHAPE";
     fields.push_back(step);
   }
   return fields;
@@ -375,12 +375,12 @@ void FurnaceGUI::arcChangeWave(int across, int up) {
   MARK_MODIFIED
 }
 
-// B held, C: a ready-made shape, another one each time.
+// B held, C on a step: a ready-made shape, another one each time.
 void FurnaceGUI::arcStampWave() {
   static const char* const names[]={"SINE","TRIANGLE","SAW","SQUARE","PULSE 25%"};
   const int shapeCount=sizeof(names)/sizeof(names[0]);
   DivWavetable* wave=arcWave();
-  if (wave==NULL) return;
+  if (arcWaveStep()<0) return; // on the settings above, no hint says this
 
   const int shape=arcWaveShape;
   arcWaveShape=(arcWaveShape+1)%shapeCount;

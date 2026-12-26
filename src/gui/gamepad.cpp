@@ -19,7 +19,8 @@
 
 // Buttons for the ARC-D pages (arcTracker.cpp), modelled on GENMDDJ: the
 // button that's already held decides what the next one does.
-// All planned controls: tools/rocknix/genmddj-controls.md
+// All controls: tools/rocknix/genmddj-controls.md. The HELP page (arcTools.cpp)
+// and the pages' bottom lines name them too: change them together.
 
 #include "arcTracker.h"
 #include "../ta-log.h"
@@ -115,7 +116,14 @@ void FurnaceGUI::releaseGamepad() {
 
 void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
   const bool pressed=(value>=triggerPressedAt);
-  if (pressed && !held && arcHasGamepad()) doAction(action);
+  if (pressed && !held && arcHasGamepad()) {
+    // elsewhere it would undo the last note, out of sight
+    if (arcPageSpec(arcPage).hasUndo) {
+      doAction(action);
+    } else {
+      arcSay("NO UNDO ON THIS PAGE");
+    }
+  }
   held=pressed;
 
   // in Furnace's normal screens: R2 opens their menu, both triggers come back
@@ -123,6 +131,7 @@ void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
   if (gamepadL2Held && gamepadR2Held) {
     arcTrackerHidden=false;
     releaseGamepad();
+    gamepadL2Held=gamepadR2Held=true; // still down: don't undo or redo now
   } else if (gamepadR2Held) {
     arcOpenFurnaceMenu();
   }
@@ -195,9 +204,9 @@ void FurnaceGUI::gamepadPress(int button) {
   switch (button) {
     case ARC_START:
       if (arcPage==ARC_PAGE_SONG && gamepadHeld[ARC_A]) {
-        arcRemoveSongRow();
+        arcTakeOutOfSong();
       } else if (arcPage==ARC_PAGE_SONG && gamepadHeld[ARC_C]) {
-        arcInsertSongRow();
+        arcInsertInSong();
       } else {
         arcPlayOrStop();
       }
@@ -236,7 +245,8 @@ bool FurnaceGUI::gamepadPressInBlock(int button) {
       arcCopy(false);
       return true;
     case ARC_A:
-      arcCopy(true);
+      // SONG: nothing yet, A is held there for A + Start
+      if (arcPage!=ARC_PAGE_SONG) arcCopy(true);
       return true;
     case ARC_C:
       arcBlock=false;

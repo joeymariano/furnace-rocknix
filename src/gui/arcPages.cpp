@@ -372,7 +372,7 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
     }
   } else if (!isSampleInstrument(ins)) {
     c.text(cell,8*cell,"THIS SOUND IS SHAPED ON THE",arcColors.text);
-    c.text(cell,9*cell,"MACRO PAGE:  C+>",arcColors.text);
+    c.text(cell,9*cell,"MACRO PAGE: HOLD C + RIGHT",arcColors.text);
   }
   drawArcFields(c,fields);
 }
@@ -420,7 +420,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   DivInstrument* ins=arcInstrument();
   drawArcTitle(c,"MACRO",ins==NULL?"--":arcHexOr(curIns,""),ins==NULL?"":ins->name);
   if (ins==NULL) {
-    drawArcHint(c,"MAKE AN INSTRUMENT FIRST: C+LEFT");
+    drawArcHint(c,"MAKE AN INSTRUMENT: HOLD C + LEFT");
     return;
   }
 
@@ -450,7 +450,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   } else if (arcMacroRow>=macro->len) {
     drawArcHint(c,String(columns[arcMacroColumn].hint)+"   B: ADD STEPS");
   } else {
-    drawArcHint(c,"HOLD B: CHANGE  B,B: LOOP  B+C: END");
+    drawArcHint(c,"HOLD B, TAP C: END HERE  B,B: LOOP");
   }
 }
 

@@ -169,12 +169,12 @@ String FurnaceGUI::arcFileLabel(const String& name) {
 
 String FurnaceGUI::arcFilesHint() {
   if (arcFilesMenu) return fileActions[arcFilesAction].hint;
-  if (arcFiles.empty() && arcFileKind!=ARC_FILES_SONGS) return "NOTHING HERE   C+B: BACK";
+  if (arcFiles.empty() && arcFileKind!=ARC_FILES_SONGS) return "NOTHING HERE  HOLD C, TAP B: BACK";
   if (!arcOnNewFile() && isFolder(arcFiles[arcFileRow])) return "B: OPEN FOLDER";
   switch (arcFileKind) {
-    case ARC_FILES_SAMPLES: return "B: ADD THIS SAMPLE   C+B: BACK";
-    case ARC_FILES_BACKUPS: return "B: OPEN THIS BACKUP   C+B: BACK";
-    default: return arcOnNewFile()?"HOLD B: NAME IT   C+B: MENU":"C+B: OPEN, SAVE, NEW, EXPORT...";
+    case ARC_FILES_SAMPLES: return "B: ADD IT  HOLD C, TAP B: BACK";
+    case ARC_FILES_BACKUPS: return "B: OPEN IT  HOLD C, TAP B: BACK";
+    default: return arcOnNewFile()?"HOLD B: NAME IT  HOLD C, TAP B: MENU":"HOLD C, TAP B: OPEN, SAVE, EXPORT...";
   }
 }
 

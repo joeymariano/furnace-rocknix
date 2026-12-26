@@ -125,6 +125,7 @@ struct ArcPageSpec {
   int column, row;
   const char* letter;
   FurnaceGUIWindows window; // whose undo and note keys work here
+  bool hasUndo; // Furnace can undo what this page changes
   void (FurnaceGUI::*draw)(const ArcCanvas&);
 };
 

@@ -181,7 +181,8 @@ void FurnaceGUI::drawArcTitle(const ArcCanvas& c, const char* page, const String
 // The bottom line. A message ("SAVED") replaces the hint for a moment.
 void FurnaceGUI::drawArcHint(const ArcCanvas& c, const String& pageHint) {
   const bool showMessage=(arcMessage!="" && !SDL_TICKS_PASSED(SDL_GetTicks(),arcMessageUntil));
-  const String hint=showMessage?arcMessage:(arcBlock?String("B: COPY   A: CUT   C: CANCEL"):pageHint);
+  const String blockHint=(arcPage==ARC_PAGE_SONG)?"B: COPY  HOLD A, TAP START: TAKE OUT":"B: COPY   A: CUT   C: CANCEL";
+  const String hint=showMessage?arcMessage:(arcBlock?blockHint:pageHint);
   c.box(0,hintY*cell+4,gridCols*cell,12,arcColors.purple);
   c.text(cell,hintY*cell+6,hint.substr(0,gridCols-2).c_str(),arcColors.back);
 }
@@ -211,18 +212,18 @@ void FurnaceGUI::arcCancelQuestion() {
 // Every page, in the order of ArcPages. Columns and rows are the screen map.
 const ArcPageSpec& FurnaceGUI::arcPageSpec(int page) {
   static const ArcPageSpec specs[ARC_PAGE_COUNT]={
-    {ARC_PAGE_PROJECT, 0, 0, "P", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcProject},
-    {ARC_PAGE_GROOVE,  1, 0, "G", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcGroove},
-    {ARC_PAGE_HELP,    2, 0, "H", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcHelp},
-    {ARC_PAGE_OPTIONS, 3, 0, "O", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcOptions},
-    {ARC_PAGE_SONG,    0, 1, "S", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcSong},
-    {ARC_PAGE_PHRASE,  1, 1, "P", GUI_WINDOW_PATTERN, &FurnaceGUI::drawArcPhrase},
-    {ARC_PAGE_INSTR,   2, 1, "I", GUI_WINDOW_INS_EDIT, &FurnaceGUI::drawArcInstr},
-    {ARC_PAGE_MACRO,   3, 1, "M", GUI_WINDOW_INS_EDIT, &FurnaceGUI::drawArcMacro},
-    {ARC_PAGE_FILES,   0, 2, "F", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcFiles},
-    {ARC_PAGE_SCOPE,   1, 2, "S", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcScope},
-    {ARC_PAGE_SAMPLE,  2, 2, "S", GUI_WINDOW_SAMPLE_EDIT, &FurnaceGUI::drawArcSample},
-    {ARC_PAGE_WAVE,    3, 2, "W", GUI_WINDOW_NOTHING, &FurnaceGUI::drawArcWave}
+    {ARC_PAGE_PROJECT, 0, 0, "P", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcProject},
+    {ARC_PAGE_GROOVE,  1, 0, "G", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcGroove},
+    {ARC_PAGE_HELP,    2, 0, "H", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcHelp},
+    {ARC_PAGE_OPTIONS, 3, 0, "O", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcOptions},
+    {ARC_PAGE_SONG,    0, 1, "S", GUI_WINDOW_NOTHING, true, &FurnaceGUI::drawArcSong},
+    {ARC_PAGE_PHRASE,  1, 1, "P", GUI_WINDOW_PATTERN, true, &FurnaceGUI::drawArcPhrase},
+    {ARC_PAGE_INSTR,   2, 1, "I", GUI_WINDOW_INS_EDIT, true, &FurnaceGUI::drawArcInstr},
+    {ARC_PAGE_MACRO,   3, 1, "M", GUI_WINDOW_INS_EDIT, true, &FurnaceGUI::drawArcMacro},
+    {ARC_PAGE_FILES,   0, 2, "F", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcFiles},
+    {ARC_PAGE_SCOPE,   1, 2, "S", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcScope},
+    {ARC_PAGE_SAMPLE,  2, 2, "S", GUI_WINDOW_SAMPLE_EDIT, true, &FurnaceGUI::drawArcSample},
+    {ARC_PAGE_WAVE,    3, 2, "W", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcWave}
   };
   return specs[page];
 }
@@ -294,7 +295,7 @@ void FurnaceGUI::drawArcSong(const ArcCanvas& c) {
   if (arcSongRow>=sub->ordersLen) {
     drawArcHint(c,"B: MAKE THE SONG LONGER");
   } else {
-    drawArcHint(c,"HOLD B: CHANGE  B,B: CLONE  B+C: EMPTY");
+    drawArcHint(c,"HOLD B, TAP C: NEW PATTERN  B,B: CLONE");
   }
 }
 
@@ -362,7 +363,9 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
 String FurnaceGUI::arcPhraseHint(const short* row) {
   const int column=cursor.xFine;
   if (column==DIV_PAT_NOTE) {
-    return row[column]<0?"B: NOTE":"HOLD B: PITCH  B+C: CUT  +C: OFF";
+    if (row[column]>=0) return "HOLD B: PITCH  HOLD B, TAP C: CUT";
+    // B still down here means the note was just cut
+    return gamepadHeld[ARC_B]?"TAP C AGAIN: NOTE OFF":"B: NOTE";
   }
   if (column==DIV_PAT_INS) {
     const int ins=row[column]<0?curIns:row[column];
@@ -554,8 +557,7 @@ void FurnaceGUI::arcCopy(bool cut) {
         for (int chan=marked.left; chan<=marked.right; chan++) line.push_back(e->curOrders->ord[chan][row]);
         arcSongClip.push_back(line);
       }
-      // an order always has a pattern, so there is nothing to leave behind
-      arcSay(cut?"COPIED. A+START REMOVES A ROW":"COPIED");
+      arcSay("COPIED");
     }
   } else if (arcPage==ARC_PAGE_PHRASE) {
     const int chan=cursor.xCoarse;
@@ -600,29 +602,87 @@ void FurnaceGUI::arcPaste() {
   }
 }
 
-// SONG, A + Start: takes the row out. C + Start: puts a copy of it below.
-void FurnaceGUI::arcRemoveSongRow() {
+// SONG, A held, Start: takes out the block (or the number under the cursor) and
+// moves what's below it up, in those channels only. An order always has a
+// pattern, so empty ones fill the end. With every channel marked, whole rows go.
+void FurnaceGUI::arcTakeOutOfSong() {
+  arcTapAt=0;
   if (e->isPlaying()) {
     arcSay("STOP FIRST");
     return;
   }
-  if (arcSongRow>=e->curSubSong->ordersLen || e->curSubSong->ordersLen<2) return;
+  const ArcRect marked=arcMarked();
+  const int channels=e->getTotalChannelCount();
+  const int length=e->curSubSong->ordersLen;
+  const int removed=marked.bottom-marked.top+1;
+  const bool wholeRows=(marked.left==0 && marked.right==channels-1);
+  if (marked.bottom>=length) return;
+  if (wholeRows && removed>=length) {
+    arcSay("A SONG NEEDS AT LEAST ONE ROW");
+    return;
+  }
+  std::vector<int> empty(channels,0);
+  if (!wholeRows && !arcFindEmptyPatterns(marked.left,marked.right,empty)) return;
+
   prepareUndo(GUI_UNDO_CHANGE_ORDER);
-  e->deleteOrder(arcSongRow);
+  e->lockSave([&]() {
+    for (int chan=marked.left; chan<=marked.right; chan++) {
+      unsigned char* numbers=e->curOrders->ord[chan];
+      for (int row=marked.top; row<length; row++) {
+        numbers[row]=(row+removed<length)?numbers[row+removed]:empty[chan];
+      }
+    }
+    if (wholeRows) e->curSubSong->ordersLen-=removed;
+  });
+  e->setOrder(MIN(e->getOrder(),e->curSubSong->ordersLen-1));
   makeUndo(GUI_UNDO_CHANGE_ORDER);
   recalcTimestamps=true;
+  arcBlock=false;
+  arcSay("TAKEN OUT");
 }
 
-void FurnaceGUI::arcInsertSongRow() {
+// SONG, C held, Start: puts what was copied here and moves the rest of those
+// channels down. The song gets longer, so the other channels get empty patterns
+// at the end.
+void FurnaceGUI::arcInsertInSong() {
+  arcTapAt=0;
   if (e->isPlaying()) {
     arcSay("STOP FIRST");
     return;
   }
-  if (arcSongRow>=e->curSubSong->ordersLen) return;
+  if (arcSongClip.empty()) {
+    arcSay("COPY FIRST: HOLD B, TAP A");
+    return;
+  }
+  const int channels=e->getTotalChannelCount();
+  const int added=arcSongClip.size();
+  const int left=cursor.xCoarse, right=left+(int)arcSongClip[0].size()-1;
+  const int top=arcSongRow;
+  const int oldLength=e->curSubSong->ordersLen, length=oldLength+added;
+  if (right>=channels || length>=DIV_MAX_PATTERNS) {
+    arcSay("NO ROOM");
+    return;
+  }
+  std::vector<int> empty(channels,0);
+  if (!arcFindEmptyPatterns(0,left-1,empty)) return;
+  if (!arcFindEmptyPatterns(right+1,channels-1,empty)) return;
+
   prepareUndo(GUI_UNDO_CHANGE_ORDER);
-  e->addOrder(arcSongRow,true,false);
+  e->lockSave([&]() {
+    for (int chan=0; chan<channels; chan++) {
+      unsigned char* numbers=e->curOrders->ord[chan];
+      if (chan<left || chan>right) {
+        for (int row=oldLength; row<length; row++) numbers[row]=empty[chan];
+        continue;
+      }
+      for (int row=length-1; row>=top+added; row--) numbers[row]=numbers[row-added];
+      for (int i=0; i<added; i++) numbers[top+i]=arcSongClip[i][chan-left];
+    }
+    e->curSubSong->ordersLen=length;
+  });
   makeUndo(GUI_UNDO_CHANGE_ORDER);
   recalcTimestamps=true;
+  arcSay("INSERTED");
 }
 
 // --- playing ------------------------------------------------------------------
@@ -773,9 +833,9 @@ void FurnaceGUI::arcSetOrder(int pattern) {
   recalcTimestamps=true;
 }
 
-// A pattern this channel doesn't use yet, or -1.
-int FurnaceGUI::arcUnusedPattern() {
-  const int chan=cursor.xCoarse;
+// An empty pattern this channel doesn't use yet. If there is none, says so and
+// returns -1.
+int FurnaceGUI::arcUnusedPattern(int chan) {
   for (int i=0; i<DIV_MAX_PATTERNS; i++) {
     bool used=false;
     for (int j=0; j<e->curSubSong->ordersLen && !used; j++) {
@@ -784,18 +844,25 @@ int FurnaceGUI::arcUnusedPattern() {
     // a leftover pattern may still have notes in it: leave it alone
     if (!used && (e->curPat[chan].data[i]==NULL || e->curPat[chan].data[i]->isEmpty())) return i;
   }
+  arcSay("NO UNUSED PATTERNS LEFT");
   return -1;
+}
+
+// One for each of these channels, or false if one of them has none left.
+bool FurnaceGUI::arcFindEmptyPatterns(int firstChan, int lastChan, std::vector<int>& empty) {
+  for (int chan=firstChan; chan<=lastChan; chan++) {
+    empty[chan]=arcUnusedPattern(chan);
+    if (empty[chan]<0) return false;
+  }
+  return true;
 }
 
 // B held, C on SONG: an order always has a pattern, so cutting it out leaves the
 // next unused one there, which is empty.
 void FurnaceGUI::arcEmptyPattern() {
   if (arcSongRow>=e->curSubSong->ordersLen) return;
-  const int unused=arcUnusedPattern();
-  if (unused<0) {
-    arcSay("NO UNUSED PATTERNS LEFT");
-    return;
-  }
+  const int unused=arcUnusedPattern(cursor.xCoarse);
+  if (unused<0) return;
   arcSetOrder(unused);
   arcSay("EMPTY PATTERN "+arcHexOr(unused,""));
 }
@@ -821,7 +888,7 @@ void FurnaceGUI::arcTapSong() {
   }
 
   arcTapAt=0;
-  const int copy=arcUnusedPattern();
+  const int copy=arcUnusedPattern(cursor.xCoarse);
   if (copy<0) return;
   if (!arcTapMadeRow) {
     const int chan=cursor.xCoarse;
@@ -832,6 +899,7 @@ void FurnaceGUI::arcTapSong() {
     });
   }
   arcSetOrder(copy);
+  arcSay((arcTapMadeRow?"EMPTY PATTERN ":"CLONED TO PATTERN ")+arcHexOr(copy,""));
 }
 
 short* FurnaceGUI::arcRow() {

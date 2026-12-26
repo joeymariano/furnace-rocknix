@@ -3541,7 +3541,8 @@ class FurnaceGUI {
   void arcChangePhrase(int small, int big);
   void arcCut();
   void arcSetOrder(int pattern);
-  int arcUnusedPattern();
+  int arcUnusedPattern(int chan);
+  bool arcFindEmptyPatterns(int firstChan, int lastChan, std::vector<int>& empty);
   void arcEmptyPattern();
   void arcTapSong();
   void arcTapPhrase();
@@ -3557,8 +3558,8 @@ class FurnaceGUI {
   bool arcInBlock(int column, int row);
   void arcCopy(bool cut);
   void arcPaste();
-  void arcRemoveSongRow();
-  void arcInsertSongRow();
+  void arcTakeOutOfSong();
+  void arcInsertInSong();
 
   // INSTR, MACRO and PROJECT (arcPages.cpp)
   std::vector<ArcField> arcFields();
@@ -3629,6 +3630,7 @@ class FurnaceGUI {
   void arcStampWave();
 
   // GROOVE, HELP, OPTIONS and SCOPE (arcTools.cpp)
+  String arcGrooveHint();
   DivGroovePattern* arcGroove(int column);
   void drawArcGroove(const ArcCanvas& c);
   void arcMoveGroove(int x, int y);
