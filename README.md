@@ -1,12 +1,17 @@
 # furnace-rocknix
 
+> [!IMPORTANT]
+> **This is still in development, and the code is still being reviewed.** Expect bugs and changes, and keep backups of your songs.
+>
+> Most of the code for this version was written with Claude, an AI assistant, directed and tested by Joey. Joey is reviewing the code now.
+
 **Furnace, the chiptune tracker, rebuilt to work with nothing but buttons on the Anbernic RG ARC-D.**
 
 ![the SONG screen, playing](tools/rocknix/screenshots/song.png)
 
 The RG ARC-D is a small game handheld with a Sega-style pad: a D-pad, six face buttons (A B C / X Y Z) and Start. This version of Furnace replaces the whole mouse-and-keyboard interface with twelve full-screen pages made for that pad. You can write a Genesis song on it from the first note to the exported file without touching a computer.
 
-It is a personal project and a work in progress. It's not made or supported by the Furnace team, so please don't report its bugs to them.
+This is a personal project. It's not made or supported by the Furnace team, so please don't report its bugs to them.
 
 - [What it's built on](#what-its-built-on)
 - [What's different from Furnace](#whats-different-from-furnace)
