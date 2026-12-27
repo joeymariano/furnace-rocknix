@@ -19,7 +19,7 @@ import sys
 import time
 
 # as the ARC-D's pad arrives (gamepad.cpp): C and Z are the stick clicks
-BUTTONS = {"A": 0x130, "B": 0x131, "X": 0x133, "Y": 0x134, "START": 0x13b, "Z": 0x13d, "C": 0x13e}
+BUTTONS = {"A": 0x130, "B": 0x131, "X": 0x134, "Y": 0x133, "START": 0x13b, "Z": 0x13d, "C": 0x13e}
 DPAD = {"L": (16, -1), "R": (16, 1), "U": (17, -1), "D": (17, 1)}  # axis, direction
 TRIGGERS = {"L2": 2, "R2": 5}  # axis
 KEY, AXIS = 1, 3
