@@ -245,7 +245,8 @@ static ArcField ssgField(const char* label, int labelX, int x, int y, unsigned c
   });
 }
 
-// One row of the operator table: the same setting for all four operators.
+// One row of the operator table: the same setting for all four operators. On the page,
+// they're in this order (Joey's, 2026-12-26).
 struct OperatorSetting {
   const char* label;
   unsigned char DivInstrumentFM::Operator::*byte;
@@ -253,18 +254,20 @@ struct OperatorSetting {
   const char* hint;
 };
 static const OperatorSetting operatorSettings[]={
+  {"TL", &DivInstrumentFM::Operator::tl, 127, "LEVEL: 00 IS LOUDEST"},
+  {"MUL", &DivInstrumentFM::Operator::mult, 15, "MULTIPLY THE PITCH"},
+  {"DT", &DivInstrumentFM::Operator::dt, 6, "DETUNE: 03 IS NONE"}, // 07 is none again
   {"AR", &DivInstrumentFM::Operator::ar, 31, "ATTACK: HIGHER IS FASTER"},
   {"DR", &DivInstrumentFM::Operator::dr, 31, "DECAY: HIGHER IS FASTER"},
   {"SL", &DivInstrumentFM::Operator::sl, 15, "SUSTAIN: HIGHER IS QUIETER"},
   {"D2R", &DivInstrumentFM::Operator::d2r, 31, "FADE WHILE HELD: HIGHER IS FASTER"},
   {"RR", &DivInstrumentFM::Operator::rr, 15, "RELEASE: HIGHER IS FASTER"},
-  {"TL", &DivInstrumentFM::Operator::tl, 127, "LEVEL: 00 IS LOUDEST"},
-  {"MUL", &DivInstrumentFM::Operator::mult, 15, "MULTIPLY THE PITCH"},
-  {"DT", &DivInstrumentFM::Operator::dt, 6, "DETUNE: 03 IS NONE"}, // 07 is none again
   {"RS", &DivInstrumentFM::Operator::rs, 3, "FASTER ENVELOPE ON HIGH NOTES"},
   {"AM", &DivInstrumentFM::Operator::am, 1, "LFO CHANGES THE LEVEL (WITH AMS)"},
   {"SSG", &DivInstrumentFM::Operator::ssgEnv, 15, "SSG ENVELOPE: 08-0F ARE ITS SHAPES"}
 };
+static const int operatorSettingCount=sizeof(operatorSettings)/sizeof(operatorSettings[0]);
+static const int envelopeFirst=3, envelopeLast=7; // AR to RR in that list: they get a band behind them
 static const int operatorX=10, operatorWidth=6, operatorTop=12;
 static const int kitTop=10; // the row of a drum kit's first note
 static const int kitLowestNote=60; // C-0
@@ -514,8 +517,10 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
   }
 
   if (isFourOperatorFM(ins)) {
-    const int envelopeY=(operatorTop+1)*cell+(int)(sizeof(operatorSettings)/sizeof(operatorSettings[0]))*cell+2;
+    const int envelopeY=(operatorTop+1+operatorSettingCount)*cell+2;
     drawArcFMPictures(c,ins,envelopeY);
+    // the same shade as behind the envelope drawings: these make them
+    c.box(pageX*cell-3,(operatorTop+1+envelopeFirst)*cell-1,pageWidth*cell+3,(envelopeLast-envelopeFirst+1)*cell+1,arcColors.shade);
     for (int i=0; i<4; i++) {
       // same colors as the drawing: pink ones are heard, cyan ones shape them
       c.text((operatorX+i*operatorWidth)*cell,operatorTop*cell,fmt::sprintf("OP%d",i+1).c_str(),isCarrier(ins->fm.alg&7,i)?arcColors.pink:arcColors.cyan);
