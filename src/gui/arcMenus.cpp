@@ -74,6 +74,7 @@ std::vector<String> arcWrapText(const String& text, size_t width) {
 
 // --- which menu -------------------------------------------------------------------
 
+// While one is open, the buttons go to it instead of to the page.
 bool FurnaceGUI::arcMenuIsOpen() {
   return arcCloseMenu || !arcDialogText.empty() || arcExported!="" || arcOtherList;
 }
@@ -90,15 +91,18 @@ ArcMenu FurnaceGUI::arcOpenMenu() {
 ArcMenu FurnaceGUI::arcOtherMenu() {
   ArcMenu menu;
   menu.text={"OTHER"};
-  arcAddOtherViews([&menu](const char* title, const char* hint, const std::function<void()>& open) {
-    menu.add(title,hint,open);
-  });
+  for (int i=0; arcOtherView(i)!=NULL; i++) {
+    menu.add(arcOtherView(i)->title,arcOtherView(i)->hint,[this,i]() {
+      arcOpenOther(i);
+    });
+  }
   menu.addGoBack("BACK","B: BACK TO OPTIONS",[this]() {
     arcCloseOther();
   });
   return menu;
 }
 
+// "CLOSE FURNACE?", with saving first if there's something to save.
 ArcMenu FurnaceGUI::arcCloseFurnaceMenu() {
   ArcMenu menu;
   menu.text={"CLOSE FURNACE?"};
@@ -119,6 +123,7 @@ ArcMenu FurnaceGUI::arcCloseFurnaceMenu() {
   return menu;
 }
 
+// One of Furnace's own warnings or errors, with its choices.
 ArcMenu FurnaceGUI::arcDialogMenu() {
   ArcMenu menu;
   menu.text=arcWrapText(arcUpperCase(arcDialogText),menuColumns-2);
@@ -142,6 +147,7 @@ ArcMenu FurnaceGUI::arcDialogMenu() {
   return menu;
 }
 
+// The progress of a WAV, which can be stopped.
 ArcMenu FurnaceGUI::arcExportMenu() {
   if (e->isExporting()) {
     WAKE_UP; // no power-saving sleep: the bar moves
@@ -188,6 +194,7 @@ void FurnaceGUI::arcTakeDialogs() {
   }
 }
 
+// Buttons that were held down belong to the page behind it: let go of them.
 void FurnaceGUI::arcShowDialog(const String& text, const std::vector<WarnChoice>& choices) {
   arcDialogText=text.empty()?" ":text;
   arcDialogChoices=choices;
@@ -198,6 +205,7 @@ void FurnaceGUI::arcShowDialog(const String& text, const std::vector<WarnChoice>
 
 // --- drawing and buttons ------------------------------------------------------------
 
+// As wide and tall as what's in it, in the middle of the page.
 void FurnaceGUI::drawArcMenu(const ArcCanvas& c) {
   const ArcMenu menu=arcOpenMenu();
   arcMenuChoice=arcClamp(arcMenuChoice,(int)menu.choices.size()-1);
@@ -232,6 +240,7 @@ void FurnaceGUI::drawArcMenu(const ArcCanvas& c) {
   drawArcHint(c,menu.choices[arcMenuChoice].hint);
 }
 
+// Up and down move, B chooses, A does what the "go back" choice does.
 void FurnaceGUI::arcPressInMenu(int button) {
   if (arcShowsOther()) {
     arcPressInOther(button);
@@ -262,6 +271,7 @@ bool FurnaceGUI::arcSavesAsNewFile() {
   return arcOpenSongName().empty() || !arcEndsWith(curFileName,".fur");
 }
 
+// Only closes if saving worked.
 void FurnaceGUI::arcSaveAndClose() {
   String path=curFileName;
   if (arcSavesAsNewFile()) {

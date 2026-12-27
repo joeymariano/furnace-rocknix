@@ -28,13 +28,9 @@
 static const int otherTop=2, otherRows=26; // in characters
 static const int barX=5, barWidth=28;
 
-struct OtherView {
-  const char* title;
-  const char* hint; // in the list
-  void (FurnaceGUI::*draw)(const ArcCanvas&);
-};
-
-const OtherView* FurnaceGUI::arcOtherView() {
+// One of the views, or NULL if there's none by that number. A new one only needs a line
+// here and its draw function.
+const OtherView* FurnaceGUI::arcOtherView(int which) {
   static const OtherView views[]={
     {"LEVELS", "B: HOW LOUD EVERY CHANNEL IS", &FurnaceGUI::drawArcLevels},
     {"REGISTERS", "B: WHAT THE CHIPS ARE TOLD", &FurnaceGUI::drawArcRegisters},
@@ -43,32 +39,27 @@ const OtherView* FurnaceGUI::arcOtherView() {
     {"MESSAGES", "B: WHAT FURNACE HAS TO SAY", &FurnaceGUI::drawArcMessages}
   };
   static const int count=sizeof(views)/sizeof(views[0]);
-  return (arcOther>=0 && arcOther<count)?&views[arcOther]:NULL;
+  return (which>=0 && which<count)?&views[which]:NULL;
 }
 
-// The list itself.
-void FurnaceGUI::arcAddOtherViews(const std::function<void(const char*,const char*,const std::function<void()>&)>& add) {
-  const int open=arcOther;
-  for (arcOther=0; arcOtherView()!=NULL; arcOther++) {
-    add(arcOtherView()->title,arcOtherView()->hint,[this,which=arcOther]() {
-      arcOther=which;
-      arcOtherRow=0;
-      arcWorstLoad=0.0f;
-    });
-  }
-  arcOther=open;
+void FurnaceGUI::arcOpenOther(int which) {
+  arcOther=which;
+  arcOtherRow=0;
+  arcWorstLoad=0.0f;
 }
 
 // Closing Furnace and its warnings come first.
 bool FurnaceGUI::arcShowsOther() {
-  return arcOtherView()!=NULL && arcDialogText.empty() && !arcCloseMenu && arcExported=="";
+  return arcOtherView(arcOther)!=NULL && arcDialogText.empty() && !arcCloseMenu && arcExported=="";
 }
 
+// Back to OPTIONS, out of the list too.
 void FurnaceGUI::arcCloseOther() {
   arcOther=-1;
   arcOtherList=false;
 }
 
+// The buttons in a view: move through it, play, or back to the list.
 void FurnaceGUI::arcPressInOther(int button) {
   switch (button) {
     case SDL_CONTROLLER_BUTTON_DPAD_UP: arcOtherRow--; break;
@@ -80,10 +71,11 @@ void FurnaceGUI::arcPressInOther(int button) {
   }
 }
 
+// What every view has around it.
 void FurnaceGUI::drawArcOther(const ArcCanvas& c) {
   WAKE_UP; // no power-saving sleep: everything here moves
-  drawArcTitle(c,arcOtherView()->title,"","");
-  (this->*arcOtherView()->draw)(c);
+  drawArcTitle(c,arcOtherView(arcOther)->title,"","");
+  (this->*arcOtherView(arcOther)->draw)(c);
   drawArcHint(c,"A: BACK   START: PLAY");
 }
 
@@ -97,6 +89,7 @@ void FurnaceGUI::drawArcLines(const ArcCanvas& c, const std::vector<String>& lin
   }
 }
 
+// A short label with a bar behind it. Level: 0 to 1.
 static void drawBar(const ArcCanvas& c, int row, const String& label, float level, ImU32 color) {
   const int y=row*cell, width=barWidth*cell;
   c.text(pageX*cell,y,label.c_str(),arcColors.dim);
@@ -104,6 +97,7 @@ static void drawBar(const ArcCanvas& c, int row, const String& label, float leve
   c.box(barX*cell,y,(int)(width*MAX(0.0f,MIN(level,1.0f))),cell-1,color);
 }
 
+// Every channel's volume, red if it's muted, and the mix of all of them.
 void FurnaceGUI::drawArcLevels(const ArcCanvas& c) {
   const int channels=MIN(e->getTotalChannelCount(),otherRows-3);
   for (int i=0; i<channels; i++) {
@@ -123,6 +117,8 @@ void FurnaceGUI::drawArcLevels(const ArcCanvas& c) {
   }
 }
 
+// The numbers in the chips, 8 or 16 bits each, with the address of the first on every
+// line.
 void FurnaceGUI::drawArcRegisters(const ArcCanvas& c) {
   std::vector<String> lines;
   for (int i=0; i<e->song.systemLen; i++) {
@@ -147,6 +143,7 @@ void FurnaceGUI::drawArcRegisters(const ArcCanvas& c) {
   drawArcLines(c,lines);
 }
 
+// How much room the samples take, for chips that have their own memory.
 void FurnaceGUI::drawArcMemory(const ArcCanvas& c) {
   int row=otherTop;
   size_t total=0;
@@ -176,6 +173,7 @@ void FurnaceGUI::drawArcMemory(const ArcCanvas& c) {
   }
 }
 
+// How hard the ARC-D has to work, and what's in the song.
 void FurnaceGUI::drawArcStats(const ArcCanvas& c) {
   const TAAudioDesc& audio=e->getAudioDescGot();
   const float bufferTime=1000.0f*audio.bufsize/MAX(1.0,audio.rate); // ms

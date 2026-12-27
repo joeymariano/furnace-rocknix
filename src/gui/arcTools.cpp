@@ -30,6 +30,7 @@
 // Where GROOVE and HELP explain things, below their lists.
 static const int explanationTop=22; // in characters
 
+// The darker part at the bottom of the page.
 static void drawExplanationPanel(const ArcCanvas& c) {
   const int top=explanationTop*cell-4;
   c.box(0,top,sideStripX*cell,pageBottom+4-top,arcColors.panel);
@@ -39,6 +40,7 @@ static void drawExplanationPanel(const ArcCanvas& c) {
 
 static const int grooveX=4, grooveWidth=6, groovesShown=5; // in characters
 static const int grooveRows=16; // the most a groove can have
+static const size_t mostGrooves=256; // effect 09 can't count further
 
 // Column 0 is the song's own speed, which is a groove too.
 DivGroovePattern* FurnaceGUI::arcGroove(int column) {
@@ -47,12 +49,14 @@ DivGroovePattern* FurnaceGUI::arcGroove(int column) {
   return &e->song.grooves[column-1];
 }
 
+// Every change to a groove goes through here: the song may be playing it right now.
 void FurnaceGUI::arcEditGroove(const std::function<void()>& edit) {
   e->lockEngine(edit);
   recalcTimestamps=true;
   MARK_MODIFIED
 }
 
+// A column per groove, with the song's own speed first and room for a new one last.
 void FurnaceGUI::drawArcGroove(const ArcCanvas& c) {
   const int newColumn=(int)e->song.grooves.size()+1;
   arcGrooveColumn=arcClamp(arcGrooveColumn,newColumn);
@@ -63,7 +67,7 @@ void FurnaceGUI::drawArcGroove(const ArcCanvas& c) {
   for (int row=0; row<grooveRows; row++) arcDrawRowNumber(c,row,row,4);
   for (int i=0; i<groovesShown && firstColumn+i<=newColumn; i++) {
     const int column=firstColumn+i, x=(grooveX+i*grooveWidth)*cell;
-    const DivGroovePattern* groove=arcGroove(column);
+    const DivGroovePattern* groove=arcGroove(column); // NULL: room for a new one
     const String label=(column==0)?"SONG":(groove==NULL?"NEW":arcHexOr(column-1,""));
     c.text(x,2*cell,label.c_str(),column==0?arcColors.yellow:arcColors.cyan);
     if (i%2==0) c.box(x-3,listTop*cell-4,grooveWidth*cell-2,grooveRows*cell+4,arcColors.shade);
@@ -102,6 +106,7 @@ String FurnaceGUI::arcGrooveHint() {
   return (arcGrooveColumn>0)?(hint+"  B,B: USE IT"):hint;
 }
 
+// One column past the last groove is a new one.
 void FurnaceGUI::arcMoveGroove(int x, int y) {
   arcGrooveColumn=arcClamp(arcGrooveColumn+x,(int)e->song.grooves.size()+1);
   arcGrooveRow=arcClamp(arcGrooveRow+y,grooveRows-1);
@@ -109,14 +114,12 @@ void FurnaceGUI::arcMoveGroove(int x, int y) {
 
 // B: a new groove, more rows, or (twice) the song's speed follows this groove
 void FurnaceGUI::arcTapGroove() {
-  const Uint32 now=SDL_GetTicks();
-  const bool doubleTap=(arcTapAt!=0 && now-arcTapAt<arcDoubleTapTime);
-  arcTapAt=doubleTap?0:now;
+  const bool doubleTap=arcIsDoubleTap();
   DivGroovePattern* groove=arcGroove(arcGrooveColumn);
   const int row=arcGrooveRow;
 
   if (groove==NULL) {
-    if (e->song.grooves.size()>=256) {
+    if (e->song.grooves.size()>=mostGrooves) {
       arcSay("NO ROOM FOR MORE GROOVES");
       return;
     }
@@ -139,6 +142,7 @@ void FurnaceGUI::arcTapGroove() {
   }
 }
 
+// B + D-pad on a row. Up and down go by 4 ticks.
 void FurnaceGUI::arcChangeGroove(int small, int big) {
   DivGroovePattern* groove=arcGroove(arcGrooveColumn);
   if (groove==NULL || arcGrooveRow>=groove->len) return;
@@ -171,7 +175,6 @@ void FurnaceGUI::arcCutGroove() {
 // --- HELP -------------------------------------------------------------------------
 
 static const int helpRows=18; // the list; the full text goes below it
-static const int helpTextWidth=32;
 
 // What the buttons do, for the other half of the page.
 // "HOLD B, C": keep B down, then tap C. A line without a second half is a heading.
@@ -247,6 +250,7 @@ int FurnaceGUI::arcNextEffect(int from, int amount) {
   });
 }
 
+// The same for instruments, such as FM ones on a PSG channel.
 int FurnaceGUI::arcNextInstrument(int from, int amount) {
   return nextThatWorks(from,amount,(int)e->song.ins.size()-1,[this](int i) {
     return arcInstrumentFits(i);
@@ -273,20 +277,7 @@ void FurnaceGUI::arcFindHelp() {
   }
 }
 
-// Long text over several lines, broken at spaces.
-static void drawWrapped(const ArcCanvas& c, int x, int y, String text, int width, ImU32 color) {
-  while (!text.empty()) {
-    size_t end=text.size();
-    if ((int)end>width) {
-      end=text.rfind(' ',width);
-      if (end==String::npos || end==0) end=width;
-    }
-    c.text(x*cell,y*cell,text.substr(0,end).c_str(),color);
-    y++;
-    text=text.substr(MIN(text.size(),end+(end<text.size() && text[end]==' '?1:0)));
-  }
-}
-
+// Two halves: the buttons, or this channel's effects with the whole text below.
 void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
   if (arcHelpButtons) {
     drawArcTitle(c,"HELP","","BUTTONS");
@@ -313,11 +304,16 @@ void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
 
   if (arcHelpRow<count) {
     drawExplanationPanel(c);
-    drawWrapped(c,1,explanationTop,arcUpperCase(e->getEffectDesc(arcHelpEffects[arcHelpRow],cursor.xCoarse)),helpTextWidth,arcColors.yellow);
+    int y=explanationTop*cell;
+    for (const String& line: arcWrapText(arcUpperCase(e->getEffectDesc(arcHelpEffects[arcHelpRow],cursor.xCoarse)),pageWidth)) {
+      c.text(pageX*cell,y,line.c_str(),arcColors.yellow);
+      y+=cell;
+    }
   }
   drawArcHint(c,"B: USE IT  HOLD A + RIGHT: BUTTONS");
 }
 
+// Up and down in the list of effects.
 void FurnaceGUI::arcMoveHelp(int y) {
   arcHelpRow=arcClamp(arcHelpRow+y,(int)arcHelpEffects.size()-1);
 }
@@ -339,9 +335,10 @@ void FurnaceGUI::arcTapHelp() {
 
 // --- OPTIONS ----------------------------------------------------------------------
 
+// One line per option; none of them are part of the song.
 std::vector<ArcField> FurnaceGUI::arcOptionFields() {
   std::vector<ArcField> fields;
-  int y=4;
+  int y=4; // in characters, moved down by every option
   const auto addOption=[&](const char* label, const String& shown, int value, int min, int max, const char* hint, const std::function<void(int)>& set) {
     fields.push_back(arcNumberField(label,1,13,y,shown,value,min,max,1,hint,set));
     fields.back().inSong=false;
@@ -389,9 +386,10 @@ std::vector<ArcField> FurnaceGUI::arcOptionFields() {
   return fields;
 }
 
+// The options, or the view of OTHER that's open.
 void FurnaceGUI::drawArcOptions(const ArcCanvas& c) {
   arcUpdateSoundOutput();
-  if (arcOtherView()!=NULL) {
+  if (arcOtherView(arcOther)!=NULL) {
     drawArcOther(c);
     return;
   }
@@ -440,6 +438,7 @@ bool FurnaceGUI::arcReadyForBackup() {
   return true;
 }
 
+// Whether Furnace is writing one right now, in the background.
 bool FurnaceGUI::arcIsBackingUp() {
   return backupTask.valid() && backupTask.wait_for(std::chrono::seconds(0))!=std::future_status::ready;
 }
@@ -458,6 +457,7 @@ bool FurnaceGUI::drawArcBackup(const ArcCanvas& c) {
 
 // --- the watcher (arcWatch.cpp) ---------------------------------------------------
 
+// OPTIONS > SOUND LOG. It goes beside furnace.cfg.
 void FurnaceGUI::arcSetWatch(bool on) {
   arcWatchOn=on;
   if (on && arcTracker) {
@@ -524,6 +524,7 @@ static std::vector<float> latestWave(const DivDispatchOscBuffer* sound) {
   return wave;
 }
 
+// Every channel's wave and volume, two in a row.
 void FurnaceGUI::drawArcScope(const ArcCanvas& c) {
   const int channels=e->getTotalChannelCount();
   const int rows=(channels+scopeColumns-1)/scopeColumns;
@@ -556,6 +557,7 @@ void FurnaceGUI::drawArcScope(const ArcCanvas& c) {
   drawArcHint(c,"X: MUTE   Y: SOLO   Z: ALL ON");
 }
 
+// The cursor's channel, which is also the one that X and Y mute and solo.
 void FurnaceGUI::arcMoveScope(int x, int y) {
   const int target=cursor.xCoarse+x+y*scopeColumns;
   if (target>=0 && target<e->getTotalChannelCount()) cursor.xCoarse=target;

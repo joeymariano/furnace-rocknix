@@ -78,6 +78,7 @@ static const FileKind fileKinds[ARC_FILES_KIND_COUNT]={
   {"WAVES", ARC_PAGE_WAVE, {".fuw",".dmw"}}
 };
 
+// Folders are listed with a slash at the end.
 static bool isFolder(const String& name) {
   return arcEndsWith(name,"/");
 }
@@ -88,6 +89,7 @@ static String baseName(const String& path) {
   return name.substr(0,name.rfind('.'));
 }
 
+// Whether a file is of a wanted kind, whatever the case of its letters.
 static bool endsWithOneOf(const String& name, const std::vector<String>& endings) {
   const String upper=arcUpperCase(name);
   for (const String& i: endings) {
@@ -98,11 +100,14 @@ static bool endsWithOneOf(const String& name, const std::vector<String>& endings
 
 // --- the list ---------------------------------------------------------------------
 
+// Fills the FILES page with one kind of file.
 void FurnaceGUI::arcShowFiles(ArcFileKinds kind) {
   arcFileKind=kind;
   arcListFiles();
 }
 
+// The folder on screen, always with a slash at the end. Each kind of file has its own,
+// and starts in the songs folder.
 String& FurnaceGUI::arcFilesFolder() {
   static String backups;
   String* folder=&arcFolder;
@@ -179,6 +184,7 @@ void FurnaceGUI::arcListFiles() {
   arcClearMessage();
 }
 
+// Whether the cursor is on the empty slot below the list of songs.
 bool FurnaceGUI::arcOnNewFile() {
   return arcFileRow>=(int)arcFiles.size();
 }
@@ -190,6 +196,7 @@ String* FurnaceGUI::arcTypedName() {
   return arcOnNewFile()?&arcNewName:NULL;
 }
 
+// All rows, with the empty slot.
 int FurnaceGUI::arcFileRowCount() {
   return (int)arcFiles.size()+(arcFileKind==ARC_FILES_SONGS?1:0);
 }
@@ -202,6 +209,7 @@ String FurnaceGUI::arcFileLabel(const String& name) {
   return fmt::sprintf("%.2d-%.2d %.2d:%.2d %s",when.tm_mon+1,when.tm_mday,when.tm_hour,when.tm_min,song).substr(0,fileNameLength);
 }
 
+// The bottom line: what B does here.
 String FurnaceGUI::arcFilesHint() {
   if (arcFilesMenu) return fileActions[arcFilesAction].hint;
   if (arcRenaming) return "HOLD B: CHANGE  HOLD C, TAP B: DONE";
@@ -214,6 +222,7 @@ String FurnaceGUI::arcFilesHint() {
   return "B: OPEN IT  HOLD C, TAP B: BACK";
 }
 
+// The page itself. It also notices when a WAV is done.
 void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
   const String folder=arcFilesFolder();
   const String inUse=arcFileInUse();
@@ -258,6 +267,7 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
   drawArcHint(c,arcFilesHint());
 }
 
+// The menu that C + B opens on a song.
 void FurnaceGUI::drawArcFilesMenu(const ArcCanvas& c) {
   const int x=24*cell, y=8*cell;
   arcDrawBox(c,x,y,9*cell,FILE_ACTION_COUNT*2*cell);
@@ -268,6 +278,7 @@ void FurnaceGUI::drawArcFilesMenu(const ArcCanvas& c) {
 
 // --- buttons ----------------------------------------------------------------------
 
+// Up and down, in the menu if it's open. Leaving a name half typed drops it.
 void FurnaceGUI::arcMoveFiles(int y) {
   if (arcFilesMenu) {
     arcFilesAction=arcClamp(arcFilesAction+y,FILE_ACTION_COUNT-1);
@@ -281,6 +292,7 @@ void FurnaceGUI::arcMoveFiles(int y) {
   }
 }
 
+// B + D-pad on a name that's being typed.
 void FurnaceGUI::arcChangeFileName(int small, int big) {
   String* name=arcTypedName();
   if (!arcFilesMenu && name!=NULL) arcChangeText(*name,small,big);
@@ -334,6 +346,7 @@ bool FurnaceGUI::arcFileSure() {
   return question=="" || arcAskTwice(question);
 }
 
+// B: does what's chosen in the menu, or opens what the cursor is on.
 void FurnaceGUI::arcTapFiles() {
   const bool onFolder=!arcOnNewFile() && isFolder(arcFiles[arcFileRow]);
   if (!arcFilesMenu) {
@@ -366,6 +379,7 @@ void FurnaceGUI::arcTapFiles() {
   }
 }
 
+// Into a folder, or with ../ back out of it.
 void FurnaceGUI::arcOpenFolder(const String& name) {
   String& folder=arcFilesFolder();
   if (name=="../") {
@@ -383,6 +397,7 @@ String FurnaceGUI::arcOpenSongName() {
   return (curFileName.find(backupPath)==0)?"":baseName(curFileName);
 }
 
+// Such as SONG-1226-214503.
 static String nameFromTime() {
   char now[32];
   const time_t seconds=time(NULL);
@@ -401,6 +416,7 @@ String FurnaceGUI::arcFilePath() {
   return arcOnNewFile()?arcNewFilePath():(arcFilesFolder()+arcFiles[arcFileRow]);
 }
 
+// The song under the cursor. arcFileSure() has already asked about unsaved changes.
 void FurnaceGUI::arcOpenSong() {
   if (arcOnNewFile()) {
     arcSay("PICK A SONG FIRST");
@@ -422,6 +438,7 @@ void arcRunAfterSave() {
   if (system(command)!=0) logW("could not run %s",command);
 }
 
+// Saves the song, and starts the copy to the second card.
 bool FurnaceGUI::arcSaveTo(const String& path) {
   if (save(path,0)!=0) {
     arcSay("COULD NOT SAVE!");
@@ -431,6 +448,7 @@ bool FurnaceGUI::arcSaveTo(const String& path) {
   return true;
 }
 
+// Over the song under the cursor, or as a new one.
 void FurnaceGUI::arcSaveSong() {
   const String path=arcFilePath();
   if (!arcEndsWith(path,".fur")) {
@@ -444,6 +462,7 @@ void FurnaceGUI::arcSaveSong() {
   arcSay("SAVED");
 }
 
+// Puts the song's name where its letters can be changed. C + B finishes it.
 void FurnaceGUI::arcStartRename() {
   if (arcOnNewFile()) {
     arcSay("PICK A SONG FIRST");
@@ -454,6 +473,7 @@ void FurnaceGUI::arcStartRename() {
   arcRenaming=true;
 }
 
+// Renames the file, unless the name is empty or taken.
 void FurnaceGUI::arcFinishRename() {
   const String oldPath=arcFilePath();
   const String newName=arcRename+oldPath.substr(oldPath.rfind('.'));
@@ -482,6 +502,7 @@ void FurnaceGUI::arcFinishRename() {
   arcSay(newPath==oldPath?"NAME NOT CHANGED":"RENAMED");
 }
 
+// An empty Genesis song.
 void FurnaceGUI::arcNewSong() {
   e->createNewFromDefaults();
   load(""); // without a file, this only resets the editor
@@ -491,6 +512,7 @@ void FurnaceGUI::arcNewSong() {
   arcSay("NEW SONG");
 }
 
+// The song it came from isn't touched: saving asks for a new name.
 void FurnaceGUI::arcOpenBackup() {
   if (load(arcFilePath())>0) {
     arcSay("COULD NOT OPEN IT");
@@ -519,6 +541,7 @@ void FurnaceGUI::arcExportWav() {
   arcExported=baseName(path)+".WAV";
 }
 
+// A recording of everything the chips are told, for real hardware and players.
 void FurnaceGUI::arcExportVGM() {
   const String path=arcExportPath(".vgm");
   SafeWriter* vgm=e->saveVGM(); // every chip, with the usual options

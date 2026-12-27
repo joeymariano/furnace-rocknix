@@ -31,6 +31,7 @@ static const int quietAfter=5; // seconds without music or buttons, then it stop
 
 // --- reading Linux's own numbers (0 on other systems) ------------------------------
 
+// The number at the start of a file, which is how Linux tells most things.
 static long numberFrom(const char* path) {
   long number=0;
   FILE* f=fopen(path,"r");
@@ -45,6 +46,7 @@ struct CpuTime {
   long long busy=0, all=0, furnace=0;
 };
 
+// Counts up from when the ARC-D started: the difference of two is what one second took.
 static CpuTime cpuTime() {
   CpuTime ret;
   FILE* f=fopen("/proc/stat","r");
@@ -78,6 +80,7 @@ static bool bluetoothConnected() {
   return found;
 }
 
+// Such as "1+RIGHT"; the numbers are SDL's (see ArcButtons in arcTracker.h).
 static String buttonNames(unsigned int buttons) {
   static const struct {
     int button;
@@ -102,6 +105,7 @@ static String buttonNames(unsigned int buttons) {
 
 // --- the watcher ---------------------------------------------------------------------
 
+// Does nothing if it's already running.
 void ArcWatch::start(const String& path, DivSoundTiming* timing) {
   if (thread.joinable()) return;
   sound=timing;
@@ -111,6 +115,7 @@ void ArcWatch::start(const String& path, DivSoundTiming* timing) {
   });
 }
 
+// Wakes it up and waits until it has closed its file.
 void ArcWatch::stop() {
   if (!thread.joinable()) return;
   {
@@ -121,6 +126,7 @@ void ArcWatch::stop() {
   thread.join();
 }
 
+// Between two lines there are many frames: keeps what stands out in any of them.
 void ArcWatch::tell(const ArcWatchState& now) {
   std::lock_guard<std::mutex> guard(lock);
   const unsigned int buttons=state.buttons|now.buttons;
@@ -132,6 +138,7 @@ void ArcWatch::tell(const ArcWatchState& now) {
   state.backup=backup;
 }
 
+// The thread itself: a line a second until stop().
 void ArcWatch::run(String path) {
   if (numberFrom("/proc/self/stat")==0) return; // not Linux: nothing to read
   struct stat info;

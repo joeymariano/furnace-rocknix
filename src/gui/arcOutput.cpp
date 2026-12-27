@@ -25,6 +25,7 @@
 
 #include "arcTracker.h"
 
+// What to run, or nothing if there's no script (not on ROCKNIX).
 static String soundCommand(const String& what) {
   const char* script=getenv("FURNACE_SOUND_OUTPUT");
   return (script==NULL)?"":("\""+String(script)+"\" "+what+" 2>/dev/null");

@@ -42,7 +42,8 @@ enum ArcButtons {
 };
 
 static const Uint32 arcDoubleTapTime=350; // ms
-static const int arcAuditionNote=108; // C-4
+static const int arcAuditionNote=108; // C-4: what B plays on a sound's own page
+static const int arcNoteCount=180; // notes are 0 to 179; above that are OFF and such
 
 // --- drawing ------------------------------------------------------------------
 //
@@ -70,13 +71,16 @@ static const int hintY=28;
 // Between the title and the hint, pages use rows 2 to 27 and columns 1 to 32, which
 // leaves the same space above and below, and left and right.
 static const int pageX=1, pageWidth=32, pageBottom=hintY*cell; // the bottom is in dots
-// Draws text and boxes on the grid. Positions are in dots (8 per character).
+
+// Draws text and boxes on the grid. Positions are in dots (8 per character). Every
+// function that draws gets one, always called "c".
 struct ArcCanvas {
   ImDrawList* dl;
   ImTextureID font;
   ImVec2 origin, uvScale;
   float scale;
 
+  // where a dot is on the real screen
   ImVec2 at(int x, int y) const {
     return ImVec2(origin.x+x*scale,origin.y+y*scale);
   }
@@ -94,7 +98,7 @@ struct ArcCanvas {
         ImVec2((u+1.0f/fontTexCols)*uvScale.x,(v+1.0f/fontTexRows)*uvScale.y),color);
     }
   }
-  // a value; under the cursor it's dark on a pink block
+  // a value: under the cursor it's dark on a pink block
   void value(int x, int y, const char* str, ImU32 color, bool selected) const {
     if (selected && *str) box(x-1,y-1,(int)strlen(str)*cell+1,cell+1,arcColors.pink);
     text(x,y,str,selected?arcColors.back:color);
@@ -118,6 +122,8 @@ struct ArcField {
   bool inSong=true; // changing it changes the song
 };
 
+// The three kinds of fields. A number: "shown" is how it looks on screen, "set" gets
+// the new value. A button: B runs "press". A name: changed letter by letter.
 ArcField arcNumberField(const char* label, int labelX, int x, int y, const String& shown, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set);
 ArcField arcButtonField(const char* label, int x, int y, const char* hint, const std::function<void()>& press);
 ArcField arcNameField(const char* label, int labelX, int x, int y, String& text);
@@ -132,6 +138,14 @@ struct ArcPageSpec {
   void (FurnaceGUI::*draw)(const ArcCanvas&);
 };
 
+// One line of OPTIONS > OTHER (arcOther.cpp).
+struct OtherView {
+  const char* title;
+  const char* hint; // in the list
+  void (FurnaceGUI::*draw)(const ArcCanvas&);
+};
+
+// Small helpers; each is explained where it's written.
 String arcHexOr(int value, const char* empty);
 int arcClamp(int value, int last);
 int arcFirstRowShown(int cursorRow, int rowCount, int rowsShown=listRows);

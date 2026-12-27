@@ -34,10 +34,12 @@ static Uint32 framesToMs(int frames) {
 
 static const int triggerPressedAt=16384; // L2 and R2 report 0 to 32767
 
+// The four directions, which repeat while they're held.
 static bool isDpad(int button) {
   return button>=SDL_CONTROLLER_BUTTON_DPAD_UP && button<=SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
 }
 
+// Furnace itself has no gamepad support, so this turns on SDL's.
 void FurnaceGUI::initGamepad() {
   if (!arcTracker) return;
   // pads that are already connected are announced as added, too
@@ -46,6 +48,7 @@ void FurnaceGUI::initGamepad() {
   }
 }
 
+// Every event that SDL has for us, before Furnace looks at it.
 void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
   if (!arcTracker) return;
   switch (ev.type) {
@@ -103,6 +106,7 @@ void FurnaceGUI::gamepadReleaseC() {
   }
 }
 
+// As if every button was let go.
 void FurnaceGUI::releaseGamepad() {
   memset(gamepadHeld,0,sizeof(gamepadHeld));
   gamepadL2Held=false;
@@ -112,6 +116,7 @@ void FurnaceGUI::releaseGamepad() {
   arcStopNote();
 }
 
+// L2 and R2 are like levers: they count as pressed from halfway.
 void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
   if (arcMenuIsOpen() || arcIsBackingUp()) return;
   const bool pressed=(value>=triggerPressedAt);
@@ -149,6 +154,7 @@ void FurnaceGUI::updateGamepad() {
   gamepadDpad(gamepadRepeatButton);
 }
 
+// One of Furnace's own pop-ups. The ARC-D pages replace most of them.
 bool FurnaceGUI::dialogIsOpen() {
   return ImGui::IsPopupOpen((const char*)NULL,ImGuiPopupFlags_AnyPopup);
 }
@@ -158,6 +164,7 @@ bool FurnaceGUI::arcHasGamepad() {
   return arcTracker && !dialogIsOpen() && !newFilePicker->isOpened();
 }
 
+// What a button does depends on the ones that are already held.
 void FurnaceGUI::gamepadPress(int button) {
   // Select and L1 start ROCKNIX's own shortcuts (volume, quit...)
   if (gamepadHeld[ARC_SELECT] || gamepadHeld[ARC_L1]) return;
@@ -233,6 +240,7 @@ bool FurnaceGUI::gamepadPressInBlock(int button) {
   return false;
 }
 
+// Once for a tap, and again and again while it's held.
 void FurnaceGUI::gamepadDpad(int button) {
   if (!arcHasGamepad()) return;
 

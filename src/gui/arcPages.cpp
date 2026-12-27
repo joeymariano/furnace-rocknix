@@ -37,6 +37,7 @@ static const int maxNameLength=20;
 
 // --- pages made of fields -------------------------------------------------------
 
+// A value: B + D-pad changes it, and "set" gets the new one.
 ArcField arcNumberField(const char* label, int labelX, int x, int y, const String& shown, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
   ArcField f;
   f.label=label;
@@ -53,6 +54,7 @@ ArcField arcNumberField(const char* label, int labelX, int x, int y, const Strin
   return f;
 }
 
+// Something to press: B runs "press".
 ArcField arcButtonField(const char* label, int x, int y, const char* hint, const std::function<void()>& press) {
   ArcField f;
   f.labelX=f.x=x;
@@ -63,6 +65,7 @@ ArcField arcButtonField(const char* label, int x, int y, const char* hint, const
   return f;
 }
 
+// A text: B + left/right picks a letter, B + up/down changes it.
 ArcField arcNameField(const char* label, int labelX, int x, int y, String& text) {
   ArcField f;
   f.label=label;
@@ -74,6 +77,8 @@ ArcField arcNameField(const char* label, int labelX, int x, int y, String& text)
   return f;
 }
 
+// The fields of the page on screen. They're made anew each time, from the song as it is
+// now, so they can never be out of date.
 std::vector<ArcField> FurnaceGUI::arcFields() {
   switch (arcPage) {
     case ARC_PAGE_INSTR: return arcInstrFields();
@@ -85,6 +90,7 @@ std::vector<ArcField> FurnaceGUI::arcFields() {
   }
 }
 
+// The one under the cursor. A list can get shorter, so it checks.
 ArcField* FurnaceGUI::arcCurrentField(std::vector<ArcField>& fields) {
   if (fields.empty()) return NULL;
   int& current=arcFieldAt[arcPage];
@@ -92,6 +98,7 @@ ArcField* FurnaceGUI::arcCurrentField(std::vector<ArcField>& fields) {
   return &fields[current];
 }
 
+// Draws them all, and the hint of the one under the cursor.
 void FurnaceGUI::drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields) {
   const ArcField* current=arcCurrentField(fields);
   for (const ArcField& i: fields) {
@@ -148,6 +155,7 @@ void FurnaceGUI::arcChangeText(String& text, int across, int up) {
   while (!text.empty() && text.back()==' ') text.pop_back();
 }
 
+// B + D-pad: small is left/right, big is up/down.
 void FurnaceGUI::arcChangeField(int small, int big) {
   std::vector<ArcField> fields=arcFields();
   ArcField* field=arcCurrentField(fields);
@@ -165,6 +173,7 @@ void FurnaceGUI::arcChangeField(int small, int big) {
   if (arcPage==ARC_PAGE_INSTR) arcInstrumentChanged();
 }
 
+// B: presses a button. On a value, plays the sound.
 void FurnaceGUI::arcTapField() {
   std::vector<ArcField> fields=arcFields();
   ArcField* field=arcCurrentField(fields);
@@ -181,11 +190,13 @@ void FurnaceGUI::arcTapField() {
 
 // --- INSTR ------------------------------------------------------------------------
 
+// The current one, or NULL if the song has none.
 DivInstrument* FurnaceGUI::arcInstrument() {
   if (curIns<0 || curIns>=(int)e->song.ins.size()) return NULL;
   return e->song.ins[curIns];
 }
 
+// After every change: the chips have to hear about it, and undo needs a step.
 void FurnaceGUI::arcInstrumentChanged() {
   if (arcInstrument()==NULL) return;
   e->notifyInsChange(curIns);
@@ -203,6 +214,7 @@ void FurnaceGUI::arcRecordInstrumentUndo() {
   }
 }
 
+// Furnace picks the type that fits the cursor's channel.
 void FurnaceGUI::arcNewInstrument() {
   const int created=e->addInstrument(cursor.xCoarse);
   if (created<0) {
@@ -254,13 +266,16 @@ static const OperatorSetting operatorSettings[]={
   {"SSG", &DivInstrumentFM::Operator::ssgEnv, 15, "SSG ENVELOPE: 08-0F ARE ITS SHAPES"}
 };
 static const int operatorX=10, operatorWidth=6, operatorTop=12;
-static const int kitTop=10; // the first note of a drum kit
+static const int kitTop=10; // the row of a drum kit's first note
+static const int kitLowestNote=60; // C-0
 
+// Whether an operator is heard itself, instead of shaping another one.
 static bool isCarrier(int alg, int op) {
   if (alg==4 && op==2) return false;
   return op>=firstCarrier[alg];
 }
 
+// The Genesis's FM. INSTR has no page for other FM chips yet.
 static bool isFourOperatorFM(const DivInstrument* ins) {
   return ins->type==DIV_INS_FM;
 }
@@ -287,6 +302,7 @@ static bool isWaveInstrument(const DivInstrument* ins) {
   }
 }
 
+// Our own names for what the Genesis has, Furnace's for the rest.
 static String typeName(DivInstrumentType type) {
   switch (type) {
     case DIV_INS_FM: return "FM";
@@ -317,6 +333,7 @@ ArcField FurnaceGUI::arcInstrTypeField(DivInstrument* ins) {
   return field;
 }
 
+// What all instruments have, then what this type has.
 std::vector<ArcField> FurnaceGUI::arcInstrFields() {
   std::vector<ArcField> fields;
   const ArcField add=arcButtonField("NEW",14,4,"B: NEW INSTRUMENT FOR THIS CHANNEL",[this]() {
@@ -408,7 +425,7 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
   octave.inSong=false;
   fields.push_back(octave);
   for (int i=0; i<12; i++) {
-    const int note=60+arcKitOctave*12+i; // 60 is C-0
+    const int note=kitLowestNote+arcKitOctave*12+i;
     DivInstrumentAmiga::SampleMap& key=sampled.noteMap[note];
     const auto listen=[this,note]() {
       arcPlayNote(curIns,note);
@@ -421,7 +438,7 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
     fields.push_back(which);
     if (key.map<0) continue;
 
-    ArcField pitch=arcNumberField("AT",27,30,kitTop+i,noteName(key.freq),key.freq,0,179,12,"HOLD B: PITCH, C-4 IS NORMAL SPEED",[&key](int value) {
+    ArcField pitch=arcNumberField("AT",27,30,kitTop+i,noteName(key.freq),key.freq,0,arcNoteCount-1,12,"HOLD B: PITCH, C-4 IS NORMAL SPEED",[&key](int value) {
       key.freq=value;
     });
     pitch.press=listen;
@@ -442,7 +459,7 @@ static void drawNote(const ArcCanvas& c, const char* first, const char* second) 
 void FurnaceGUI::arcDrawInstrumentSample(const ArcCanvas& c, DivInstrument* ins, const ArcField* current) {
   int which=ins->amiga.initSample, top=kitTop;
   if (ins->amiga.useNoteMap) {
-    const DivInstrumentAmiga::SampleMap* keys=&ins->amiga.noteMap[60+arcKitOctave*12];
+    const DivInstrumentAmiga::SampleMap* keys=&ins->amiga.noteMap[kitLowestNote+arcKitOctave*12];
     int key=(current==NULL)?-1:(current->y-kitTop);
     if (key<0 || key>=12) {
       key=0;
@@ -486,6 +503,7 @@ void FurnaceGUI::drawArcFMPictures(const ArcCanvas& c, const DivInstrument* ins,
   for (size_t i=0; i<furnaceColors.size(); i++) uiColors[colors[i].first]=furnaceColors[i];
 }
 
+// The fields, and a picture of the sound: algorithm and envelopes, or the sample.
 void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
   std::vector<ArcField> fields=arcInstrFields();
   DivInstrument* ins=arcInstrument();
@@ -519,6 +537,8 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
 // --- MACRO ------------------------------------------------------------------------
 
 static const int macroTop=listTop, macroX=5;
+static const int macroMostSteps=255;
+static const int macroNone=255; // where the loop or the release is when there is none
 static const int fixedNote=1<<30; // marks an arpeggio step as a note, not a distance
 
 struct MacroColumn {
@@ -528,6 +548,7 @@ struct MacroColumn {
   const char* hint;
 };
 
+// How far a volume macro goes up depends on the chip.
 static int loudestVolume(const DivInstrument* ins) {
   switch (ins->type) {
     case DIV_INS_FM: return 127;
@@ -538,6 +559,7 @@ static int loudestVolume(const DivInstrument* ins) {
   }
 }
 
+// The macros that matter for this type of instrument. Furnace has more.
 static std::vector<MacroColumn> macroColumns(DivInstrument* ins, int waveCount) {
   const bool isFM=isFourOperatorFM(ins);
   std::vector<MacroColumn> columns;
@@ -559,15 +581,20 @@ static bool hasSteps(const DivInstrumentMacro* macro) {
   return (macro->open&6)==0;
 }
 
+// In an arpeggio, a step can be a note of its own. Furnace marks those by one bit that
+// differs from the one above it, which also works for negative numbers.
 static bool isFixedNote(const MacroColumn& column, int value) {
   return column.min==-120 && ((value^(value>>1))&fixedNote);
 }
 
+// A step as text; "=" is in front of a fixed note.
 static String macroStepText(const MacroColumn& column, int value) {
   if (isFixedNote(column,value)) return fmt::sprintf("=%d",value^fixedNote);
   return fmt::sprintf("%d",value);
 }
 
+// A column per macro, a row per step. The font's @ is an arrow: it
+// marks where the loop starts.
 void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   DivInstrument* ins=arcInstrument();
   drawArcTitle(c,"MACRO",ins==NULL?"--":arcHexOr(curIns,""),ins==NULL?"":ins->name);
@@ -578,7 +605,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
 
   const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
   arcMacroColumn=arcClamp(arcMacroColumn,(int)columns.size()-1);
-  const int firstRow=arcFirstRowShown(arcMacroRow,255);
+  const int firstRow=arcFirstRowShown(arcMacroRow,macroMostSteps);
 
   const int macroWidth=(sideStripX-macroX)/(int)columns.size();
   for (int line=0; line<listRows; line++) arcDrawRowNumber(c,line,firstRow+line,4);
@@ -607,11 +634,13 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   }
 }
 
+// The column is limited where it's drawn: how many there are depends on the type.
 void FurnaceGUI::arcMoveMacro(int x, int y) {
   arcMacroColumn=MAX(0,arcMacroColumn+x);
-  arcMacroRow=arcClamp(arcMacroRow+y,254);
+  arcMacroRow=arcClamp(arcMacroRow+y,macroMostSteps-1);
 }
 
+// The one under the cursor, or NULL if it isn't made of steps.
 DivInstrumentMacro* FurnaceGUI::arcCurrentMacro() {
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) return NULL;
@@ -624,8 +653,7 @@ DivInstrumentMacro* FurnaceGUI::arcCurrentMacro() {
 void FurnaceGUI::arcTapMacro() {
   DivInstrumentMacro* macro=arcCurrentMacro();
   if (macro==NULL) return;
-  const Uint32 now=SDL_GetTicks();
-  const bool doubleTap=(arcTapAt!=0 && now-arcTapAt<arcDoubleTapTime);
+  const bool doubleTap=arcIsDoubleTap();
   const int row=arcMacroRow;
 
   if (row>=macro->len) {
@@ -639,13 +667,13 @@ void FurnaceGUI::arcTapMacro() {
     });
     arcInstrumentChanged();
   } else if (doubleTap) {
-    macro->loop=(macro->loop==row)?255:row;
+    macro->loop=(macro->loop==row)?macroNone:row;
     arcInstrumentChanged();
   }
-  arcTapAt=doubleTap?0:now;
   arcPlayNote(curIns,arcAuditionNote);
 }
 
+// B + D-pad on a step.
 void FurnaceGUI::arcChangeMacro(int small, int big) {
   DivInstrumentMacro* macro=arcCurrentMacro();
   if (macro==NULL || arcMacroRow>=macro->len) return;
@@ -668,14 +696,15 @@ void FurnaceGUI::arcCutMacro() {
   const int row=arcMacroRow;
   e->lockEngine([macro,row]() {
     macro->len=row;
-    if (macro->loop>=row) macro->loop=255;
-    if (macro->rel>=row) macro->rel=255;
+    if (macro->loop>=row) macro->loop=macroNone;
+    if (macro->rel>=row) macro->rel=macroNone;
   });
   arcInstrumentChanged();
 }
 
 // --- PROJECT ----------------------------------------------------------------------
 
+// The song's name, speed and size.
 std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   std::vector<ArcField> fields;
   DivSubSong* sub=e->curSubSong;
@@ -723,6 +752,7 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   return fields;
 }
 
+// Nothing but its fields.
 void FurnaceGUI::drawArcProject(const ArcCanvas& c) {
   std::vector<ArcField> fields=arcProjectFields();
   drawArcTitle(c,"PROJECT","","");

@@ -21,14 +21,23 @@
 // GENMDDJ and LSDJ, made for the Anbernic RG ARC-D (640x480, Sega pad).
 // Design: tools/rocknix/tracker-interface.md. Buttons: gamepad.cpp.
 //
+// This file has what all pages share (colors, the grid, moving around, copying,
+// playing) and the two pages where the song is written:
+//
 //   SONG    the orders: a pattern number per channel
 //   PHRASE  one channel's pattern
-//   arcPages.cpp   INSTR, MACRO, PROJECT
-//   arcMenus.cpp   closing Furnace, warnings and errors
-//   arcFiles.cpp   FILES: songs, sample files, backups, exporting
-//   arcSounds.cpp  SAMPLE, WAVE
-//   arcTools.cpp   GROOVE, HELP, OPTIONS, SCOPE
-//   arcOther.cpp   OTHER in OPTIONS: levels, registers, memory...
+//
+// The others:
+//
+//   arcPages.cpp       INSTR, MACRO, PROJECT, and pages made of fields
+//   arcSounds.cpp      SAMPLE, WAVE
+//   arcSoundFiles.cpp  OPEN and SAVE on INSTR, SAMPLE and WAVE
+//   arcFiles.cpp       FILES: songs, backups, exporting, every list of files
+//   arcTools.cpp       GROOVE, HELP, OPTIONS, SCOPE
+//   arcOutput.cpp      OPTIONS: speaker or Bluetooth
+//   arcOther.cpp       OPTIONS > OTHER: levels, registers, memory...
+//   arcMenus.cpp       menus over a page: closing Furnace, warnings and errors
+//   arcWatch.cpp       the sound log, which runs beside all of it
 
 #include "arcTracker.h"
 #include "imgui_internal.h"
@@ -42,15 +51,18 @@ static const int phraseEffectX=15, phraseEffectWidth=5, phraseEffectsShown=4;
 static const Uint32 messageTime=2000; // ms
 static const Uint32 questionTime=3000; // ms to press B again after "SURE?"
 
+// Two hexadecimal digits, or "empty" for a value below 0 (nothing there).
 String arcHexOr(int value, const char* empty) {
   return value<0?String(empty):fmt::sprintf("%.2X",value);
 }
 
+// The font has no lowercase, as on GENMDDJ.
 String arcUpperCase(String text) {
   for (char& i: text) i=toupper((unsigned char)i);
   return text;
 }
 
+// Mostly for the endings of files.
 bool arcEndsWith(const String& text, const String& end) {
   return text.size()>=end.size() && text.compare(text.size()-end.size(),end.size(),end)==0;
 }
@@ -91,6 +103,7 @@ static const TwoColors genmddjColors[]={
   {"MINT",  IM_COL32(0x00,0x44,0x44,255), IM_COL32(0x44,0xee,0xaa,255)}
 };
 
+// Dracula and the ones from GENMDDJ.
 int arcPaletteCount() {
   return 1+(int)(sizeof(genmddjColors)/sizeof(genmddjColors[0]));
 }
@@ -106,12 +119,14 @@ static ArcPalette fromTwoColors(const TwoColors& from) {
   return {from.name, from.back,mix(0.06f),mix(0.15f),mix(0.35f),full,mix(0.55f), full,full,full,full,full,full,full};
 }
 
+// 0 is Dracula; so is anything that doesn't exist.
 void arcUsePalette(int which) {
   arcColors=(which<=0 || which>=arcPaletteCount())?dracula:fromTwoColors(genmddjColors[which-1]);
 }
 
 // --- drawing ------------------------------------------------------------------
 
+// All characters in one picture, which the graphics chip then copies from.
 FurnaceGUITexture* FurnaceGUI::arcFontTexture() {
   if (arcFontTex!=NULL && rend->isTextureValid(arcFontTex)) return arcFontTex;
 
@@ -144,6 +159,8 @@ void arcDrawRowNumber(const ArcCanvas& c, int line, int row, int rowsPerBeat) {
   c.text(4,y,fmt::sprintf("%.2X",row).c_str(),shaded?arcColors.back:arcColors.text);
 }
 
+// Once per frame: everything on screen. The grid is scaled by a whole number and
+// centered, so on the ARC-D (640x480) one dot is exactly 2x2 pixels.
 void FurnaceGUI::drawArcTracker() {
   FurnaceGUITexture* fontTex=arcFontTexture();
   if (fontTex==NULL) return;
@@ -174,6 +191,7 @@ void FurnaceGUI::drawArcTracker() {
   ImGui::PopStyleVar();
 }
 
+// The top line: the page, which one of them, and its name.
 void FurnaceGUI::drawArcTitle(const ArcCanvas& c, const char* page, const String& number, const String& detail) {
   c.box(0,0,gridCols*cell,12,arcColors.panel);
   c.text(cell,2,page,arcColors.purple);
@@ -191,6 +209,7 @@ void FurnaceGUI::drawArcHint(const ArcCanvas& c, const String& pageHint) {
   c.text(cell,hintY*cell+6,hint.substr(0,gridCols-2).c_str(),arcColors.back);
 }
 
+// Shows a message in the bottom line for a moment.
 void FurnaceGUI::arcSay(const String& message) {
   arcMessage=message;
   arcMessageUntil=SDL_GetTicks()+messageTime;
@@ -255,7 +274,7 @@ void FurnaceGUI::drawArcSideStrip(const ArcCanvas& c) {
       continue;
     }
     const DivChannelState* state=e->getChanState(i);
-    const bool sounding=playing && state!=NULL && state->keyOn && state->note>=0 && state->note<180;
+    const bool sounding=playing && state!=NULL && state->keyOn && state->note>=0 && state->note<arcNoteCount;
     c.text(x+21,y,sounding?noteName(state->note):"---",sounding?arcColors.green:arcColors.shade);
   }
 
@@ -265,6 +284,7 @@ void FurnaceGUI::drawArcSideStrip(const ArcCanvas& c) {
   }
 }
 
+// A column per channel, a row per order.
 void FurnaceGUI::drawArcSong(const ArcCanvas& c) {
   const DivSubSong* sub=e->curSubSong;
   const int channels=e->getTotalChannelCount();
@@ -305,6 +325,7 @@ void FurnaceGUI::drawArcSong(const ArcCanvas& c) {
   }
 }
 
+// One channel's pattern: note, instrument, volume and effects.
 void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
   const DivSubSong* sub=e->curSubSong;
   const int chan=cursor.xCoarse;
@@ -347,7 +368,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
 
     const int note=data[DIV_PAT_NOTE];
     c.value(phraseNoteX*cell,y,note<0?"---":noteName(note),
-      note<0?arcColors.dim:(note<180?arcColors.text:arcColors.red),selected==DIV_PAT_NOTE);
+      note<0?arcColors.dim:(note<arcNoteCount?arcColors.text:arcColors.red),selected==DIV_PAT_NOTE);
     c.value(phraseInsX*cell,y,arcHexOr(data[DIV_PAT_INS],"--").c_str(),
       data[DIV_PAT_INS]<0?arcColors.dim:arcColors.cyan,selected==DIV_PAT_INS);
     c.value(phraseVolX*cell,y,arcHexOr(data[DIV_PAT_VOL],"--").c_str(),
@@ -402,6 +423,7 @@ void FurnaceGUI::arcKeepCursorInSong() {
   cursor.order=curOrder;
 }
 
+// Tells Furnace that only the cursor is selected, for its undo, copy and transpose.
 void FurnaceGUI::arcSelectCursor() {
   cursor.order=curOrder;
   selStart=cursor;
@@ -410,10 +432,12 @@ void FurnaceGUI::arcSelectCursor() {
   e->setMidiBaseChan(cursor.xCoarse);
 }
 
+// From 0 to "last". Also right for an empty list, where last is -1.
 int arcClamp(int value, int last) {
   return MAX(0,MIN(value,last));
 }
 
+// The D-pad alone. In a phrase, it goes around from the last row to the first.
 void FurnaceGUI::arcMove(int x, int y) {
   arcTapAt=0; // B, move, B isn't a double tap
   arcClearMessage();
@@ -546,12 +570,14 @@ ArcRect FurnaceGUI::arcMarked() {
   return marked;
 }
 
+// For drawing: whether this spot is marked.
 bool FurnaceGUI::arcInBlock(int column, int row) {
   if (!arcBlock) return false;
   const ArcRect marked=arcMarked();
   return column>=marked.left && column<=marked.right && row>=marked.top && row<=marked.bottom;
 }
 
+// SONG has a clipboard of its own; PHRASE uses Furnace's.
 void FurnaceGUI::arcCopy(bool cut) {
   const ArcRect marked=arcMarked();
   arcTapAt=0;
@@ -693,6 +719,7 @@ void FurnaceGUI::arcInsertInSong() {
 
 // --- playing ------------------------------------------------------------------
 
+// Start. On SONG, it plays from the cursor's row.
 void FurnaceGUI::arcPlayOrStop() {
   if (arcPage==ARC_PAGE_SONG && !e->isPlaying()) {
     curOrder=arcClamp(arcSongRow,e->curSubSong->ordersLen-1);
@@ -700,6 +727,7 @@ void FurnaceGUI::arcPlayOrStop() {
   doAction(GUI_ACTION_PLAY_TOGGLE);
 }
 
+// C + B. On FILES, where there's nothing to play, it's the menu.
 void FurnaceGUI::arcPlayFromCursor() {
   if (arcPage==ARC_PAGE_FILES) {
     arcOpenFilesMenu();
@@ -716,7 +744,7 @@ void FurnaceGUI::arcPlayFromCursor() {
 // Plays a note until B is let go. Silent while the song plays.
 void FurnaceGUI::arcPlayNote(int ins, int note) {
   arcStopNote();
-  if (e->isPlaying() || note<0 || note>=180) return;
+  if (e->isPlaying() || note<0 || note>=arcNoteCount) return;
   e->setMidiBaseChan(cursor.xCoarse);
   e->synchronized([this,ins,note]() {
     e->autoNoteOn(-1,ins,note);
@@ -732,18 +760,21 @@ void FurnaceGUI::arcPlaySample() {
   arcSamplePlaying=true;
 }
 
+// The wave at C-4.
 void FurnaceGUI::arcPlayWave() {
   if (curWave<0 || curWave>=(int)e->song.wave.size()) return;
   e->previewWave(curWave,arcAuditionNote);
   arcWavePlaying=true;
 }
 
+// After every change to a note or its instrument in PHRASE, if LISTEN is on.
 void FurnaceGUI::arcPlayCell() {
   const short* row=arcRow();
   if (!arcListen || cursor.xFine>DIV_PAT_INS) return;
   arcPlayNote(row[DIV_PAT_INS]<0?curIns:row[DIV_PAT_INS],row[DIV_PAT_NOTE]);
 }
 
+// B let go: stops whatever it was playing.
 void FurnaceGUI::arcStopNote() {
   if (arcSamplePlaying) e->stopSamplePreview();
   if (arcWavePlaying) e->stopWavePreview();
@@ -758,6 +789,14 @@ void FurnaceGUI::arcStopNote() {
 }
 
 // --- editing ------------------------------------------------------------------
+
+// Whether this B came soon after another one. A third one starts over.
+bool FurnaceGUI::arcIsDoubleTap() {
+  const Uint32 now=SDL_GetTicks();
+  const bool isDouble=(arcTapAt!=0 && now-arcTapAt<arcDoubleTapTime);
+  arcTapAt=isDouble?0:now;
+  return isDouble;
+}
 
 // B: insert on an empty spot, pick up (and listen to) a filled one
 void FurnaceGUI::arcInsertOrPick() {
@@ -794,12 +833,13 @@ void FurnaceGUI::arcChange(int small, int big) {
   }
 }
 
+// B + D-pad in PHRASE. Furnace's own transpose does the work, and its undo.
 void FurnaceGUI::arcChangePhrase(int small, int big) {
   const bool isNote=(cursor.xFine==DIV_PAT_NOTE);
   const int now=arcRow()[cursor.xFine];
   int amount=small+big*(isNote?12:16);
   // an octave past the end would land on a different note: stay put instead
-  if (isNote && (now+amount<0 || now+amount>=180)) return;
+  if (isNote && (now+amount<0 || now+amount>=arcNoteCount)) return;
   if (now>=0 && DIV_PAT_IS_EFFECT(cursor.xFine)) {
     amount=arcNextEffect(now,amount)-now; // most numbers do nothing
     if (amount==0) return;
@@ -839,6 +879,7 @@ void FurnaceGUI::arcCut() {
   doDelete();
 }
 
+// Puts a pattern number under SONG's cursor.
 void FurnaceGUI::arcSetOrder(int pattern) {
   const int chan=cursor.xCoarse, row=arcSongRow;
   prepareUndo(GUI_UNDO_CHANGE_ORDER);
@@ -886,9 +927,7 @@ void FurnaceGUI::arcEmptyPattern() {
 // B past the end: a new row that repeats the last one. B again: a new, empty
 // pattern in this channel. B twice on a pattern: a copy to change.
 void FurnaceGUI::arcTapSong() {
-  const Uint32 now=SDL_GetTicks();
-  const bool doubleTap=(arcTapAt!=0 && now-arcTapAt<arcDoubleTapTime);
-  arcTapAt=now;
+  const bool doubleTap=arcIsDoubleTap();
 
   if (arcSongRow>=e->curSubSong->ordersLen) {
     prepareUndo(GUI_UNDO_CHANGE_ORDER);
@@ -903,7 +942,6 @@ void FurnaceGUI::arcTapSong() {
     return;
   }
 
-  arcTapAt=0;
   const int copy=arcUnusedPattern(cursor.xCoarse);
   if (copy<0) return;
   if (!arcTapMadeRow) {
@@ -918,6 +956,7 @@ void FurnaceGUI::arcTapSong() {
   arcSay((arcTapMadeRow?"EMPTY PATTERN ":"CLONED TO PATTERN ")+arcHexOr(copy,""));
 }
 
+// The row of the pattern under PHRASE's cursor. DIV_PAT_... are its columns.
 short* FurnaceGUI::arcRow() {
   const int chan=cursor.xCoarse;
   return e->curPat[chan].getPattern(e->curOrders->ord[chan][curOrder],true)->newData[cursor.y];
@@ -937,13 +976,14 @@ int FurnaceGUI::arcInsertValue(int column) {
   return arcLastNote;
 }
 
+// So that B on an empty spot puts in what was used last.
 void FurnaceGUI::arcRemember() {
   const int column=cursor.xFine;
   const int value=arcRow()[column];
   if (value<0) return;
 
   if (column==DIV_PAT_NOTE) {
-    if (value<180) arcLastNote=value;
+    if (value<arcNoteCount) arcLastNote=value;
   } else if (column==DIV_PAT_INS) {
     if (value<(int)e->song.ins.size()) curIns=value;
   } else if (column==DIV_PAT_VOL) {
@@ -961,7 +1001,7 @@ void FurnaceGUI::arcWriteCell(int value) {
   const UndoRegion here(curOrder,cursor.xCoarse,cursor.y,curOrder,cursor.xCoarse,cursor.y);
   prepareUndo(GUI_UNDO_PATTERN_EDIT,here);
   row[cursor.xFine]=value;
-  if (cursor.xFine==DIV_PAT_NOTE && value<180) row[DIV_PAT_INS]=arcInsertValue(DIV_PAT_INS);
+  if (cursor.xFine==DIV_PAT_NOTE && value<arcNoteCount) row[DIV_PAT_INS]=arcInsertValue(DIV_PAT_INS);
   makeUndo(GUI_UNDO_PATTERN_EDIT,here);
 }
 

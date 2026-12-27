@@ -35,6 +35,7 @@ struct SoundFolder {
   const char* ending;
 };
 
+// Where SAVE puts each kind of sound, and as what kind of file.
 static SoundFolder soundFolder(ArcFileKinds kind) {
   switch (kind) {
     case ARC_FILES_INSTRUMENTS: return {"instruments/",".fui"};
@@ -43,6 +44,7 @@ static SoundFolder soundFolder(ArcFileKinds kind) {
   }
 }
 
+// So that a file's name can go right behind it.
 static String withSlash(const String& folder) {
   return arcEndsWith(folder,"/")?folder:(folder+"/");
 }
@@ -56,12 +58,14 @@ static String safeFileName(String name) {
   return name;
 }
 
+// Whether FILES shows sounds, not songs or backups.
 bool FurnaceGUI::arcFilesAreSounds() {
   return arcFileKind==ARC_FILES_SAMPLES || arcFileKind==ARC_FILES_INSTRUMENTS || arcFileKind==ARC_FILES_WAVES;
 }
 
 // --- opening ----------------------------------------------------------------------
 
+// Goes to the list. It starts where the last file was, or in our own folder.
 void FurnaceGUI::arcShowSoundFiles(ArcFileKinds kind, bool replace) {
   arcFileKind=kind;
   arcFileReplaces=replace;
@@ -122,6 +126,7 @@ template<typename T, typename Same> static std::vector<int> alreadyInSong(const 
   return found;
 }
 
+// The same sound, played the same way. Its name doesn't matter.
 static bool sameSample(DivSample* a, DivSample* b) {
   if (a->depth!=b->depth || a->samples!=b->samples || a->centerRate!=b->centerRate || a->loop!=b->loop) return false;
   if (a->loop && (a->loopStart!=b->loopStart || a->loopEnd!=b->loopEnd || a->loopMode!=b->loopMode)) return false;
@@ -129,6 +134,7 @@ static bool sameSample(DivSample* a, DivSample* b) {
   return memcmp(a->getCurBuf(),b->getCurBuf(),a->getCurBufLen())==0;
 }
 
+// The same steps and height.
 static bool sameWave(const DivWavetable* a, const DivWavetable* b) {
   return a->len==b->len && a->max==b->max && memcmp(a->data,b->data,a->len*sizeof(int))==0;
 }
@@ -162,6 +168,7 @@ void FurnaceGUI::arcDropCopies(DivInstrument& ins, int firstSample, int firstWav
   });
 }
 
+// Over the current one, with everything that comes with it.
 bool FurnaceGUI::arcOpenInstrument(const String& path) {
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) return false;
@@ -205,6 +212,7 @@ static struct {
   String oldName, newName;
 } openedOver;
 
+// SAMPLE calls this every frame, because undo itself doesn't tell us.
 void arcMatchSampleName(DivSample* sample) {
   if (sample!=openedOver.sample) return;
   const bool undone=(sample->undoHist.size()<=openedOver.stepsBefore);
@@ -319,6 +327,7 @@ String FurnaceGUI::arcSoundFileName(ArcFileKinds kind, const String& folder) {
   }
 }
 
+// Asks before replacing a file. The folder is made when it's first needed.
 void FurnaceGUI::arcSaveSound(ArcFileKinds kind) {
   const String folder=withSlash(workingDirSong)+soundFolder(kind).folder;
   const String name=arcSoundFileName(kind,folder);

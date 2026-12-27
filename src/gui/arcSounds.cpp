@@ -31,11 +31,13 @@ static const int waveformTop=6, waveformRows=13;
 static const int settingsTop=20, toolsTop=24, totalsY=27;
 static const int leftX=1, leftValueX=7, rightX=19, rightValueX=25;
 
+// The current one, or NULL if the song has none.
 DivSample* FurnaceGUI::arcSample() {
   if (curSample<0 || curSample>=(int)e->song.sample.size()) return NULL;
   return e->song.sample[curSample];
 }
 
+// Every other sample starts with nothing marked.
 void FurnaceGUI::arcSelectSample(int which) {
   curSample=arcClamp(which,(int)e->song.sample.size()-1);
   sampleSelStart=-1; // no part marked: all of it
@@ -66,7 +68,7 @@ void FurnaceGUI::arcMakeKit() {
   kit->type=DIV_INS_AMIGA;
   kit->name="DRUM KIT";
   kit->amiga.useNoteMap=true;
-  for (int i=0; i<(int)e->song.sample.size() && arcAuditionNote+i<180; i++) {
+  for (int i=0; i<(int)e->song.sample.size() && arcAuditionNote+i<arcNoteCount; i++) {
     DivInstrumentAmiga::SampleMap& key=kit->amiga.noteMap[arcAuditionNote+i];
     key.map=i;
     key.freq=arcAuditionNote; // at its own speed, whatever the note
@@ -75,6 +77,7 @@ void FurnaceGUI::arcMakeKit() {
   arcSay("DRUM KIT IS INSTRUMENT "+arcHexOr(created,""));
 }
 
+// From top to bottom: number and name, files, the marked part, the loop, the tools.
 std::vector<ArcField> FurnaceGUI::arcSampleFields() {
   std::vector<ArcField> fields;
   const ArcField load=arcButtonField("ADD",1,4,"B: ADD A SAMPLE FROM A FILE",[this]() {
@@ -239,6 +242,7 @@ void arcDrawSampleShape(const ArcCanvas& c, const DivSample* sample, int top, in
   }
 }
 
+// The sample's shape between its fields, and how much room all of them take.
 void FurnaceGUI::drawArcSample(const ArcCanvas& c) {
   sampleEditOpen=true; // Furnace only undoes sample changes while its editor is open
   if (arcSample()!=NULL) arcMatchSampleName(arcSample());
@@ -265,15 +269,18 @@ void FurnaceGUI::drawArcSample(const ArcCanvas& c) {
 static const int waveStepsShown=pageWidth, waveTop=6; // in characters
 static const int waveSettingCount=7; // the fields before the steps
 
+// The current one, or NULL if the song has none.
 DivWavetable* FurnaceGUI::arcWave() {
   if (curWave<0 || curWave>=(int)e->song.wave.size()) return NULL;
   return e->song.wave[curWave];
 }
 
+// The closest one there is.
 void FurnaceGUI::arcSelectWave(int which) {
   curWave=arcClamp(which,(int)e->song.wave.size()-1);
 }
 
+// Whether any of the song's chips plays waves. The Genesis's don't.
 bool FurnaceGUI::arcChipsUseWaves() {
   for (int i=0; i<e->song.systemLen; i++) {
     const DivSysDef* chip=e->getSystemDef(e->song.system[i]);
@@ -288,10 +295,12 @@ int FurnaceGUI::arcWaveStep() {
   return (arcWave()!=NULL && step>=0)?arcClamp(step,arcWave()->len-1):-1;
 }
 
+// Keeps the cursor in the middle of a wave that's wider than the page.
 static int firstWaveStepShown(int step, int length) {
   return MAX(0,MIN(step-waveStepsShown/2,length-waveStepsShown));
 }
 
+// The settings on top, then every step of the wave.
 std::vector<ArcField> FurnaceGUI::arcWaveFields() {
   std::vector<ArcField> fields;
   const ArcField add=arcButtonField("NEW",1,4,"B: NEW WAVE",[this]() {
@@ -348,6 +357,7 @@ std::vector<ArcField> FurnaceGUI::arcWaveFields() {
   return fields;
 }
 
+// One bar per step. The title shows the number of the step under the cursor.
 void FurnaceGUI::drawArcWave(const ArcCanvas& c) {
   std::vector<ArcField> fields=arcWaveFields();
   const DivWavetable* wave=arcWave();
