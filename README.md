@@ -263,7 +263,15 @@ For the code, start with [CLAUDE.md](CLAUDE.md) (the project's notes), [the inte
 
 ## License and credits
 
-Furnace is under the GPL, version 2 or later, and so are the changes here. See [LICENSE](LICENSE); some parts have licenses of their own.
+copyright (C) 2021-2026 tildearrow and contributors.
+
+This is a **changed version** of Furnace, changed since December 2026 (first for another device, then for the RG ARC-D). The changes are under the same license. The history of this repo shows every one of them with its date.
+
+This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The full text is in [LICENSE.GPLv2](LICENSE.GPLv2) and [LICENSE.GPLv3](LICENSE.GPLv3). Some parts have licenses of their own: see [LICENSE](LICENSE). The songs in [demos](demos) are not under the GPL: all rights are reserved to their authors, [listed here](demos/README.md).
 
 - **Furnace:** tildearrow and [contributors](https://github.com/tildearrow/furnace/graphs/contributors)
 - **Font:** from GENMDDJ, MIT License, © 2026 Sebastian Tomczak (little-scale)
