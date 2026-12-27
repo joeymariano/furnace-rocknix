@@ -60,6 +60,7 @@ The GENMDDJ-style interface has all twelve pages: see the Status section of `too
 - **Check every change both ways:** with `arcTracker` **off**, Furnace looks and behaves as always; with it **on**, check it on the device.
 - **Comment the why:** e.g. `// it would be hidden`.
 - **Back up songs from day one.**
+- **README.md is ours** (Joey, 2026-12-27), with a manual of all twelve screens. When a merge complains about it, keep ours. When a page changes, update it and its picture in `tools/rocknix/screenshots/`.
 
 ## Where things live
 
