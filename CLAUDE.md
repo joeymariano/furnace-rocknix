@@ -4,9 +4,9 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 
 **Main goal: LSDJ-style note entry on the gamepad** (no keyboard on this device). **The ARC-D is a Sega control pad layout (A B C / X Y Z), so model the controls mostly on GENMDDJ**, the adaptation of LSDJ for a Sega pad (Joey, 2026-12-25). Where the two differ, GENMDDJ wins. Every button: `tools/rocknix/genmddj-controls.md`; keep it, the HELP page and the hints on screen in step.
 
-- Work on branch **`main`** (called `rgarcd` until 2026-12-27). Remotes: `origin` (github.com/joeymariano/furnace-rocknix, **public**; push only when Joey asks), `pocketterm35` (the old project), `upstream` (tildearrow/furnace). The repo is called **furnace-rocknix** (Joey, 2026-12-25; the folder was `furnace-rgarcd` before). **Keep furnace-pocketTerm35**, that project stays.
+- Work on branch **`main`** (called `rgarcd` until 2026-12-27). Remotes: `origin` (github.com/joeymariano/furnace-rocknix, **public**, a GitHub fork of Furnace; push only when Joey asks), `upstream` (tildearrow/furnace). The repo is called **furnace-rocknix** (Joey, 2026-12-25; the folder was `furnace-rgarcd` before). The GitHub repo is the old furnace-pocketTerm35, renamed on 2026-12-27; that project's last version is commit `a525fc11f` in this history.
 - **Names say rocknix, not pocketterm** (Joey, 2026-12-25): files, code, settings and notes.
-- **The old themes are gone** (Joey, 2026-12-26): the PocketTerm look, later called "ROCKNIX mode", was removed from the code, and nothing on the device leads to Furnace's normal or Android screens. Those are part of Furnace itself and stay in its files, untouched, so that updates merge easily. The old theme lives on in furnace-pocketTerm35, and in this repo's history up to `fd163c21b`. Don't merge from the older project anymore.
+- **The old themes are gone** (Joey, 2026-12-26): the PocketTerm look, later called "ROCKNIX mode", was removed from the code, and nothing on the device leads to Furnace's normal or Android screens. Those are part of Furnace itself and stay in its files, untouched, so that updates merge easily. The old theme lives on in this repo's history up to `fd163c21b`.
 
 ## Device facts
 
