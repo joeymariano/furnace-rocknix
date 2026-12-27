@@ -1181,9 +1181,7 @@ void FurnaceGUI::drawFMPreview(const ImVec2& size) {
     ImGui::SetTooltip("%s", text); \
   }
 
-// ROCKNIX: no swap arrow (a touch drag scrolls instead of dragging)
 #define OP_DRAG_POINT \
-  if (!settings.rocknixMode) { \
   if (ImGui::Button(ICON_FA_ARROWS)) { \
   } \
   if (ImGui::BeginDragDropSource()) { \
@@ -1228,11 +1226,10 @@ void FurnaceGUI::drawFMPreview(const ImVec2& size) {
       } \
     } \
     ImGui::EndDragDropTarget(); \
-  } \
   }
 
 void FurnaceGUI::insTabFMModernHeader(DivInstrument* ins) {
-  beginTitleRow();
+  ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
   ImGui::TableNextColumn();
   if (ins->type==DIV_INS_ESFM) {
     ImGui::TableNextColumn();
@@ -1446,13 +1443,7 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
       }
     }
 
-    // ROCKNIX (OPN/OPM): the algorithm picture gets a full-width row at
-    // the top, and the sliders share two columns underneath it instead of
-    // squeezing in beside it
-    const bool algorithmOwnRow=settings.rocknixMode && (ins->type==DIV_INS_FM || ins->type==DIV_INS_OPM);
-    if (algorithmOwnRow) drawFMAlgorithmBox(ins,fmAlgorithmBoxHeight());
-
-    if (ImGui::BeginTable("fmDetails",algorithmOwnRow?2:3,(ins->type==DIV_INS_ESFM)?ImGuiTableFlags_SizingStretchProp:ImGuiTableFlags_SizingStretchSame)) {
+    if (ImGui::BeginTable("fmDetails",3,(ins->type==DIV_INS_ESFM)?ImGuiTableFlags_SizingStretchProp:ImGuiTableFlags_SizingStretchSame)) {
       String blockTxt=_("Automatic");
       if (ins->fm.block>=1) {
         blockTxt=fmt::sprintf("%d",ins->fm.block-1);
@@ -1460,7 +1451,7 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
 
       ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthStretch,((ins->type==DIV_INS_ESFM)?0.40f:0.0f));
       ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch,((ins->type==DIV_INS_ESFM)?0.25f:0.0f));
-      if (!algorithmOwnRow) ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch,((ins->type==DIV_INS_ESFM)?0.35f:0.0f));
+      ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch,((ins->type==DIV_INS_ESFM)?0.35f:0.0f));
 
       ImGui::TableNextRow();
       switch (ins->type) {
@@ -1475,10 +1466,17 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
           ImGui::TableNextColumn();
           P(CWSliderScalar(FM_NAME(FM_ALG),ImGuiDataType_U8,&ins->fm.alg,&_ZERO,&_SEVEN)); rightClickable
           P(CWSliderScalar(FM_NAME(FM_AMS),ImGuiDataType_U8,&ins->fm.ams,&_ZERO,&_THREE)); rightClickable
-          if (!algorithmOwnRow) {
-            ImGui::TableNextColumn();
-            drawFMAlgorithmBox(ins,fmAlgorithmBoxHeight());
+          ImGui::TableNextColumn();
+          if (fmPreviewOn) {
+            drawFMPreview(ImVec2(ImGui::GetContentRegionAvail().x,48.0*dpiScale));
+            if (!fmPreviewPaused) {
+              renderFMPreview(ins,1);
+              WAKE_UP;
+            }
+          } else {
+            drawAlgorithm(ins->fm.alg,FM_ALGS_4OP,ImVec2(ImGui::GetContentRegionAvail().x,48.0*dpiScale));
           }
+          kvsConfig(ins);
           break;
         case DIV_INS_OPZ:
           ImGui::TableNextColumn();
@@ -1604,7 +1602,7 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
           if (ImGui::BeginCombo("##LLPreset",_(opllInsNames[presentWhich][ins->fm.opllPreset]))) {
             if (isPresentCount>1) {
               if (ImGui::BeginTable("LLPresetList",isPresentCount)) {
-                beginTitleRow();
+                ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
                 for (int i=0; i<4; i++) {
                   if (!isPresent[i]) continue;
                   ImGui::TableNextColumn();
@@ -1674,7 +1672,7 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
         int block=0;
         int fNum=0;
         if (ImGui::BeginTable("fixedDrumSettings",3)) {
-          beginTitleRow();
+          ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
           ImGui::TableNextColumn();
           ImGui::Text(_("Drum"));
           ImGui::TableNextColumn();
@@ -2360,8 +2358,7 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
       char tempID[1024];
       ImVec2 oldPadding=ImGui::GetStyle().CellPadding;
       ImGui::PushStyleVar(ImGuiStyleVar_CellPadding,ImVec2(8.0f*dpiScale,4.0f*dpiScale));
-      // ROCKNIX: operators are set apart by a gap (sectionGap), not lines
-      if (ImGui::BeginTable("AltFMOperators",columns,ImGuiTableFlags_SizingStretchSame|(settings.rocknixMode?0:ImGuiTableFlags_BordersInner))) {
+      if (ImGui::BeginTable("AltFMOperators",columns,ImGuiTableFlags_SizingStretchSame|ImGuiTableFlags_BordersInner)) {
         for (int i=0; i<opCount; i++) {
           DivInstrumentFM::Operator& op=fmOrigin.op[(opCount==4 && ins->type!=DIV_INS_OPL_DRUMS && ins->type!=DIV_INS_ESFM)?opOrder[i]:i];
           DivInstrumentESFM::Operator& opE=ins->esfm.op[i];
@@ -2409,15 +2406,6 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
                 uiColors[GUI_COLOR_FM_BORDER_SHADOW_CAR]
               );
             }
-          }
-
-          // ROCKNIX: OPN/OPM operators get a layout of their own, made
-          // for the small screen (insTabFMRocknixOperator, end of file)
-          if (settings.rocknixMode && (ins->type==DIV_INS_FM || ins->type==DIV_INS_OPM)) {
-            insTabFMRocknixOperator(ins,op,i);
-            if (settings.separateFMColors) popAccentColors();
-            ImGui::PopID();
-            continue;
           }
 
           ImGui::Dummy(ImVec2(dpiScale,dpiScale));
@@ -3654,186 +3642,3 @@ void FurnaceGUI::insTabFM(DivInstrument* ins) {
   }
 }
 
-// ==== ROCKNIX: operator layout for OPN (YM2612) and OPM =================
-//
-// The stock "alternate" layout puts an operator's controls in four narrow
-// columns. On the 640x480 screen with finger-sized controls they don't
-// fit, so in ROCKNIX mode each OPN/OPM operator is a stack of rows, the
-// most used first:
-//
-//   Operator N (on/off)
-//   Multiplier | Detune (| Detune 2 on OPM)
-//   AR DR SL D2R RR  [envelope drawing]
-//   TL
-//   RS | AM (| TL ramp on a YM2164)
-//   SSG-EG on/off | SSG-EG mode, with its picture (OPN only)
-//
-// Values, ranges and slider directions are the same as the stock layout.
-
-void FurnaceGUI::insTabFMRocknixOperator(DivInstrument* ins, DivInstrumentFM::Operator& op, int opIndex) {
-  const bool isOPN=(ins->type==DIV_INS_FM);
-  const int maxArDr=31;
-  const int maxTl=127;
-  char label[1024];
-
-  // set apart from the controls above (instrument settings, or the
-  // previous operator)
-  sectionGap();
-
-  // Operator N: tap to turn the operator on or off
-  snprintf(label,1024,_("Operator %d"),opIndex+1);
-  if (rocknixToggleButton(label,op.enable,ImVec2(ImGui::GetContentRegionAvail().x,0.0f))) {
-    op.enable=!op.enable;
-    PARAMETER;
-  }
-
-  // Multiplier | Detune (| Detune 2): pitch, the first thing to set
-  const int pitchColumns=isOPN?2:3;
-  if (ImGui::BeginTable("PTPitch",pitchColumns)) {
-    ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    snprintf(label,1024,"%s: %%d",FM_NAME(FM_MULT));
-    P(CWSliderScalar("##MULT",ImGuiDataType_U8,&op.mult,&_ZERO,&_FIFTEEN,label)); rightClickable
-
-    ImGui::TableNextColumn();
-    const int detuneStyle=settings.unsignedDetune?1:0;
-    int detune=detuneMap[detuneStyle][op.dt&7];
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    snprintf(label,1024,"%s: %%d",FM_NAME(FM_DT));
-    if (CWSliderInt("##DT",&detune,settings.unsignedDetune?0:-3,settings.unsignedDetune?7:4,label)) { PARAMETER
-      if (detune<-3) detune=-3;
-      if (detune>7) detune=7;
-      op.dt=detuneUnmap[detuneStyle][detune+3];
-    } rightClickable
-
-    if (!isOPN) {
-      ImGui::TableNextColumn();
-      ImGui::SetNextItemWidth(-FLT_MIN);
-      snprintf(label,1024,"%s: %%d",FM_NAME(FM_DT2));
-      P(CWSliderScalar("##DT2",ImGuiDataType_U8,&op.dt2,&_ZERO,&_THREE,label)); rightClickable
-    }
-    ImGui::EndTable();
-  }
-
-  // AR DR SL D2R RR, finger-wide, beside the envelope they shape
-  struct EnvelopeSlider {
-    int nameIndex; // into the FM parameter names
-    const char* id;
-    unsigned char* value;
-    const int* top; // stock draws these upside down: the top is the max
-  };
-  op.ar&=maxArDr;
-  op.dr&=maxArDr;
-  op.sl&=15;
-  op.d2r&=31;
-  op.rr&=15;
-  const EnvelopeSlider envelopeSliders[]={
-    {FM_AR,  "##AR",  &op.ar,  &maxArDr},
-    {FM_DR,  "##DR",  &op.dr,  &maxArDr},
-    {FM_SL,  "##SL",  &op.sl,  &_FIFTEEN},
-    {FM_D2R, "##D2R", &op.d2r, &_THIRTY_ONE},
-    {FM_RR,  "##RR",  &op.rr,  &_FIFTEEN},
-  };
-  const int envelopeSliderCount=sizeof(envelopeSliders)/sizeof(envelopeSliders[0]);
-  const float sliderWidth=fingerSize();
-  const float gap=ImGui::GetStyle().ItemSpacing.x;
-  const float slidersWidth=envelopeSliderCount*sliderWidth+(envelopeSliderCount-1)*gap;
-  const float envelopeSliderHeight=rocknixEnvelopeSliderShare*fingerSize();
-
-  if (ImGui::BeginTable("PTEnvelope",2)) {
-    ImGui::TableSetupColumn("sliders",ImGuiTableColumnFlags_WidthFixed,slidersWidth);
-    ImGui::TableSetupColumn("drawing",ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-
-    // names above their sliders, centered
-    const float namesY=ImGui::GetCursorPosY();
-    const float rowX=ImGui::GetCursorPosX();
-    for (int j=0; j<envelopeSliderCount; j++) {
-      const char* name=FM_SHORT_NAME(envelopeSliders[j].nameIndex);
-      const float cellX=rowX+j*(sliderWidth+gap);
-      ImGui::SetCursorPos(ImVec2(cellX+0.5f*(sliderWidth-ImGui::CalcTextSize(name).x),namesY));
-      ImGui::TextUnformatted(name);
-    }
-    ImGui::SetCursorPosX(rowX);
-    for (int j=0; j<envelopeSliderCount; j++) {
-      const EnvelopeSlider& slider=envelopeSliders[j];
-      if (j>0) ImGui::SameLine();
-      P(CWVSliderScalar(slider.id,ImVec2(sliderWidth,envelopeSliderHeight),ImGuiDataType_U8,slider.value,slider.top,&_ZERO)); rightClickable
-    }
-
-    ImGui::TableNextColumn();
-    const float drawingHeight=envelopeSliderHeight+ImGui::GetTextLineHeightWithSpacing();
-    drawFMEnv(op.tl&maxTl,op.ar,op.dr,op.d2r,op.rr,op.sl,op.sus,op.ssgEnv&8,ins->fm.alg,maxTl,maxArDr,15,ImVec2(ImGui::GetContentRegionAvail().x,drawingHeight),ins->type);
-    ImGui::EndTable();
-  }
-
-  // TL: the operator's volume, a full-width row. Drawn like stock's
-  // vertical slider: towards the max end (here the right) is louder.
-  op.tl&=maxTl;
-  ImGui::SetNextItemWidth(-FLT_MIN);
-  snprintf(label,1024,"%s: %%d",FM_NAME(FM_TL));
-  P(CWSliderScalar("##TL",ImGuiDataType_U8,&op.tl,&maxTl,&_ZERO,label)); rightClickable
-
-  // RS | AM (| TL ramp, YM2164 only)
-  bool tlRampAvailable=false;
-  if (!isOPN) {
-    for (int j=0; j<e->song.systemLen; j++) {
-      // a YM2151 set to chip type 1 is a YM2164 (OPP)
-      if (e->song.system[j]==DIV_SYSTEM_YM2151 && e->song.systemFlags[j].getInt("chipType",0)==1) {
-        tlRampAvailable=true;
-        break;
-      }
-    }
-  }
-  if (ImGui::BeginTable("PTScaling",tlRampAvailable?3:2)) {
-    ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    snprintf(label,1024,"%s: %%d",FM_NAME(FM_RS));
-    P(CWSliderScalar("##RS",ImGuiDataType_U8,&op.rs,&_ZERO,&_THREE,label)); rightClickable
-
-    ImGui::TableNextColumn();
-    snprintf(label,1024,"%s##AM",FM_NAME(FM_AM));
-    if (rocknixToggleButton(label,op.am,ImVec2(-FLT_MIN,0.0f))) {
-      op.am=!op.am;
-      PARAMETER;
-    }
-
-    if (tlRampAvailable) {
-      ImGui::TableNextColumn();
-      snprintf(label,1024,"%s##TLRamp",FM_NAME(FM_TLRAMP));
-      if (rocknixToggleButton(label,op.ksr,ImVec2(-FLT_MIN,0.0f))) {
-        op.ksr=!op.ksr;
-        PARAMETER;
-      }
-    }
-    ImGui::EndTable();
-  }
-
-  // SSG-EG last: the least used
-  if (isOPN) {
-    const bool ssgOn=(op.ssgEnv&8);
-    unsigned char ssgMode=op.ssgEnv&7;
-    if (ImGui::BeginTable("PTSSG",2)) {
-      ImGui::TableNextRow();
-      ImGui::TableNextColumn();
-      if (rocknixToggleButton(_("SSG-EG##SSGOn"),ssgOn,ImVec2(-FLT_MIN,0.0f))) {
-        op.ssgEnv^=8;
-        PARAMETER;
-      }
-      ImGui::TableNextColumn();
-      ImGui::BeginDisabled(!ssgOn);
-      ImGui::SetNextItemWidth(-FLT_MIN);
-      if (CWSliderScalar("##SSG",ImGuiDataType_U8,&ssgMode,&_ZERO,&_SEVEN,_(ssgEnvTypes[ssgMode]))) { PARAMETER
-        op.ssgEnv=(op.ssgEnv&8)|(ssgMode&7);
-      }
-      ImGui::EndDisabled();
-      ImGui::EndTable();
-    }
-    ImGui::BeginDisabled(!ssgOn);
-    drawSSGEnv(op.ssgEnv&7,ImVec2(ImGui::GetContentRegionAvail().x,fingerSize()));
-    ImGui::EndDisabled();
-  }
-}

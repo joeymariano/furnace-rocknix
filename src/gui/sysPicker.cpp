@@ -33,7 +33,7 @@ DivSystem FurnaceGUI::systemPicker(bool fullWidth) {
 
   ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   if (ImGui::InputTextWithHint("##SysSearch",_("Search..."),&sysSearchQuery)) reissueSearch=true;
-  if (beginTabBar("SysCats")) {
+  if (ImGui::BeginTabBar("SysCats")) {
     for (int i=0; chipCategories[i]; i++) {
       if (ImGui::BeginTabItem(_(chipCategoryNames[i]))) {
         if (ImGui::IsItemActive()) {
@@ -61,14 +61,14 @@ DivSystem FurnaceGUI::systemPicker(bool fullWidth) {
       }
     }
   }
- if (ImGui::BeginTable("SysList",1,ImGuiTableFlags_ScrollY|ImGuiTableFlags_BordersOuterH,chipPickerListSize(fullWidth))) {
+ if (ImGui::BeginTable("SysList",1,ImGuiTableFlags_ScrollY|ImGuiTableFlags_BordersOuterH,ImVec2(fullWidth ? ImGui::GetContentRegionAvail().x : 500.0f*dpiScale,200.0f*dpiScale))) {
     if (sysSearchQuery.empty()) {
       // display chip list
       for (int j=0; curSysSection[j]; j++) {
         if (!settings.hiddenSystems && CHECK_HIDDEN_SYSTEM(curSysSection[j])) continue;
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (ImGui::Selectable(e->getSystemName((DivSystem)curSysSection[j]),false,0,chipPickerItemSize())) ret=(DivSystem)curSysSection[j];
+        if (ImGui::Selectable(e->getSystemName((DivSystem)curSysSection[j]),false,0,ImVec2(500.0f*dpiScale,0.0f))) ret=(DivSystem)curSysSection[j];
         if (ImGui::IsItemHovered() && hoveredSys==DIV_SYSTEM_NULL) {
           hoveredSys=(DivSystem)curSysSection[j];
         }
@@ -79,7 +79,7 @@ DivSystem FurnaceGUI::systemPicker(bool fullWidth) {
         if (!settings.hiddenSystems && CHECK_HIDDEN_SYSTEM(i)) continue;
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (ImGui::Selectable(e->getSystemName(i),false,0,chipPickerItemSize())) ret=i;
+        if (ImGui::Selectable(e->getSystemName(i),false,0,ImVec2(500.0f*dpiScale,0.0f))) ret=i;
         if (ImGui::IsItemHovered() && hoveredSys==DIV_SYSTEM_NULL) {
           hoveredSys=i;
         }
@@ -87,9 +87,6 @@ DivSystem FurnaceGUI::systemPicker(bool fullWidth) {
     }
     ImGui::EndTable();
   }
-  // ROCKNIX: the description is for the chip under the pointer, and a
-  // finger doesn't hover, so the list gets that room instead
-  if (settings.rocknixMode) return ret;
   if (ImGui::BeginChild("SysDesc",ImVec2(0.0f,150.0f*dpiScale),0,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse)) {
     if (hoveredSys!=DIV_SYSTEM_NULL) {
       const DivSysDef* sysDef=e->getSystemDef(hoveredSys);

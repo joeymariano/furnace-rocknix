@@ -37,19 +37,16 @@ void FurnaceGUI::drawEffectList() {
       ImGui::EndPopup();
     }
     
-    const ImVec2 titlePos=reserveTitleBar(); // ROCKNIX: heading above the table
     if (ImGui::BeginTable("effectList",2,ImGuiTableFlags_ScrollY)) {
-      if (!settings.rocknixMode) ImGui::TableSetupScrollFreeze(0, 1);
-      ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,titleColumnWidth(0.0f,_("Name")));
+      ImGui::TableSetupScrollFreeze(0, 1);
+      ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed);
       ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch);
 
-      if (!settings.rocknixMode) { // ROCKNIX: drawTitleBar()
-        ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-        ImGui::TableNextColumn();
-        ImGui::Text(_("Name"));
-        ImGui::TableNextColumn();
-        ImGui::Text(_("Description"));
-      }
+      ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+      ImGui::TableNextColumn();
+      ImGui::Text(_("Name"));
+      ImGui::TableNextColumn();
+      ImGui::Text(_("Description"));
 
       const char* prevName=NULL;
       for (int i=0; i<256; i++) {
@@ -95,7 +92,6 @@ void FurnaceGUI::drawEffectList() {
           }
         }
       }
-      drawTitleBar(titlePos,{_("Name"),_("Description")});
       ImGui::EndTable();
     }
   }

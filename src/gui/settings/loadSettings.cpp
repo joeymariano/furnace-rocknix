@@ -305,7 +305,7 @@ void FurnaceGUI::readConfig(DivConfig& conf, FurnaceGUISettingGroups groups) {
     settings.headFontSize2=conf.getInt("headFontSize2",20);
     settings.headFontSize3=conf.getInt("headFontSize3",16);
     settings.headFontSize4=conf.getInt("headFontSize4",13);
-    settings.patFontSize=conf.getInt("patFontSize",GUI_PAT_FONT_SIZE_DEFAULT);
+    settings.patFontSize=conf.getInt("patFontSize",GUI_FONT_SIZE_DEFAULT);
     settings.iconSize=conf.getInt("iconSize",GUI_ICON_SIZE_DEFAULT);
 
     settings.mainFont=conf.getInt("mainFont",GUI_MAIN_FONT_DEFAULT);
@@ -398,7 +398,7 @@ void FurnaceGUI::readConfig(DivConfig& conf, FurnaceGUISettingGroups groups) {
     settings.centerPattern=conf.getBool("centerPattern",0);
     settings.ordersCursor=conf.getBool("ordersCursor",1);
     settings.oneDigitEffects=conf.getBool("oneDigitEffects",0);
-    settings.orderButtonPos=conf.getInt("orderButtonPos",GUI_ORDER_BUTTON_POS_DEFAULT);
+    settings.orderButtonPos=conf.getInt("orderButtonPos",2);
     settings.memUsageUnit=conf.getInt("memUsageUnit",1);
     settings.capitalMenuBar=conf.getBool("capitalMenuBar",0);
     settings.insIconsStyle=conf.getInt("insIconsStyle",1);
@@ -413,18 +413,17 @@ void FurnaceGUI::readConfig(DivConfig& conf, FurnaceGUISettingGroups groups) {
     settings.unifiedDataView=conf.getBool("unifiedDataView",0);
     settings.macroLayout=conf.getInt("macroLayout",0);
     settings.controlLayout=conf.getInt("controlLayout",3);
-    settings.rocknixMode=conf.getBool("rocknixMode",GUI_ROCKNIX_MODE_DEFAULT);
     settings.classicChipOptions=conf.getBool("classicChipOptions",0);
   }
 
   if (groups&GUI_SETTINGS_COLOR) {
     settings.guiColorsBase=conf.getInt("guiColorsBase",0);
     settings.guiColorsShading=conf.getInt("guiColorsShading",0);
-    settings.basicColors=conf.getBool("basicColors",GUI_BASIC_COLORS_DEFAULT);
+    settings.basicColors=conf.getBool("basicColors",1);
 
     // colors
     for (int i=0; i<GUI_COLOR_MAX; i++) {
-      uiColors[i]=ImGui::ColorConvertU32ToFloat4(conf.getInt(guiColors[i].name,defaultGUIColor(i)));
+      uiColors[i]=ImGui::ColorConvertU32ToFloat4(conf.getInt(guiColors[i].name,guiColors[i].defaultColor));
     }
   }
 
@@ -914,7 +913,6 @@ void FurnaceGUI::writeConfig(DivConfig& conf, FurnaceGUISettingGroups groups) {
     conf.set("unifiedDataView",settings.unifiedDataView);
     conf.set("macroLayout",settings.macroLayout);
     conf.set("controlLayout",settings.controlLayout);
-    conf.set("rocknixMode",settings.rocknixMode);
     conf.set("classicChipOptions",settings.classicChipOptions);
   }
 

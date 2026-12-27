@@ -64,7 +64,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
       ImGui::AlignTextToFramePadding();
-      if (smallButton(tempoView?_("Base Tempo##TempoOrHz"):_("Tick Rate##TempoOrHz"))) {
+      if (ImGui::SmallButton(tempoView?_("Base Tempo##TempoOrHz"):_("Tick Rate##TempoOrHz"))) {
         tempoView=!tempoView;
       }
       if (ImGui::IsItemHovered()) {
@@ -77,7 +77,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       ImGui::TableNextColumn();
       float avail=ImGui::GetContentRegionAvail().x;
       float halfAvail=(avail-ImGui::GetStyle().ItemSpacing.x)*0.5;
-      ImGui::SetNextItemWidth(stackedInputWidth(halfAvail));
+      ImGui::SetNextItemWidth(halfAvail);
       float setHz=tempoView?e->curSubSong->hz*2.5:e->curSubSong->hz;
       if (ImGui::InputFloat("##Rate",&setHz,1.0f,10.0f,"%g")) { MARK_MODIFIED
         if (tempoView) setHz/=2.5;
@@ -87,7 +87,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
         recalcTimestamps=true;
       }
       if (tempoView) {
-        stackedSameLine();
+        ImGui::SameLine();
         ImGui::Text("= %gHz",e->curSubSong->hz);
         ImGui::TableNextColumn();
         ImGui::Button(ICON_FA_STOP "##tapTempoPad");
@@ -116,11 +116,11 @@ void FurnaceGUI::drawSpeed(bool asChild) {
         }
       } else {
         if (e->curSubSong->hz>=49.98 && e->curSubSong->hz<=50.02) {
-          stackedSameLine();
+          ImGui::SameLine();
           ImGui::Text("PAL");
         }
         if (e->curSubSong->hz>=59.9 && e->curSubSong->hz<=60.11) {
-          stackedSameLine();
+          ImGui::SameLine();
           ImGui::Text("NTSC");
         }
       }
@@ -129,7 +129,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       ImGui::TableNextColumn();
       ImGui::AlignTextToFramePadding();
       if (keepGrooveAlive || e->curSubSong->speeds.len>2) {
-        if (smallButton(_("Groove"))) {
+        if (ImGui::SmallButton(_("Groove"))) {
           e->lockEngine([this]() {
             e->curSubSong->speeds.len=1;
           });
@@ -140,7 +140,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
           ImGui::SetTooltip(_("click for one speed"));
         }
       } else if (e->curSubSong->speeds.len>1) {
-        if (smallButton(_("Speeds"))) {
+        if (ImGui::SmallButton(_("Speeds"))) {
           e->lockEngine([this]() {
             e->curSubSong->speeds.len=4;
             e->curSubSong->speeds.val[2]=e->curSubSong->speeds.val[0];
@@ -153,7 +153,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
           ImGui::SetTooltip(_("click for groove pattern"));
         }
       } else {
-        if (smallButton(_("Speed"))) {
+        if (ImGui::SmallButton(_("Speed"))) {
           e->lockEngine([this]() {
             e->curSubSong->speeds.len=2;
             e->curSubSong->speeds.val[1]=e->curSubSong->speeds.val[0];
@@ -205,7 +205,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
           keepGrooveAlive=true;
         }
       } else {
-        ImGui::SetNextItemWidth(stackedInputWidth(halfAvail));
+        ImGui::SetNextItemWidth(halfAvail);
         if (ImGui::InputScalar("##Speed1",ImGuiDataType_U16,&e->curSubSong->speeds.val[0],&_ONE,&_THREE)) { MARK_MODIFIED
           if (e->curSubSong->speeds.val[0]<1) e->curSubSong->speeds.val[0]=1;
           if (e->curSubSong->speeds.val[0]>512) e->curSubSong->speeds.val[0]=512;
@@ -213,8 +213,8 @@ void FurnaceGUI::drawSpeed(bool asChild) {
           recalcTimestamps=true;
         }
         if (e->curSubSong->speeds.len>1) {
-          stackedSameLine();
-          ImGui::SetNextItemWidth(stackedInputWidth(halfAvail));
+          ImGui::SameLine();
+          ImGui::SetNextItemWidth(halfAvail);
           if (ImGui::InputScalar("##Speed2",ImGuiDataType_U16,&e->curSubSong->speeds.val[1],&_ONE,&_THREE)) { MARK_MODIFIED
             if (e->curSubSong->speeds.val[1]<1) e->curSubSong->speeds.val[1]=1;
             if (e->curSubSong->speeds.val[1]>512) e->curSubSong->speeds.val[1]=512;
@@ -251,7 +251,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       ImGui::AlignTextToFramePadding();
       ImGui::Text(_("Virtual Tempo"));
       ImGui::TableNextColumn();
-      ImGui::SetNextItemWidth(stackedInputWidth(halfAvail));
+      ImGui::SetNextItemWidth(halfAvail);
       if (ImGui::InputScalar("##VTempoN",ImGuiDataType_S16,&e->curSubSong->virtualTempoN,&_ONE,&_TEN)) { MARK_MODIFIED
         if (e->curSubSong->virtualTempoN<1) e->curSubSong->virtualTempoN=1;
         if (e->curSubSong->virtualTempoN>255) e->curSubSong->virtualTempoN=255;
@@ -261,8 +261,8 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip(_("Numerator"));
       }
-      stackedSameLine();
-      ImGui::SetNextItemWidth(stackedInputWidth(halfAvail));
+      ImGui::SameLine();
+      ImGui::SetNextItemWidth(halfAvail);
       if (ImGui::InputScalar("##VTempoD",ImGuiDataType_S16,&e->curSubSong->virtualTempoD,&_ONE,&_TEN)) { MARK_MODIFIED
         if (e->curSubSong->virtualTempoD<1) e->curSubSong->virtualTempoD=1;
         if (e->curSubSong->virtualTempoD>255) e->curSubSong->virtualTempoD=255;
@@ -297,12 +297,12 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       ImGui::AlignTextToFramePadding();
       ImGui::Text(_("Highlight"));
       ImGui::TableNextColumn();
-      ImGui::SetNextItemWidth(stackedInputWidth(halfAvail));
+      ImGui::SetNextItemWidth(halfAvail);
       if (ImGui::InputScalar("##Highlight1",ImGuiDataType_U8,&e->curSubSong->hilightA,&_ONE,&_FOUR)) {
         MARK_MODIFIED;
       }
-      stackedSameLine();
-      ImGui::SetNextItemWidth(stackedInputWidth(halfAvail));
+      ImGui::SameLine();
+      ImGui::SetNextItemWidth(halfAvail);
       if (ImGui::InputScalar("##Highlight2",ImGuiDataType_U8,&e->curSubSong->hilightB,&_ONE,&_FOUR)) {
         MARK_MODIFIED;
       }
@@ -312,7 +312,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       ImGui::AlignTextToFramePadding();
       ImGui::Text(_("Arp Speed"));
       ImGui::TableNextColumn();
-      ImGui::SetNextItemWidth(stackedInputWidth(halfAvail));
+      ImGui::SetNextItemWidth(halfAvail);
       if (ImGui::InputScalar("##ArpLen",ImGuiDataType_U8,&e->curSubSong->arpLen,&_ONE,&_FOUR)) {
         if (e->curSubSong->arpLen<1) e->curSubSong->arpLen=1;
         MARK_MODIFIED;
@@ -321,7 +321,7 @@ void FurnaceGUI::drawSpeed(bool asChild) {
       ImGui::EndTable();
     }
 
-    sectionBreak(); // ROCKNIX: a gap, not a line
+    ImGui::Separator();
 
     if (ImGui::BeginTable("Props2",3,ImGuiTableFlags_SizingStretchProp)) {
       ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,0.0);

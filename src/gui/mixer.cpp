@@ -218,7 +218,7 @@ void FurnaceGUI::drawMixer() {
   }
   if (!mixerOpen) return;
   if (mobileUI) {
-    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+mobileMenuWidth()*mobileMenuPos,0.0f));
+    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+0.5*canvasW*mobileMenuPos,0.0f));
     patWindowSize=(portrait?ImVec2(canvasW,canvasH-(0.16*canvasW)):ImVec2(canvasW-(0.16*canvasH),canvasH));
     ImGui::SetNextWindowPos(patWindowPos);
     ImGui::SetNextWindowSize(patWindowSize);
@@ -226,12 +226,9 @@ void FurnaceGUI::drawMixer() {
     ImGui::SetNextWindowSizeConstraints(ImVec2(400.0f*dpiScale,200.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Mixer",&mixerOpen,globalWinFlags|(settings.allowEditDocking?0:ImGuiWindowFlags_NoDocking),_("Mixer"))) {
-    ImGui::PushFont(NULL,rocknixFontSize());
-    if (beginTabBar("MixerView")) {
+    if (ImGui::BeginTabBar("MixerView")) {
       if (ImGui::BeginTabItem(_("Mixer"))) {
-        // ROCKNIX: sliders and meters widen along with the bigger text
-        const float itemWidth=scaleWithRocknixFont(60*dpiScale);
-        const float masterWidth=scaleWithRocknixFont(40*dpiScale);
+        const float itemWidth=60*dpiScale;
         float maxY=ImGui::GetContentRegionAvail().y;
         if (settings.mixerLayout) {
           ImGui::TextUnformatted(_("Master Volume"));
@@ -264,13 +261,13 @@ void FurnaceGUI::drawMixer() {
           ImGui::SameLine();
           if (settings.mixerStyle==2) {
             ImVec2 pos=ImGui::GetCursorScreenPos();
-            drawVolMeterInternal(ImGui::GetWindowDrawList(),ImRect(pos,pos+ImVec2(masterWidth,maxY)),peak,e->getAudioDescGot().outChans,false);
+            drawVolMeterInternal(ImGui::GetWindowDrawList(),ImRect(pos,pos+ImVec2(40*dpiScale,maxY)),peak,e->getAudioDescGot().outChans,false);
             ImGui::PushStyleColor(ImGuiCol_FrameBg,0);
             ImGui::PushStyleColor(ImGuiCol_FrameBgActive,0);
             ImGui::PushStyleColor(ImGuiCol_FrameBgHovered,127<<IM_COL32_A_SHIFT);
             ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,0);
           }
-          if (ImGui::VSliderFloat("##mixerMaster",ImVec2(masterWidth,maxY),&e->song.masterVol,0,3,"%.2fx")) {
+          if (ImGui::VSliderFloat("##mixerMaster",ImVec2(40*dpiScale,maxY),&e->song.masterVol,0,3,"%.2fx")) {
             if (e->song.masterVol<0) e->song.masterVol=0;
             if (e->song.masterVol>3) e->song.masterVol=3;
             MARK_MODIFIED;
@@ -281,8 +278,8 @@ void FurnaceGUI::drawMixer() {
             ImGui::PopStyleVar();
           } else if (settings.mixerStyle==1) {
             ImVec2 pos=ImGui::GetCursorScreenPos();
-            drawVolMeterInternal(ImGui::GetWindowDrawList(),ImRect(pos,pos+ImVec2(masterWidth,maxY)),peak,e->getAudioDescGot().outChans,false);
-            ImGui::Dummy(ImVec2(masterWidth,maxY));
+            drawVolMeterInternal(ImGui::GetWindowDrawList(),ImRect(pos,pos+ImVec2(40*dpiScale,maxY)),peak,e->getAudioDescGot().outChans,false);
+            ImGui::Dummy(ImVec2(40*dpiScale,maxY));
             ImGui::SameLine();
           }
           // figure out if we need to cut the height for the scrollbar
@@ -297,7 +294,6 @@ void FurnaceGUI::drawMixer() {
           if ((itemCalcWidth*e->song.systemLen)>realwidth) maxY-=ImGui::GetStyle().ScrollbarSize;
         }
         if (ImGui::BeginChild("##mixerPerChipContainer",ImVec2(0,0),0,ImGuiWindowFlags_HorizontalScrollbar)) {
-          const float chipWidth=mixerChipWidth(itemWidth); // ROCKNIX: chips share the width
           for (int i=0; i<e->song.systemLen; i++) {
             if (settings.mixerLayout==0) {
               ImGui::GetWindowDrawList()->AddRectFilled(
@@ -308,7 +304,7 @@ void FurnaceGUI::drawMixer() {
               ImGui::Dummy(ImVec2(dpiScale,maxY));
               ImGui::SameLine();
             }
-            if (chipMixer(i,ImVec2(chipWidth,maxY))) MARK_MODIFIED;
+            if (chipMixer(i,ImVec2(itemWidth,maxY))) MARK_MODIFIED;
             if (settings.mixerLayout==0) ImGui::SameLine();
           }
         }
@@ -318,32 +314,18 @@ void FurnaceGUI::drawMixer() {
       if (ImGui::BeginTabItem(_("Patchbay"))) {
         std::map<unsigned int,ImVec2> portPos;
 
-        // stock: 3 equal columns. ROCKNIX: the labels are too long for
-        // that, so each takes the width it needs and wraps if it doesn't fit
-        const bool wrapOptions=settings.rocknixMode;
-        auto nextOption=[this,wrapOptions](const char* label) {
-          if (!wrapOptions) {
-            ImGui::TableNextColumn();
-            return;
-          }
-          const float box=ImGui::GetFrameHeight();
-          const float labelWidth=ImGui::CalcTextSize(label).x;
-          toolbarSameLine(ImVec2(box+ImGui::GetStyle().ItemInnerSpacing.x+labelWidth,box));
-        };
-        if (wrapOptions || ImGui::BeginTable("PatchbayOptions",3)) {
-          if (!wrapOptions) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-          }
+        if (ImGui::BeginTable("PatchbayOptions",3)) {
+          ImGui::TableNextRow();
+          ImGui::TableNextColumn();
           if (ImGui::Checkbox(_("Automatic patchbay"),&e->song.patchbayAuto)) {
             if (e->song.patchbayAuto) e->autoPatchbayP();
             MARK_MODIFIED;
           }
-          nextOption(_("Display hidden ports"));
+          ImGui::TableNextColumn();
           ImGui::Checkbox(_("Display hidden ports"),&displayHiddenPorts);
-          nextOption(_("Display internal"));
+          ImGui::TableNextColumn();
           ImGui::Checkbox(_("Display internal"),&displayInternalPorts);
-          if (!wrapOptions) ImGui::EndTable();
+          ImGui::EndTable();
         }
 
         hoveredPortSet=0x1fff;
@@ -500,7 +482,7 @@ void FurnaceGUI::drawMixer() {
       }
       ImGui::EndTabBar();
     }
-    ImGui::PopFont();
+
   }
   if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_MIXER;
   ImGui::End();
@@ -604,14 +586,8 @@ bool FurnaceGUI::chipMixer(int which, ImVec2 size) {
       ImGui::NewLine();
 
       float volSliderHeight=size.y-ImGui::GetStyle().FramePadding.y*7-textHeight*2;
-      // ROCKNIX: down to the two panning sliders, with no space left over
-      if (settings.rocknixMode) volSliderHeight=size.y-2.0f*ImGui::GetFrameHeightWithSpacing();
 
-      const char* chipName=e->getSystemName(e->song.system[which]);
-      const float nameLength=volSliderHeight-(ImGui::GetCursorPosY()-curPos.y);
-      ImGui::PushFont(NULL,mixerNameFontSize(chipName,nameLength)); // ROCKNIX: shrinks to fit
-      VerticalText(nameLength,true,"%s",chipName);
-      ImGui::PopFont();
+      VerticalText(volSliderHeight-(ImGui::GetCursorPosY()-curPos.y),true,"%s",e->getSystemName(e->song.system[which]));
 
       ImGui::SameLine();
 

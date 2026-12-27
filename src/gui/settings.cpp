@@ -99,9 +99,25 @@ void FurnaceGUI::drawSettings() {
     }
     const float buttonsHeight=ImGui::GetFontSize()+ImGui::GetStyle().FramePadding.y*4.0f;
     const bool vertical=ImGui::GetWindowHeight()>ImGui::GetWindowWidth();
-    // import, export and reset. Stock: beside the search box. ROCKNIX:
-    // beside OK/Cancel/Apply, so the search box gets its column's full width
-    auto drawImportExportReset=[this]() {
+    if (ImGui::BeginTable("nnsTable",vertical?1:2,ImGuiTableFlags_Resizable|(vertical?ImGuiTableFlags_BordersInnerH:0))) {
+      if (vertical) {
+        ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch);
+      } else {
+        ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch,0.2f);
+        ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch,0.8f);
+      }
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x-ImGui::CalcTextSize(ICON_FA_BARS).x-ImGui::GetStyle().FramePadding.x*4.0f);
+      if (ImGui::InputTextWithHint("##nnsSearch",_("Search..."),settingsFilter.InputBuf,IM_ARRAYSIZE(settingsFilter.InputBuf))) {
+        settingsFilter.Build();
+        settingsShowItemResults=true;
+      }
+      if (settingsRequested) {
+        settingsRequested=false;
+        ImGui::SetKeyboardFocusHere(-1);
+      }
+      ImGui::SameLine();
       ImGui::Button(ICON_FA_BARS "##SettingsImportExportReset");
       if (ImGui::BeginPopupContextItem("##SettingsImportExportResetPopup",ImGuiPopupFlags_MouseButtonLeft)) {
         if (ImGui::MenuItem(_("import..."))) {
@@ -119,29 +135,6 @@ void FurnaceGUI::drawSettings() {
         }
         popDestColor();
         ImGui::EndPopup();
-      }
-    };
-    if (ImGui::BeginTable("nnsTable",vertical?1:2,ImGuiTableFlags_Resizable|(vertical?ImGuiTableFlags_BordersInnerH:0))) {
-      if (vertical) {
-        ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch);
-      } else {
-        ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch,0.2f);
-        ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch,0.8f);
-      }
-      ImGui::TableNextRow();
-      ImGui::TableNextColumn();
-      ImGui::SetNextItemWidth(stackedInputWidth(ImGui::GetContentRegionAvail().x-ImGui::CalcTextSize(ICON_FA_BARS).x-ImGui::GetStyle().FramePadding.x*4.0f));
-      if (ImGui::InputTextWithHint("##nnsSearch",_("Search..."),settingsFilter.InputBuf,IM_ARRAYSIZE(settingsFilter.InputBuf))) {
-        settingsFilter.Build();
-        settingsShowItemResults=true;
-      }
-      if (settingsRequested) {
-        settingsRequested=false;
-        ImGui::SetKeyboardFocusHere(-1);
-      }
-      if (!settings.rocknixMode) {
-        ImGui::SameLine();
-        drawImportExportReset();
       }
       SettingsCategory* resetScroll=NULL;
       ImVec2 childSize=ImGui::GetContentRegionAvail();
@@ -199,10 +192,6 @@ void FurnaceGUI::drawSettings() {
       settingsChanged=false;
     }
     ImGui::EndDisabled();
-    if (settings.rocknixMode) {
-      ImGui::SameLine();
-      drawImportExportReset();
-    }
   }
   if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_SETTINGS;
   ImGui::End();
@@ -497,7 +486,7 @@ bool FurnaceGUI::exportConfig(String path) {
 
 void FurnaceGUI::resetColors() {
   for (int i=0; i<GUI_COLOR_MAX; i++) {
-    uiColors[i]=ImGui::ColorConvertU32ToFloat4(defaultGUIColor(i));
+    uiColors[i]=ImGui::ColorConvertU32ToFloat4(guiColors[i].defaultColor);
   }
 }
 
@@ -909,8 +898,6 @@ void FurnaceGUI::applyUISettings(bool updateFonts) {
   } else {
     sty.PopupRounding=0.0f;
   }
-  // ROCKNIX: pop-up corners match the buttons
-  if (settings.rocknixMode) sty.PopupRounding=sty.FrameRounding;
   if (settings.roundedTabs) {
     sty.TabRounding=4.0f;
   } else {
@@ -951,7 +938,6 @@ void FurnaceGUI::applyUISettings(bool updateFonts) {
   }
 
   sty.ScaleAllSizes(dpiScale);
-  applyRocknixStyle(sty); // after scaling: it sets an unscalable FLT_MAX
 
   ImGui::GetStyle()=sty;
 
@@ -959,7 +945,7 @@ void FurnaceGUI::applyUISettings(bool updateFonts) {
 
   ImGui::GetIO().ConfigInputTrickleEventQueue=settings.eventDelay;
   ImGui::GetIO().ConfigWindowsMoveFromTitleBarOnly=settings.moveWindowTitle;
-  ImGui::GetIO().ConfigInertialScrollToleranceSqr=inertialScrollTolerance();
+  ImGui::GetIO().ConfigInertialScrollToleranceSqr=pow(dpiScale*4.0f,2.0f);
   ImGui::GetIO().MouseDoubleClickTime=settings.doubleClickTime;
   ImGui::GetIO().ScrollTextSpacing=8.0*dpiScale;
   ImGui::GetIO().ScrollTextSpeed=60.0*dpiScale;

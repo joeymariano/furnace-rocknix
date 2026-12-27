@@ -251,8 +251,6 @@ void FurnaceGUI::drawMobileControls() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0.0f,0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,mobileEditButtonSize.x);
     if (ImGui::Begin("MobileEdit",NULL,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoDecoration)) {
-      ImGui::PushFont(NULL,mobileEditFontSize());
-      ImVec2 pencilSize=mobileEditButtonSize;
       bool mobileEditWas=mobileEdit;
       if (ImGui::IsMouseReleased(ImGuiMouseButton_Left) && mobileEdit) {
         mobileEdit=false;
@@ -306,18 +304,11 @@ void FurnaceGUI::drawMobileControls() {
           buttonDir=mobileButtonAngles[buttonLayout][curButtonPos];
           buttonDist=mobileButtonDistances[buttonLayout][curButtonPos]*mobileEditButtonSize.x*1.6f;
 
-          ImVec2 buttonPos=ImVec2(
+          ImGui::SetCursorPos(ImVec2(
             (mobileEditButtonPos.x*canvasW)+cos(buttonDir*2.0*M_PI)*buttonDist*buttonMirrorX*anim,
             (mobileEditButtonPos.y*canvasH)+sin(buttonDir*2.0*M_PI)*buttonDist*buttonMirrorY*anim
-          );
-          ImVec2 buttonSize=mobileEditButtonSize;
-          mobileEditGridPlace(mobileEditGridCell(i),anim,buttonPos,buttonSize);
-          ImGui::SetCursorPos(buttonPos);
-          const char* buttonLabel=_(mobileButtonLabels[i+mobileEditPage*8]);
-          ImGui::PushFont(NULL,mobileEditLabelFontSize(buttonLabel,buttonSize));
-          bool buttonPressed=ImGui::Button(buttonLabel,buttonSize);
-          ImGui::PopFont();
-          if (buttonPressed) {
+          ));
+          if (ImGui::Button(_(mobileButtonLabels[i+mobileEditPage*8]),mobileEditButtonSize)) {
             if (mobileButtonActions[i+mobileEditPage*8]) {
               doAction(mobileButtonActions[i+mobileEditPage*8]);
             }
@@ -329,16 +320,13 @@ void FurnaceGUI::drawMobileControls() {
           curButtonPos++;
         }
 
-        ImVec2 pencilPos=ImVec2(mobileEditButtonPos.x*canvasW,mobileEditButtonPos.y*canvasH);
-        mobileEditGridPlace(mobileEditPencilCell,mobileEditAnim,pencilPos,pencilSize);
-        ImGui::SetCursorPos(pencilPos);
+        ImGui::SetCursorPos(ImVec2(mobileEditButtonPos.x*canvasW,mobileEditButtonPos.y*canvasH));
       } else {
         float avail=portrait?ImGui::GetContentRegionAvail().y:ImGui::GetContentRegionAvail().x;
         mobileEditButtonSize=ImVec2(avail,avail);
-        pencilSize=mobileEditButtonSize;
       }
 
-      if (ImGui::Button(ICON_FA_PENCIL "##Edit",pencilSize)) {
+      if (ImGui::Button(ICON_FA_PENCIL "##Edit",mobileEditButtonSize)) {
         // click
         if (mobileEditWas) {
           if (++mobileEditPage>3) mobileEditPage=0;
@@ -350,17 +338,16 @@ void FurnaceGUI::drawMobileControls() {
       if (ImGui::IsItemClicked() && !mobileEdit && mobileMenuPos<=0.0) {
         dragMobileEditButton=true;
       }
-      ImGui::PopFont();
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
   }
   
-  ImGui::SetNextWindowPos(portrait?ImVec2(0.0f,((1.0-mobileMenuPos*0.65)*canvasH)-(0.16*canvasW)):ImVec2(mobileMenuWidth()*mobileMenuPos,0.0f));
+  ImGui::SetNextWindowPos(portrait?ImVec2(0.0f,((1.0-mobileMenuPos*0.65)*canvasH)-(0.16*canvasW)):ImVec2(0.5*canvasW*mobileMenuPos,0.0f));
   ImGui::SetNextWindowSize(portrait?ImVec2(canvasW,0.16*canvasW):ImVec2(0.16*canvasH,canvasH));
   if (ImGui::Begin("Mobile Controls",NULL,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|globalWinFlags,_("Mobile Controls"))) {
     float avail=portrait?ImGui::GetContentRegionAvail().y:ImGui::GetContentRegionAvail().x;
-    ImVec2 buttonSize=mobileControlsButtonSize(avail);
+    ImVec2 buttonSize=ImVec2(avail,avail);
     const char* mobButtonName=ICON_FA_CHEVRON_RIGHT "##MobileMenu";
     if (portrait) mobButtonName=ICON_FA_CHEVRON_UP "##MobileMenu";
     if (mobileMenuOpen) {
@@ -431,74 +418,67 @@ void FurnaceGUI::drawMobileControls() {
   if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_EDIT_CONTROLS;
   ImGui::End();
 
-  ImGui::SetNextWindowPos(portrait?ImVec2(0.0f,((1.0-mobileMenuPos*0.65)*canvasH)):ImVec2(mobileMenuWidth()*(mobileMenuPos-1.0),0.0f));
-  ImGui::SetNextWindowSize(portrait?ImVec2(canvasW,0.65*canvasH):ImVec2(mobileMenuWidth(),canvasH));
+  ImGui::SetNextWindowPos(portrait?ImVec2(0.0f,((1.0-mobileMenuPos*0.65)*canvasH)):ImVec2(0.5*canvasW*(mobileMenuPos-1.0),0.0f));
+  ImGui::SetNextWindowSize(portrait?ImVec2(canvasW,0.65*canvasH):ImVec2(0.5*canvasW,canvasH));
   if (ImGui::Begin("Mobile Menu",NULL,ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse|globalWinFlags,_("Mobile Menu"))) {
-    ImGui::PushFont(NULL,rocknixFontSize());
-    const int sceneColumns=mobileMenuSceneColumns();
-    if (ImGui::BeginTable("SceneSel",sceneColumns)) {
-      for (int i=0; i<sceneColumns; i++) {
-        ImGui::TableSetupColumn(fmt::sprintf("c%d",i).c_str(),ImGuiTableColumnFlags_WidthStretch,1.0f);
-      }
+    if (ImGui::BeginTable("SceneSel",5)) {
+      ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthStretch,1.0f);
+      ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch,1.0f);
+      ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch,1.0f);
+      ImGui::TableSetupColumn("c3",ImGuiTableColumnFlags_WidthStretch,1.0f);
+      ImGui::TableSetupColumn("c4",ImGuiTableColumnFlags_WidthStretch,1.0f);
 
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
       ImVec2 buttonSize=ImGui::GetContentRegionAvail();
-      buttonSize.y=mobileMenuSceneTabHeight();
+      buttonSize.y=30.0f*dpiScale;
 
-      // ROCKNIX: its own button order (see drawRocknixSceneButtons)
-      if (settings.rocknixMode) {
-        drawRocknixSceneButtons(buttonSize);
-      } else {
-        if (ImGui::Button(_("Pattern"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_PATTERN);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Orders"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_ORDERS);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Ins"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_INSTRUMENT);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Wave"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_WAVETABLE);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Sample"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_SAMPLE);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Song"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_SONG);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Channels"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_CHANNELS);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Chips"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_CHIPS);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Mixer"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_MIXER);
-        }
-        ImGui::TableNextColumn();
-        if (ImGui::Button(_("Other"),buttonSize)) {
-          selectMobileScene(GUI_SCENE_OTHER);
-        }
+      if (ImGui::Button(_("Pattern"),buttonSize)) {
+        mobScene=GUI_SCENE_PATTERN;
+      }
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Orders"),buttonSize)) {
+        mobScene=GUI_SCENE_ORDERS;
+      }
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Ins"),buttonSize)) {
+        mobScene=GUI_SCENE_INSTRUMENT;
+      }
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Wave"),buttonSize)) {
+        mobScene=GUI_SCENE_WAVETABLE;
+      }
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Sample"),buttonSize)) {
+        mobScene=GUI_SCENE_SAMPLE;
+      }
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Song"),buttonSize)) {
+        mobScene=GUI_SCENE_SONG;
+      }
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Channels"),buttonSize)) {
+        mobScene=GUI_SCENE_CHANNELS;
+      }
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Chips"),buttonSize)) {
+        mobScene=GUI_SCENE_CHIPS;
+      }
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Mixer"),buttonSize)) {
+        mobScene=GUI_SCENE_MIXER;
+      }
+      ImGui::TableNextColumn();
+      if (ImGui::Button(_("Other"),buttonSize)) {
+        mobScene=GUI_SCENE_OTHER;
       }
       ImGui::EndTable();
     }
-    ImGui::PopFont();
 
-    // ROCKNIX: the menu is only the scene buttons. Each list is on top of
-    // its own screen instead (Ins, Wave, Sample), so no line and no content.
-    if (!settings.rocknixMode) ImGui::Separator();
+    ImGui::Separator();
 
-    if (!settings.rocknixMode) switch (mobScene) {
+    switch (mobScene) {
       case GUI_SCENE_PATTERN:
       case GUI_SCENE_ORDERS:
       case GUI_SCENE_INSTRUMENT:
@@ -518,9 +498,64 @@ void FurnaceGUI::drawMobileControls() {
           drawSampleList(true);
         }
         break;
-      case GUI_SCENE_SONG:
-        drawMobileSongContent();
+      case GUI_SCENE_SONG: {
+        if (ImGui::Button(_("New"))) {
+          mobileMenuOpen=false;
+          //doAction(GUI_ACTION_NEW);
+          if (modified) {
+            showWarning(_("Unsaved changes! Save changes before creating a new song?"),GUI_WARN_NEW);
+          } else {
+            displayNew=true;
+          }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Open"))) {
+          mobileMenuOpen=false;
+          doAction(GUI_ACTION_OPEN);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Save"))) {
+          mobileMenuOpen=false;
+          doAction(GUI_ACTION_SAVE);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Save as..."))) {
+          mobileMenuOpen=false;
+          doAction(GUI_ACTION_SAVE_AS);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Export"))) {
+          doAction(GUI_ACTION_EXPORT);
+        }
+
+        if (ImGui::Button(_("Restore Backup"))) {
+          mobileMenuOpen=false;
+          doAction(GUI_ACTION_OPEN_BACKUP);
+        }
+
+        ImGui::Separator();
+
+        if (ImGui::BeginTabBar("MobileSong")) {
+          if (ImGui::BeginTabItem(_("Song Info"))) {
+            drawSongInfo(true);
+            ImGui::EndTabItem();
+          }
+          if (ImGui::BeginTabItem(_("Subsongs"))) {
+            drawSubSongs(true);
+            ImGui::EndTabItem();
+          }
+          if (ImGui::BeginTabItem(_("Speed"))) {
+            drawSpeed(true);
+            ImGui::EndTabItem();
+          }
+          if (ImGui::BeginTabItem(_("Comments"))) {
+            drawNotes(true);
+            ImGui::EndTabItem();
+          }
+          ImGui::EndTabBar();
+        }
         break;
+      }
       case GUI_SCENE_CHANNELS:
         ImGui::Text(_("Channels here..."));
         break;
@@ -531,9 +566,107 @@ void FurnaceGUI::drawMobileControls() {
       case GUI_SCENE_MIXER:
         ImGui::Text(_("What the hell..."));
         break;
-      case GUI_SCENE_OTHER:
-        drawMobileOtherContent();
+      case GUI_SCENE_OTHER: {
+        if (ImGui::Button(_("Osc"))) {
+          oscOpen=!oscOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("ChanOsc"))) {
+          chanOscOpen=!chanOscOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("RegView"))) {
+          regViewOpen=!regViewOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Stats"))) {
+          statsOpen=!statsOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Grooves"))) {
+          groovesOpen=!groovesOpen;
+        }
+        if (ImGui::Button(_("Compat Flags"))) {
+          compatFlagsOpen=!compatFlagsOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("XYOsc"))) {
+          xyOscOpen=!xyOscOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Meter"))) {
+          volMeterOpen=!volMeterOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Memory"))) {
+          memoryOpen=!memoryOpen;
+        }
+
+        if (ImGui::Button(_("CV"))) {
+          cvOpen=!cvOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Presets"))) {
+          userPresetsOpen=!userPresetsOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Backups"))) {
+          backupsManagerOpen=!backupsManagerOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("PatManager"))) {
+          patManagerOpen=!patManagerOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("CSPlayer"))) {
+          csPlayerOpen=!csPlayerOpen;
+        }
+
+        ImGui::Separator();
+
+        ImGui::Button(_("Panic"));
+        ImGui::SameLine();
+        if (ImGui::Button(_("Settings"))) {
+          mobileMenuOpen=false;
+          settingsOpen=true;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Log"))) {
+          logOpen=!logOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Debug"))) {
+          debugOpen=!debugOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("About"))) {
+          mobileMenuOpen=false;
+          mobileMenuPos=0.0f;
+          aboutOpen=true;
+        }
+        if (ImGui::Button(_("WelcPopup"))) {
+          tutorial.protoWelcome=false;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("EffectList"))) {
+          effectListOpen=!effectListOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("RefPlayer"))) {
+          refPlayerOpen=!refPlayerOpen;
+        }
+        if (ImGui::Button(_("Tuner"))) {
+          tunerOpen=!tunerOpen;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(_("Spectrum"))) {
+          spectrumOpen=!spectrumOpen;
+        }
+        if (ImGui::Button(_("Switch to Desktop Mode"))) {
+          toggleMobileUI(!mobileUI);
+        }
         break;
+      }
     }
   }
   ImGui::End();
@@ -573,7 +706,7 @@ void FurnaceGUI::drawEditControls() {
           ImGui::TableNextRow();
           ImGui::TableNextColumn();
           ImGui::AlignTextToFramePadding();
-          if (smallButton(changeCoarse?_("Coarse Step"):_("Edit Step"))) {
+          if (ImGui::SmallButton(changeCoarse?_("Coarse Step"):_("Edit Step"))) {
             changeCoarse=!changeCoarse;
           }
           ImGui::TableNextColumn();
@@ -746,7 +879,7 @@ void FurnaceGUI::drawEditControls() {
         }
 
         ImGui::SameLine();
-        if (smallButton(changeCoarse?_("Coarse Step"):_("Edit Step"))) {
+        if (ImGui::SmallButton(changeCoarse?_("Coarse Step"):_("Edit Step"))) {
           changeCoarse=!changeCoarse;
         }
         ImGui::SameLine();
@@ -871,7 +1004,7 @@ void FurnaceGUI::drawEditControls() {
           }
         }
 
-        if (smallButton(changeCoarse?_("Coarse"):_("Step"))) {
+        if (ImGui::SmallButton(changeCoarse?_("Coarse"):_("Step"))) {
           changeCoarse=!changeCoarse;
         }
         ImGui::SetNextItemWidth(avail);
@@ -1047,7 +1180,7 @@ void FurnaceGUI::drawEditControls() {
         }
 
         ImGui::AlignTextToFramePadding();
-        if (smallButton(changeCoarse?_("Coarse"):_("Step"))) {
+        if (ImGui::SmallButton(changeCoarse?_("Coarse"):_("Step"))) {
           changeCoarse=!changeCoarse;
         }
         ImGui::SameLine();
@@ -1080,178 +1213,5 @@ void FurnaceGUI::drawEditControls() {
       if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_EDIT_CONTROLS;
       ImGui::End();
       break;
-  }
-}
-
-// Song file buttons and Song Info/Subsongs/Speed/Comments tabs. Stock mobile
-// UI shows them inside the menu; ROCKNIX mode on their own screen
-// (drawMenuScene in rocknix.cpp).
-void FurnaceGUI::drawMobileSongContent() {
-  const ImVec2 fileButton=toolbarButtonSize();
-  if (ImGui::Button(_("New"),fileButton)) {
-    mobileMenuOpen=false;
-    //doAction(GUI_ACTION_NEW);
-    if (modified) {
-      showWarning(_("Unsaved changes! Save changes before creating a new song?"),GUI_WARN_NEW);
-    } else {
-      displayNew=true;
-    }
-  }
-  toolbarSameLine(fileButton);
-  if (ImGui::Button(_("Open"),fileButton)) {
-    mobileMenuOpen=false;
-    doAction(GUI_ACTION_OPEN);
-  }
-  toolbarSameLine(fileButton);
-  if (ImGui::Button(_("Save"),fileButton)) {
-    mobileMenuOpen=false;
-    doAction(GUI_ACTION_SAVE);
-  }
-  toolbarSameLine(fileButton);
-  if (ImGui::Button(_("Save as..."),fileButton)) {
-    mobileMenuOpen=false;
-    doAction(GUI_ACTION_SAVE_AS);
-  }
-  toolbarSameLine(fileButton);
-  if (ImGui::Button(_("Export"),fileButton)) {
-    doAction(GUI_ACTION_EXPORT);
-  }
-  // ROCKNIX: continue the menu's grid; stock starts a new line here
-  if (settings.rocknixMode) toolbarSameLine(fileButton);
-  if (ImGui::Button(_("Restore Backup"),spanToolbarCells(fileButton,2))) {
-    mobileMenuOpen=false;
-    doAction(GUI_ACTION_OPEN_BACKUP);
-  }
-
-  sectionBreak(); // ROCKNIX: a gap, not a line
-
-  if (beginTabBar("MobileSong")) {
-    if (ImGui::BeginTabItem(_("Song Info"))) {
-      drawSongInfo(true);
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem(_("Subsongs"))) {
-      drawSubSongs(true);
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem(_("Speed"))) {
-      drawSpeed(true);
-      ImGui::EndTabItem();
-    }
-    if (ImGui::BeginTabItem(_("Comments"))) {
-      drawNotes(true);
-      ImGui::EndTabItem();
-    }
-    ImGui::EndTabBar();
-  }
-}
-
-// Other's grid of tool buttons. Stock mobile UI shows them inside the menu;
-// ROCKNIX mode on their own screen (drawMenuScene in rocknix.cpp),
-// 3 per row: labels such as "Compat Flags" don't fit in a quarter at 26px.
-void FurnaceGUI::drawMobileOtherContent() {
-  const ImVec2 otherButton=settings.rocknixMode?ImVec2(rowItemWidth(3),mobileMenuTabHeight()):ImVec2(0,0);
-  const ImVec2 wideButton=settings.rocknixMode?ImVec2(ImGui::GetContentRegionAvail().x,mobileMenuTabHeight()):ImVec2(0,0);
-  if (ImGui::Button(_("Osc"),otherButton)) {
-    oscOpen=!oscOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("ChanOsc"),otherButton)) {
-    chanOscOpen=!chanOscOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("RegView"),otherButton)) {
-    regViewOpen=!regViewOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Stats"),otherButton)) {
-    statsOpen=!statsOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Grooves"),otherButton)) {
-    groovesOpen=!groovesOpen;
-  }
-  if (settings.rocknixMode) toolbarSameLine(otherButton); // stock: new line
-  if (ImGui::Button(_("Compat Flags"),otherButton)) {
-    compatFlagsOpen=!compatFlagsOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("XYOsc"),otherButton)) {
-    xyOscOpen=!xyOscOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Meter"),otherButton)) {
-    volMeterOpen=!volMeterOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Memory"),otherButton)) {
-    memoryOpen=!memoryOpen;
-  }
-
-  if (settings.rocknixMode) toolbarSameLine(otherButton); // stock: new line
-  if (ImGui::Button(_("CV"),otherButton)) {
-    cvOpen=!cvOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Presets"),otherButton)) {
-    userPresetsOpen=!userPresetsOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Backups"),otherButton)) {
-    backupsManagerOpen=!backupsManagerOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("PatManager"),otherButton)) {
-    patManagerOpen=!patManagerOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("CSPlayer"),otherButton)) {
-    csPlayerOpen=!csPlayerOpen;
-  }
-
-  sectionBreak(); // ROCKNIX: a gap, not a line
-
-  ImGui::Button(_("Panic"),otherButton);
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Settings"),otherButton)) {
-    mobileMenuOpen=false;
-    settingsOpen=true;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Log"),otherButton)) {
-    logOpen=!logOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Debug"),otherButton)) {
-    debugOpen=!debugOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("About"),otherButton)) {
-    mobileMenuOpen=false;
-    mobileMenuPos=0.0f;
-    aboutOpen=true;
-  }
-  if (settings.rocknixMode) toolbarSameLine(otherButton); // stock: new line
-  if (ImGui::Button(_("WelcPopup"),otherButton)) {
-    tutorial.protoWelcome=false;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("EffectList"),otherButton)) {
-    effectListOpen=!effectListOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("RefPlayer"),otherButton)) {
-    refPlayerOpen=!refPlayerOpen;
-  }
-  if (settings.rocknixMode) toolbarSameLine(otherButton); // stock: new line
-  if (ImGui::Button(_("Tuner"),otherButton)) {
-    tunerOpen=!tunerOpen;
-  }
-  toolbarSameLine(otherButton);
-  if (ImGui::Button(_("Spectrum"),otherButton)) {
-    spectrumOpen=!spectrumOpen;
-  }
-  if (ImGui::Button(_("Switch to Desktop Mode"),wideButton)) {
-    toggleMobileUI(!mobileUI);
   }
 }

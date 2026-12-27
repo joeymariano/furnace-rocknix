@@ -207,13 +207,13 @@ void FurnaceGUI::drawBackupsManager() {
     ImGui::AlignTextToFramePadding();
     ImGui::Text(_("Purge before:"));
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(numberInputWidth(60.0f*dpiScale,"0000"));
+    ImGui::SetNextItemWidth(60.0f*dpiScale);
     if (ImGui::InputInt("##PYear",&purgeYear,0,0)) purgeDateChanged=true;
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(numberInputWidth(40.0f*dpiScale,"00"));
+    ImGui::SetNextItemWidth(40.0f*dpiScale);
     if (ImGui::InputInt("##PMonth",&purgeMonth,0,0)) purgeDateChanged=true;
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(numberInputWidth(40.0f*dpiScale,"00"));
+    ImGui::SetNextItemWidth(40.0f*dpiScale);
     if (ImGui::InputInt("##PDay",&purgeDay,0,0)) purgeDateChanged=true;
 
     if (purgeDateChanged) {
@@ -309,16 +309,13 @@ void FurnaceGUI::drawBackupsManager() {
       purgeBackups(0,0,0);
     }
 
-    const ImVec2 titlePos=reserveTitleBar(); // ROCKNIX: heading above the table
     if (ImGui::BeginTable("BackupList",3,ImGuiTableFlags_ScrollY|ImGuiTableFlags_Borders)) {
-      if (!settings.rocknixMode) ImGui::TableSetupScrollFreeze(0, 1);
+      ImGui::TableSetupScrollFreeze(0, 1);
       ImGui::TableSetupColumn(_("Name"),ImGuiTableColumnFlags_WidthStretch,0.6f);
       ImGui::TableSetupColumn(_("Size"),ImGuiTableColumnFlags_WidthStretch,0.15f);
       ImGui::TableSetupColumn(_("Latest"),ImGuiTableColumnFlags_WidthStretch,0.25f);
 
-      if (!settings.rocknixMode) { // ROCKNIX: drawTitleBar()
-        ImGui::TableHeadersRow();
-      }
+      ImGui::TableHeadersRow();
 
       for (FurnaceGUIBackupEntry& i: backupEntries) {
         ImGui::TableNextRow();
@@ -342,7 +339,6 @@ void FurnaceGUI::drawBackupsManager() {
         ImGui::Text("%d-%02d-%02d",i.lastEntryTime.tm_year+1900,i.lastEntryTime.tm_mon+1,i.lastEntryTime.tm_mday);
       }
 
-      drawTitleBar(titlePos,{_("Name"),_("Size"),_("Latest")});
       ImGui::EndTable();
     }
     backupEntryLock.unlock();

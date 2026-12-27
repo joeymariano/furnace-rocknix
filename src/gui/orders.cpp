@@ -122,14 +122,7 @@ void FurnaceGUI::drawOrderButtons() {
     buttonColumns++;
   }
 
-  // ROCKNIX mode with buttons on top: big buttons on the same grid as
-  // the toolbars in the mobile menu. Stock: ImGui's default size.
-  const bool bigButtons=(settings.rocknixMode && settings.orderButtonPos==0);
-  const ImVec2 buttonSize=bigButtons?toolbarButtonSize():ImVec2(0.0f,0.0f);
-  if (bigButtons) buttonColumns=mobileMenuColumns();
-  ImGui::PushFont(NULL,bigButtons?rocknixFontSize():0.0f);
-
-  if (ImGui::Button(ICON_FA_PLUS,buttonSize)) { handleUnimportant
+  if (ImGui::Button(ICON_FA_PLUS)) { handleUnimportant
     // add order row (new)
     doAction(GUI_ACTION_ORDERS_ADD);
   }
@@ -139,7 +132,7 @@ void FurnaceGUI::drawOrderButtons() {
   NEXT_BUTTON;
 
   pushDestColor();
-  if (ImGui::Button(ICON_FA_MINUS,buttonSize)) { handleUnimportant
+  if (ImGui::Button(ICON_FA_MINUS)) { handleUnimportant
     // remove this order row
     doAction(GUI_ACTION_ORDERS_REMOVE);
   }
@@ -149,7 +142,7 @@ void FurnaceGUI::drawOrderButtons() {
   } 
   NEXT_BUTTON;
 
-  if (ImGui::Button(ICON_FA_FILES_O,buttonSize)) { handleUnimportant
+  if (ImGui::Button(ICON_FA_FILES_O)) { handleUnimportant
     // duplicate order row
     doAction(GUI_ACTION_ORDERS_DUPLICATE);
   }
@@ -165,7 +158,7 @@ void FurnaceGUI::drawOrderButtons() {
   }
   NEXT_BUTTON;
 
-  if (ImGui::Button(ICON_FA_ANGLE_UP,buttonSize)) { handleUnimportant
+  if (ImGui::Button(ICON_FA_ANGLE_UP)) { handleUnimportant
     // move order row up
     doAction(GUI_ACTION_ORDERS_MOVE_UP);
   }
@@ -174,7 +167,7 @@ void FurnaceGUI::drawOrderButtons() {
   }
   NEXT_BUTTON;
 
-  if (ImGui::Button(ICON_FA_ANGLE_DOWN,buttonSize)) { handleUnimportant
+  if (ImGui::Button(ICON_FA_ANGLE_DOWN)) { handleUnimportant
     // move order row down
     doAction(GUI_ACTION_ORDERS_MOVE_DOWN);
   }
@@ -183,7 +176,7 @@ void FurnaceGUI::drawOrderButtons() {
   }
   NEXT_BUTTON;
 
-  if (ImGui::Button(ICON_FA_ANGLE_DOUBLE_DOWN,buttonSize)) { handleUnimportant
+  if (ImGui::Button(ICON_FA_ANGLE_DOUBLE_DOWN)) { handleUnimportant
     // duplicate order row at end
     doAction(GUI_ACTION_ORDERS_DUPLICATE_END);
   }
@@ -199,7 +192,7 @@ void FurnaceGUI::drawOrderButtons() {
   }
   NEXT_BUTTON;
 
-  if (ImGui::Button(changeAllOrders?ICON_FA_LINK"##ChangeAll":ICON_FA_CHAIN_BROKEN"##ChangeAll",buttonSize)) { handleUnimportant
+  if (ImGui::Button(changeAllOrders?ICON_FA_LINK"##ChangeAll":ICON_FA_CHAIN_BROKEN"##ChangeAll")) { handleUnimportant
     // whether to change one or all orders in a row
     changeAllOrders=!changeAllOrders;
   }
@@ -213,8 +206,7 @@ void FurnaceGUI::drawOrderButtons() {
   NEXT_BUTTON;
 
   if (orderEditMode==0 && mobileUI) {
-    // ROCKNIX starts in "type and move right" mode (2); stock mobile in "don't move" (1)
-    orderEditMode=settings.rocknixMode?2:1;
+    orderEditMode=1;
   }
 
   const char* orderEditModeLabel="?##OrderEditMode";
@@ -227,7 +219,7 @@ void FurnaceGUI::drawOrderButtons() {
   } else {
     orderEditModeLabel=ICON_FA_MOUSE_POINTER "##OrderEditMode";
   }
-  if (ImGui::Button(orderEditModeLabel,buttonSize)) { handleUnimportant
+  if (ImGui::Button(orderEditModeLabel)) { handleUnimportant
     orderEditMode++;
     if (orderEditMode>3) orderEditMode=mobileUI?1:0;
     curNibble=0;
@@ -243,7 +235,6 @@ void FurnaceGUI::drawOrderButtons() {
       ImGui::SetTooltip(_("Order edit mode: Click to change"));
     }
   }
-  ImGui::PopFont();
 }
 
 void FurnaceGUI::drawOrders() {
@@ -255,7 +246,7 @@ void FurnaceGUI::drawOrders() {
   }
   if (!ordersOpen) return;
   if (mobileUI) {
-    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+mobileMenuWidth()*mobileMenuPos,0.0f));
+    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+0.5*canvasW*mobileMenuPos,0.0f));
     patWindowSize=(portrait?ImVec2(canvasW,canvasH-(0.16*canvasW)-(pianoOpen?(0.4*canvasW):0.0f)):ImVec2(canvasW-(0.16*canvasH),canvasH-(pianoOpen?(0.3*canvasH):0.0f)));
     ImGui::SetNextWindowPos(patWindowPos);
     ImGui::SetNextWindowSize(patWindowSize);

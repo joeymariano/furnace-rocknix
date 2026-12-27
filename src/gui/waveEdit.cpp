@@ -293,7 +293,7 @@ void FurnaceGUI::drawWaveEdit() {
   if (!waveEditOpen) return;
   float wavePreview[257];
   if (mobileUI) {
-    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+mobileMenuWidth()*mobileMenuPos,0.0f));
+    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+0.5*canvasW*mobileMenuPos,0.0f));
     patWindowSize=(portrait?ImVec2(canvasW,canvasH-(0.16*canvasW)-(pianoOpen?(0.4*canvasW):0.0f)):ImVec2(canvasW-(0.16*canvasH),canvasH-(pianoOpen?(0.3*canvasH):0.0f)));
     ImGui::SetNextWindowPos(patWindowPos);
     ImGui::SetNextWindowSize(patWindowSize);
@@ -301,16 +301,7 @@ void FurnaceGUI::drawWaveEdit() {
     ImGui::SetNextWindowSizeConstraints(ImVec2(300.0f*dpiScale,300.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Wavetable Editor",&waveEditOpen,globalWinFlags|(settings.allowEditDocking?0:ImGuiWindowFlags_NoDocking),_("Wavetable Editor"))) {
-    ImGui::PushFont(NULL,rocknixFontSize());
-    // ROCKNIX: the list sits on top of this screen, not in the > menu
-    if (settings.rocknixMode) {
-      drawWaveList(true);
-      sectionGap();
-    }
-    if (settings.rocknixMode && (curWave<0 || curWave>=(int)e->song.wave.size())) {
-      // ROCKNIX: nothing selected shows nothing. The list on top of
-      // this screen is where you pick one or create one.
-    } else if (curWave<0 || curWave>=(int)e->song.wave.size()) {
+    if (curWave<0 || curWave>=(int)e->song.wave.size()) {
       ImGui::SetCursorPosY(ImGui::GetCursorPosY()+(ImGui::GetContentRegionAvail().y-ImGui::GetFrameHeightWithSpacing()*2.0f)*0.5f);
       CENTER_TEXT(_("no wavetable selected"));
       ImGui::Text(_("no wavetable selected"));
@@ -351,36 +342,26 @@ void FurnaceGUI::drawWaveEdit() {
     } else {
       DivWavetable* wave=e->song.wave[curWave];
 
-      // ROCKNIX: 640px is too narrow for the header on one row. With one
-      // column the Width/Height cell wraps onto a row of its own, and the
-      // wave number and file buttons share the first row evenly.
-      const int headerColumns=settings.rocknixMode?1:2;
-      if (ImGui::BeginTable("WEProps",headerColumns)) {
+      if (ImGui::BeginTable("WEProps",2)) {
         ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthStretch);
-        if (headerColumns>1) ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableNextRow();
 
         ImGui::TableNextColumn();
-        // ROCKNIX: the wave number gets half the row (room for its digits
-        // beside the finger-sized -/+), the three file buttons share the
-        // other half. (0,0) sizes a button to its label: stock behavior.
-        const float halfRow=rowItemWidth(2);
-        const float buttonWidth=(halfRow-2.0f*ImGui::GetStyle().ItemSpacing.x)/3.0f;
-        const ImVec2 headerCell=settings.rocknixMode?ImVec2(buttonWidth,0.0f):ImVec2(0.0f,0.0f);
-        ImGui::SetNextItemWidth(settings.rocknixMode?halfRow:80.0f*dpiScale);
+        ImGui::SetNextItemWidth(80.0f*dpiScale);
         if (ImGui::InputInt("##CurWave",&curWave,1,10)) {
           if (curWave<0) curWave=0;
           if (curWave>=(int)e->song.wave.size()) curWave=e->song.wave.size()-1;
         }
         ImGui::SameLine();
-        if (ImGui::Button(ICON_FA_FOLDER_OPEN "##WELoad",headerCell)) {
+        if (ImGui::Button(ICON_FA_FOLDER_OPEN "##WELoad")) {
           doAction(GUI_ACTION_WAVE_LIST_OPEN_REPLACE);
         }
         if (ImGui::IsItemHovered()) {
           ImGui::SetTooltip(_("Open"));
         }
         ImGui::SameLine();
-        if (ImGui::Button(ICON_FA_FLOPPY_O "##WESave",headerCell)) {
+        if (ImGui::Button(ICON_FA_FLOPPY_O "##WESave")) {
           doAction(GUI_ACTION_WAVE_LIST_SAVE);
         }
         if (ImGui::IsItemHovered()) {
@@ -396,24 +377,20 @@ void FurnaceGUI::drawWaveEdit() {
           ImGui::EndPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(ICON_FUR_SAMPLE,headerCell)) {
+        if (ImGui::Button(ICON_FUR_SAMPLE)) {
           doAction(GUI_ACTION_WAVE_LIST_CREATE_SAMPLE);
         }
         if (ImGui::IsItemHovered()) {
           ImGui::SetTooltip(_("convert to sample"));
         }
+        ImGui::SameLine();
 
-        if (settings.rocknixMode) {
-          drawWaveStyleRow(); // Steps / Lines / Generator on a row of their own
-        } else {
-          ImGui::SameLine();
-          if (ImGui::RadioButton(_("Steps"),waveEditStyle==0)) {
-            waveEditStyle=0;
-          }
-          ImGui::SameLine();
-          if (ImGui::RadioButton(_("Lines"),waveEditStyle==1)) {
-            waveEditStyle=1;
-          }
+        if (ImGui::RadioButton(_("Steps"),waveEditStyle==0)) {
+          waveEditStyle=0;
+        }
+        ImGui::SameLine();
+        if (ImGui::RadioButton(_("Lines"),waveEditStyle==1)) {
+          waveEditStyle=1;
         }
 
         ImGui::TableNextColumn();
@@ -422,7 +399,7 @@ void FurnaceGUI::drawWaveEdit() {
           ImGui::SetTooltip(_("use a width of:\n- any on Amiga/N163\n- 32 on Game Boy, PC Engine, SCC, Konami Bubble System, Namco WSG, Virtual Boy and WonderSwan\n- 64 on FDS\n- 128 on X1-010\n- 256 on SID3\nany other widths will be scaled during playback."));
         }
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(waveSizeInputWidth(false));
+        ImGui::SetNextItemWidth(96.0f*dpiScale);
         if (ImGui::InputInt("##_WTW",&wave->len,1,16)) {
           if (wave->len>256) wave->len=256;
           if (wave->len<1) wave->len=1;
@@ -437,7 +414,7 @@ void FurnaceGUI::drawWaveEdit() {
           ImGui::SetTooltip(_("use a height of:\n- 16 for Game Boy, WonderSwan, Namco WSG, Konami Bubble System, X1-010 Envelope shape and N163\n- 32 for PC Engine\n- 64 for FDS and Virtual Boy\n- 256 for X1-010, SCC and SID3\nany other heights will be scaled during playback."));
         }
         ImGui::SameLine();
-        ImGui::SetNextItemWidth(waveSizeInputWidth(true));
+        ImGui::SetNextItemWidth(96.0f*dpiScale);
         int realMax=wave->max+1;
         if (ImGui::InputInt("##_WTH",&realMax,1,16)) {
           if (realMax>256) realMax=256;
@@ -447,12 +424,9 @@ void FurnaceGUI::drawWaveEdit() {
           MARK_MODIFIED;
         }
 
-        // ROCKNIX: the generator toggle is in drawWaveStyleRow()
-        if (!settings.rocknixMode) {
-          ImGui::SameLine();
-          if (ImGui::Button(waveGenVisible?(ICON_FA_CHEVRON_RIGHT "##WEWaveGen"):(ICON_FA_CHEVRON_LEFT "##WEWaveGen"))) {
-            waveGenVisible=!waveGenVisible;
-          }
+        ImGui::SameLine();
+        if (ImGui::Button(waveGenVisible?(ICON_FA_CHEVRON_RIGHT "##WEWaveGen"):(ICON_FA_CHEVRON_LEFT "##WEWaveGen"))) {
+          waveGenVisible=!waveGenVisible;
         }
 
         ImGui::EndTable();
@@ -467,12 +441,9 @@ void FurnaceGUI::drawWaveEdit() {
       }
       if (wave->len>0) wavePreview[wave->len]=wave->data[wave->len-1];
 
-      // ROCKNIX: no room for the generator beside the waveform. With one
-      // column its cell wraps onto the next row, under the waveform.
-      const bool waveGenBeside=waveGenVisible && !settings.rocknixMode;
-      if (ImGui::BeginTable("WEWaveSection",waveGenBeside?2:1)) {
+      if (ImGui::BeginTable("WEWaveSection",waveGenVisible?2:1)) {
         ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthStretch);
-        if (waveGenBeside) ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed,250.0f*dpiScale);
+        if (waveGenVisible) ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed,250.0f*dpiScale);
         ImGui::TableNextRow();
 
         ImGui::TableNextColumn();
@@ -480,7 +451,6 @@ void FurnaceGUI::drawWaveEdit() {
 
         ImVec2 contentRegion=ImGui::GetContentRegionAvail(); // wavetable graph size determined here
         contentRegion.y-=ImGui::GetFrameHeightWithSpacing()+ImGui::GetStyle().WindowPadding.y;
-        contentRegion.y=waveViewHeight(contentRegion.y);
         if (waveEditStyle) {
           PlotNoLerp("##Waveform",wavePreview,wave->len+1,0,NULL,(waveSigned && !waveHex)?(-(int)((wave->max+1)/2)):0,(waveSigned && !waveHex)?((int)(wave->max/2)):wave->max,contentRegion);
         } else {
@@ -498,8 +468,6 @@ void FurnaceGUI::drawWaveEdit() {
           e->notifyWaveChange(curWave);
           modified=true;
         }
-        // ROCKNIX: drawing with a finger must not scroll the window as well
-        if (settings.rocknixMode && waveDragActive) ImGui::InhibitInertialScroll();
         ImGui::PopStyleVar();
 
         if (waveGenVisible) {
@@ -507,8 +475,8 @@ void FurnaceGUI::drawWaveEdit() {
 
           ImVec2 waveGenSize=ImGui::GetContentRegionAvail();
           waveGenSize.y=contentRegion.y;
-          if (ImGui::BeginChild("WaveGenView",waveGenSize,waveGenChildFlags())) {
-            if (beginTabBar("WaveGenOpt")) {
+          if (ImGui::BeginChild("WaveGenView",waveGenSize)) {
+            if (ImGui::BeginTabBar("WaveGenOpt")) {
               if (ImGui::BeginTabItem(_("Shapes"))) {
                 waveGenFM=false;
 
@@ -603,12 +571,12 @@ void FurnaceGUI::drawWaveEdit() {
                 waveGenFM=true;
 
                 if (ImGui::BeginTable("WGFMProps",4)) {
-                  ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,titleColumnWidth(ImGui::CalcTextSize("Op").x,_("Op")));
+                  ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,ImGui::CalcTextSize("Op").x);
                   ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch,0.5);
                   ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch,0.25);
                   ImGui::TableSetupColumn("c3", ImGuiTableColumnFlags_WidthStretch, 0.25);
 
-                  beginTitleRow();
+                  ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
                   ImGui::TableNextColumn();
                   ImGui::Text(_("Op"));
                   ImGui::TableNextColumn();
@@ -654,10 +622,10 @@ void FurnaceGUI::drawWaveEdit() {
                 }
 
                 if (ImGui::BeginTable("WGFMWAVE",2)) {
-                  ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,titleColumnWidth(ImGui::CalcTextSize(_("Op")).x,_("Op")));
+                  ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,ImGui::CalcTextSize(_("Op")).x);
                   ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch,1);
 
-                  beginTitleRow();
+                  ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
                   ImGui::TableNextColumn();
                   ImGui::Text(_("Op"));
                   ImGui::TableNextColumn();
@@ -1149,7 +1117,6 @@ void FurnaceGUI::drawWaveEdit() {
         encodeMMLStr(mmlStringW,actualData,wave->len,-1,-1,waveHex);
       }
     }
-    ImGui::PopFont();
   }
   if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_WAVE_EDIT;
   ImGui::End();

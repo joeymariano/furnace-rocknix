@@ -217,8 +217,7 @@ void FurnaceGUI::drawRefPlayer() {
     popToggleColors();
     e->setFilePlayerSync(filePlayerSync);
 
-    stackedSameLine(); // ROCKNIX: a row of its own, so the slider's text fits
-    if (settings.rocknixMode) ImGui::AlignTextToFramePadding();
+    ImGui::SameLine();
     ImGui::Text(_("Mix:"));
     
     float vol=fp->getVolume();

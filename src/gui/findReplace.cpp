@@ -486,11 +486,10 @@ void FurnaceGUI::drawFindReplace() {
     int index=0;
     int eraseIndex=-1;
     char tempID[1024];
-    if (beginTabBar("FindOrReplace")) {
+    if (ImGui::BeginTabBar("FindOrReplace")) {
       if (ImGui::BeginTabItem(_("Find"))) {
         if (queryViewingResults) {
           if (!curQueryResults.empty()) {
-            const ImVec2 titlePos=reserveTitleBar(); // ROCKNIX: heading above the table
             ImVec2 avail=ImGui::GetContentRegionAvail();
             avail.y-=ImGui::GetFrameHeightWithSpacing();
             if (ImGui::BeginTable("FindResults",4,ImGuiTableFlags_Borders|ImGuiTableFlags_ScrollY,avail)) {
@@ -499,19 +498,17 @@ void FurnaceGUI::drawFindReplace() {
               ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthStretch);
               ImGui::TableSetupColumn("c3",ImGuiTableColumnFlags_WidthFixed);
 
-              if (!settings.rocknixMode) { // ROCKNIX: drawTitleBar()
-                ImGui::TableSetupScrollFreeze(0,1);
+              ImGui::TableSetupScrollFreeze(0,1);
 
-                ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-                ImGui::TableNextColumn();
-                ImGui::Text(_("order"));
-                ImGui::TableNextColumn();
-                ImGui::Text(_("row"));
-                ImGui::TableNextColumn();
-                ImGui::Text(_("channel"));
-                ImGui::TableNextColumn();
-                ImGui::Text(_("go"));
-              }
+              ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+              ImGui::TableNextColumn();
+              ImGui::Text(_("order"));
+              ImGui::TableNextColumn();
+              ImGui::Text(_("row"));
+              ImGui::TableNextColumn();
+              ImGui::Text(_("channel"));
+              ImGui::TableNextColumn();
+              ImGui::Text(_("go"));
 
               int index=0;
               for (FurnaceGUIQueryResult& i: curQueryResults) {
@@ -556,7 +553,6 @@ void FurnaceGUI::drawFindReplace() {
                 }
                 index++;
               }
-              drawTitleBar(titlePos,{_("order"),_("row"),_("channel"),_("go")});
               ImGui::EndTable();
             }
           } else {

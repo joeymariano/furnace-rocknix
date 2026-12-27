@@ -62,7 +62,11 @@
 #define BACKUPS_DIR "/backups"
 #endif
 
-#define MOBILE_UI_DEFAULT GUI_MOBILE_UI_DEFAULT
+#ifdef IS_MOBILE
+#define MOBILE_UI_DEFAULT true
+#else
+#define MOBILE_UI_DEFAULT false
+#endif
 
 #include "actionUtil.h"
 
@@ -472,8 +476,6 @@ void FurnaceGUI::VerticalText(float maxSize, bool centered, const char* fmt, ...
 
 bool FurnaceGUI::CWSliderScalar(const char* label, ImGuiDataType data_type, void* p_data, const void* p_min, const void* p_max, const char* format, ImGuiSliderFlags flags) {
   flags^=ImGuiSliderFlags_AlwaysClamp;
-  String hiddenLabel;
-  label=fitSliderLabel(label,hiddenLabel); // ROCKNIX: label above if it won't fit beside
   if (ImGui::SliderScalar(label,data_type,p_data,p_min,p_max,format,flags)) {
     return true;
   }
@@ -1837,14 +1839,7 @@ void FurnaceGUI::orderInput(int num) {
         curNibble=0;
         if (orderEditMode==2) {
           orderCursor++;
-          if (orderCursor>=e->getTotalChannelCount()) {
-            orderCursor=0;
-            // ROCKNIX: typing flows like text, so after the last channel
-            // carry on at the start of the next row (if there is one)
-            if (settings.rocknixMode && curOrder<e->curSubSong->ordersLen-1) {
-              setOrder(curOrder+1);
-            }
-          }
+          if (orderCursor>=e->getTotalChannelCount()) orderCursor=0;
         } else if (orderEditMode==3) {
           if (curOrder<e->curSubSong->ordersLen-1) {
             setOrder(curOrder+1);
@@ -4387,7 +4382,7 @@ void FurnaceGUI::processPoint(SDL_Event& ev) {
         point->z=ev.tfinger.pressure;
 
         if (point->id==0) {
-          touchMoveTo(point->x,point->y);
+          ImGui::GetIO().AddMousePosEvent(point->x,point->y);
           pointMotion(point->x,point->y,point->x-prevX,point->y-prevY);
         }
       }
@@ -4407,8 +4402,8 @@ void FurnaceGUI::processPoint(SDL_Event& ev) {
       pressedPoints.push_back(newPoint);
 
       if (newPoint.id==0) {
-        touchMoveTo(newPoint.x,newPoint.y);
-        touchPress();
+        ImGui::GetIO().AddMousePosEvent(newPoint.x,newPoint.y);
+        ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left,true);
         pointDown(newPoint.x,newPoint.y,0);
       }
       break;
@@ -4418,7 +4413,7 @@ void FurnaceGUI::processPoint(SDL_Event& ev) {
         TouchPoint& point=activePoints[i];
         if (point.id==ev.tfinger.fingerId) {
           if (point.id==0) {
-            touchRelease();
+            ImGui::GetIO().AddMouseButtonEvent(ImGuiMouseButton_Left,false);
             //ImGui::GetIO().AddMousePosEvent(-FLT_MAX,-FLT_MAX);
             pointUp(point.x,point.y,0);
           }
@@ -4689,8 +4684,7 @@ bool FurnaceGUI::loop() {
 
     while (SDL_PollEvent(&ev)) {
       WAKE_UP;
-      // ROCKNIX: taps that arrive as mouse clicks go through the touch queue
-      if (!queueMouseAsTouch(ev)) ImGui_ImplSDL2_ProcessEvent(&ev);
+      ImGui_ImplSDL2_ProcessEvent(&ev);
       processGamepadEvent(ev); // ARC-D pages
       processPoint(ev);
       if (!doThreadedInput) processEvent(&ev);
@@ -5329,7 +5323,6 @@ bool FurnaceGUI::loop() {
 
     updateGamepad(); // ARC-D pages: held D-pad, dialogs
     arcTellWatch();
-    feedTouchToImGui(); // ROCKNIX: finger events, a step per frame
     rend->newFrame();
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
@@ -5842,16 +5835,14 @@ bool FurnaceGUI::loop() {
 
     MEASURE(calcChanOsc,calcChanOsc());
     updateKeyHitPre();
-    applyFingerSizeStyle(); // ROCKNIX: finger-sized controls
 
-    if (arcTracker) {
+    if (arcTracker) { // the ARC-D pages take the place of every window
       MEASURE(pattern,drawArcTracker());
     } else if (mobileUI) {
       globalWinFlags=ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoBringToFrontOnFocus;
       //globalWinFlags=ImGuiWindowFlags_NoTitleBar;
       // scene handling goes here!
       MEASURE(mobileControls,drawMobileControls());
-      drawOctaveBadge(); // ROCKNIX: shows the octave briefly when it changes
       switch (mobScene) {
         case GUI_SCENE_ORDERS:
           ordersOpen=true;
@@ -5892,13 +5883,6 @@ bool FurnaceGUI::loop() {
           curWindow=GUI_WINDOW_MIXER;
           MEASURE(mixer,drawMixer());
           break;
-        case GUI_SCENE_SONG:
-        case GUI_SCENE_OTHER:
-          if (settings.rocknixMode) {
-            drawMenuScene();
-            break;
-          }
-          // intentional fallthrough: stock shows the pattern behind the menu
         default:
           patternOpen=true;
           curWindow=GUI_WINDOW_PATTERN;
@@ -5913,12 +5897,6 @@ bool FurnaceGUI::loop() {
 
       globalWinFlags=0;
       MEASURE(settings,drawSettings());
-      // ROCKNIX: the tool windows fill the screen, one at a time
-      if (settings.rocknixMode) {
-        MEASURE(readOsc,readOsc());
-        drawRocknixToolWindows();
-        MEASURE(multiInsSetup,drawMultiInsSetup());
-      } else {
       MEASURE(debug,drawDebug());
       MEASURE(csPlayer,drawCSPlayer());
       MEASURE(log,drawLog());
@@ -5940,7 +5918,6 @@ bool FurnaceGUI::loop() {
       MEASURE(tuner,drawTuner());
       MEASURE(spectrum,drawSpectrum());
       MEASURE(backupsManager,drawBackupsManager());
-      } // stock: floating windows (left unindented to keep the diff small)
     } else {
       globalWinFlags=0;
       ImGui::DockSpaceOverViewport(0,NULL,lockLayout?(ImGuiDockNodeFlags_NoWindowMenuButton|ImGuiDockNodeFlags_NoMove|ImGuiDockNodeFlags_NoResize|ImGuiDockNodeFlags_NoCloseButton|ImGuiDockNodeFlags_NoDocking|ImGuiDockNodeFlags_NoDockingSplit|ImGuiDockNodeFlags_NoDockingSplitOther):0);
@@ -6998,7 +6975,7 @@ bool FurnaceGUI::loop() {
       }
     }
 
-    arcTakeDialogs();
+    arcTakeDialogs(); // ARC-D pages: show warnings and errors as their own menus
 
     if (warnQuit && introPos>=11.0) {
       warnQuit=false;
@@ -7335,24 +7312,17 @@ bool FurnaceGUI::loop() {
     }
 
     centerNextWindow(_("Error"),canvasW,canvasH);
-    sizeNextDialog();
     if (ImGui::BeginPopupModal(_("Error"),NULL,ImGuiWindowFlags_AlwaysAutoResize)) {
-      ImGui::PushFont(NULL,rocknixFontSize());
-      if (settings.rocknixMode) ImGui::PushTextWrapPos(dialogTextWrapPos());
       ImGui::Text(_("%s"),errorString.c_str());
-      if (settings.rocknixMode) ImGui::PopTextWrapPos();
-      if (ImGui::Button(_("OK"),dialogButtonSize(1))) {
+      if (ImGui::Button(_("OK"))) {
         ImGui::CloseCurrentPopup();
       }
-      ImGui::PopFont();
       ImGui::EndPopup();
     }
 
     centerNextWindow(_("Warning"),canvasW,canvasH);
-    sizeNextDialog();
     if (ImGui::BeginPopupModal(_("Warning"),NULL,ImGuiWindowFlags_AlwaysAutoResize)) {
-      ImGui::PushFont(NULL,rocknixFontSize());
-      ImGui::PushTextWrapPos(dialogTextWrapPos());
+      ImGui::PushTextWrapPos(canvasW);
       ImGui::TextUnformatted(warnString.c_str());
       ImGui::PopTextWrapPos();
 
@@ -7522,7 +7492,7 @@ bool FurnaceGUI::loop() {
             if (wc.destructive) pushDestColor();
             bool bypassShortcut=settings.warnNotePassthrough && wc.key!=ImGuiKey_Escape;
             if (!bypassShortcut) ImGui::SetNextItemShortcut(wc.key,ImGuiInputFlags_Tooltip);
-            if (ImGui::Button(_(wc.name),dialogButtonSize(warnChoices.size()-i))) {
+            if (ImGui::Button(_(wc.name))) {
               ImGui::CloseCurrentPopup();
               wc.action();
             }
@@ -7535,15 +7505,12 @@ bool FurnaceGUI::loop() {
         }
       }
 
-      ImGui::PopFont();
       ImGui::EndPopup();
     }
 
     warnIsOpen=ImGui::IsPopupOpen(_("Warning"));
 
-    placeNextPopupUnderAnchor();
     if (ImGui::BeginPopup("InsTypeList",ImGuiWindowFlags_NoMove|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoSavedSettings)) {
-      pushBigTextFont();
       char temp[1024];
       if (displayInsTypeListMakeInsSample==-2) {
         ImGui::Text(_("Drum kit mode:"));
@@ -7633,13 +7600,10 @@ bool FurnaceGUI::loop() {
           }
         }
       }
-      popBigTextFont();
       ImGui::EndPopup();
     }
 
-    placeNextPopupUnderAnchor();
     if (ImGui::BeginPopup("WaveSizeList",ImGuiWindowFlags_NoMove|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoSavedSettings)) {
-      pushBigTextFont();
       char temp[1024];
       for (FurnaceGUIWaveSizeEntry i: waveSizeList) {
         snprintf(temp,1023,"%d×%d (%s)",i.width,i.height,i.sys);
@@ -7659,7 +7623,6 @@ bool FurnaceGUI::loop() {
           }
         }
       }
-      popBigTextFont();
       ImGui::EndPopup();
     }
 
@@ -8015,7 +7978,7 @@ bool FurnaceGUI::loop() {
       char strBuf[16];
 
       ImGui::SetWindowPos(ImVec2(((canvasW)-ImGui::GetWindowSize().x)*0.5,((canvasH)-ImGui::GetWindowSize().y)*0.5));
-      if (beginTabBar("MIDIImportSections")) {
+      if (ImGui::BeginTabBar("MIDIImportSections")) {
         if (ImGui::BeginTabItem(_("Controllers"))) {
           ImGui::PushFont(headFont);
           ImGui::Text(_("Volume Controls"));
@@ -8247,8 +8210,7 @@ bool FurnaceGUI::loop() {
 #endif
 
 #ifdef DIV_UNSTABLE
-    // ROCKNIX: no room to spare in the corner; the version is in About
-    if (!settings.rocknixMode) {
+    if (!arcTracker) { // the ARC-D pages use the whole screen; OPTIONS has the version
       ImDrawList* dl=ImGui::GetForegroundDrawList();
       ImVec2 markPos=ImVec2(canvasW-ImGui::CalcTextSize(DIV_VERSION).x-6.0*dpiScale,4.0*dpiScale);
       ImVec4 markColor=uiColors[GUI_COLOR_TEXT];
@@ -8300,7 +8262,7 @@ bool FurnaceGUI::loop() {
             logD("saving backup...");
             SafeWriter* w=e->saveFur(true);
             logV("writing file...");
-            arcBackupProgress=0.7f;
+            arcBackupProgress=0.7f; // the song is packed: most of the work
 
             if (w!=NULL) {
               size_t sepPos=curFileName.rfind(DIR_SEPARATOR);
@@ -8448,7 +8410,6 @@ bool FurnaceGUI::loop() {
       rend->clear(uiColors[GUI_COLOR_BACKGROUND]);
     }
     renderTimeBegin=SDL_GetPerformanceCounter();
-    hideTooltips(); // ROCKNIX: no tooltips on a touch screen
     ImGui::Render();
     renderTimeEnd=SDL_GetPerformanceCounter();
     drawTimeBegin=SDL_GetPerformanceCounter();
@@ -9342,7 +9303,7 @@ void FurnaceGUI::syncState() {
 #ifdef IS_MOBILE
   fullScreen=true;
 #else
-  fullScreen=e->getConfBool("fullScreen",GUI_FULLSCREEN_DEFAULT);
+  fullScreen=e->getConfBool("fullScreen",false);
 #endif
   mobileUI=e->getConfBool("mobileUI",MOBILE_UI_DEFAULT);
   arcTracker=e->getConfBool("arcTracker",GUI_ARC_TRACKER_DEFAULT);

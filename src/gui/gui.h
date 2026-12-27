@@ -37,7 +37,6 @@
 #include <future>
 #include <memory>
 #include <tuple>
-#include <deque>
 #include "../pch.h"
 
 #include "fileDialog.h"
@@ -151,29 +150,6 @@ enum FurnaceGUIRenderBackend {
 #define GUI_FONT_ANTIALIAS_DEFAULT 1
 #define GUI_FONT_HINTING_DEFAULT 0
 #define GUI_DECORATIONS_DEFAULT 1
-#endif
-
-// Settings a fresh install starts with. A ROCKNIX build
-// (cmake -DROCKNIX=ON) starts ready for the small screen; these only
-// apply when furnace.cfg has no value yet, so user changes still win.
-#ifdef ROCKNIX
-#define GUI_ROCKNIX_MODE_DEFAULT true
-#define GUI_MOBILE_UI_DEFAULT true
-#define GUI_FULLSCREEN_DEFAULT true
-#define GUI_PAT_FONT_SIZE_DEFAULT 26
-#define GUI_ORDER_BUTTON_POS_DEFAULT 0
-#define GUI_BASIC_COLORS_DEFAULT false // every color from the Dracula table
-#else
-#define GUI_ROCKNIX_MODE_DEFAULT false
-#ifdef IS_MOBILE
-#define GUI_MOBILE_UI_DEFAULT true
-#else
-#define GUI_MOBILE_UI_DEFAULT false
-#endif
-#define GUI_FULLSCREEN_DEFAULT false
-#define GUI_PAT_FONT_SIZE_DEFAULT GUI_FONT_SIZE_DEFAULT
-#define GUI_ORDER_BUTTON_POS_DEFAULT 2
-#define GUI_BASIC_COLORS_DEFAULT true
 #endif
 
 // the ARC-D pages (arcTracker.cpp): on in an ARC-D build (cmake -DARCD=ON)
@@ -676,24 +652,6 @@ enum FurnaceGUIWindows {
   GUI_WINDOW_MULTI_INS_SETUP,
   GUI_WINDOW_BACKUPS_MANAGER,
   GUI_WINDOW_SPOILER
-};
-
-// ROCKNIX sample editor: tool groups and Info/Rate/Loop tabs
-enum RocknixSampleToolGroups {
-  SAMPLE_TOOL_GROUP_EDIT=0,
-  SAMPLE_TOOL_GROUP_PROCESS,
-  SAMPLE_TOOL_GROUP_EFFECTS,
-  SAMPLE_TOOL_GROUP_LOOP,
-  SAMPLE_TOOL_GROUP_PLAY,
-  SAMPLE_TOOL_GROUP_COUNT
-};
-
-enum RocknixSampleInfoTabs {
-  SAMPLE_INFO_TAB_INFO=0,
-  SAMPLE_INFO_TAB_RATE,
-  SAMPLE_INFO_TAB_LOOP,
-  SAMPLE_INFO_TAB_CHIPS,
-  SAMPLE_INFO_TAB_COUNT
 };
 
 enum FurnaceGUIMobileScenes {
@@ -1471,9 +1429,6 @@ enum ArcFileKinds {
   ARC_FILES_KIND_COUNT
 };
 
-struct ArcCanvas;
-struct ArcField;
-
 // OPTIONS: where the sound can go, and how (arcOutput.cpp)
 struct ArcSoundChoice {
   String id, name;
@@ -1483,26 +1438,18 @@ struct ArcSoundOutput {
   std::vector<ArcSoundChoice> outputs, qualities;
   bool worked=true;
 };
-struct ArcMenu;
-struct ArcPageSpec;
-struct OtherView;
 
+// A part of SONG or PHRASE, corners included.
 struct ArcRect {
   int left, top, right, bottom;
 };
 
-// ROCKNIX: a finger event waiting to be handed to ImGui (see
-// feedTouchToImGui in rocknix.cpp)
-enum RocknixTouchEventType {
-  TOUCH_EVENT_MOVE=0,
-  TOUCH_EVENT_PRESS,
-  TOUCH_EVENT_RELEASE
-};
-
-struct RocknixTouchEvent {
-  RocknixTouchEventType type;
-  float x, y; // TOUCH_EVENT_MOVE only
-};
+// These are in arcTracker.h; the menu is in arcMenus.cpp.
+struct ArcCanvas;
+struct ArcField;
+struct ArcMenu;
+struct ArcPageSpec;
+struct OtherView;
 
 struct TouchPoint {
   // an ID of -1 represents the mouse cursor.
@@ -1981,77 +1928,92 @@ class FurnaceGUI {
   float secondTimer;
   unsigned int userEvents;
   float mobileMenuPos, autoButtonSize, mobileEditAnim;
-  ImVec2 popupAnchorMin, popupAnchorMax; // see rememberPopupAnchor()
-  int octaveBadgeOctave=0; // octave last seen by drawOctaveBadge()
-  bool octaveBadgeSeenOctave=false;
-  double octaveBadgeShownAt=-1000.0;
-  int sampleToolGroup=SAMPLE_TOOL_GROUP_EDIT; // ROCKNIX sample editor
-  int sampleInfoTab=SAMPLE_INFO_TAB_INFO;
-  bool sampleToolGroupWasSkipping=false;
-  std::deque<RocknixTouchEvent> touchQueue; // ROCKNIX: finger events for ImGui
-  bool touchQueuedDown=false; // last press/release put in touchQueue was a press
-  // The ARC-D pages (arcTracker.cpp) and their buttons (gamepad.cpp)
-  bool arcTracker=GUI_ARC_TRACKER_DEFAULT; // saved setting
-  ArcPages arcPage=ARC_PAGE_SONG;
-  int arcSongRow=0; // SONG's cursor row; the channel is cursor.xCoarse
+  // --- the ARC-D pages (arcTracker.cpp and the other arc*.cpp files) ---
+  bool arcTracker=GUI_ARC_TRACKER_DEFAULT; // saved setting: off, and none of this does anything
+  ArcPages arcPage=ARC_PAGE_SONG; // the one on screen
+  FurnaceGUITexture* arcFontTex=NULL;
+
+  // the cursor. PHRASE uses Furnace's own ("cursor"), and SONG its channel
+  int arcSongRow=0;
+  int arcFieldAt[ARC_PAGE_COUNT]={}; // on pages made of fields: which one
+  int arcLetter=0; // in a name: which letter
+  int arcMacroColumn=0, arcMacroRow=0;
+  int arcGrooveColumn=0, arcGrooveRow=0; // column 0 is the song's own speed
+
+  // the bottom line
+  String arcMessage; // instead of the hint, for a moment
+  Uint32 arcMessageUntil=0;
+  Uint32 arcQuestionUntil=0; // B again before this: sure
+
+  // putting things in
   int arcLastNote=108, arcLastVolume=-1, arcLastEffect=0, arcLastEffectValue=0; // what B inserts; 108 is C-4
-  int arcNotePlaying=-1; // the note B is playing
   Uint32 arcTapAt=0; // when B was last tapped, 0 if a double tap can't follow
   bool arcTapMadeRow=false; // that tap made the song longer
-  FurnaceGUITexture* arcFontTex=NULL;
-  String arcMessage; // shown in the bottom line for a moment
-  Uint32 arcMessageUntil=0;
-  bool arcBlock=false; // marking a block, which started here:
-  int arcBlockColumn=0, arcBlockRow=0;
-  std::vector<std::vector<unsigned char>> arcSongClip; // copied pattern numbers
-  int arcFieldAt[ARC_PAGE_COUNT]={}; // the cursor on pages made of fields
-  int arcLetter=0; // the letter being changed in a name
   bool arcInsChanged=false; // an undo step is due
-  int arcMacroColumn=0, arcMacroRow=0;
-  String arcFolder, arcNewName;
+  int arcWaveShape=0; // the next ready-made wave
+
+  // blocks
+  bool arcBlock=false; // marking one, which started here:
+  int arcBlockColumn=0, arcBlockRow=0;
+  std::vector<std::vector<unsigned char>> arcSongClip; // copied pattern numbers, by row
+
+  // what B is playing
+  int arcNotePlaying=-1;
+  bool arcSamplePlaying=false, arcWavePlaying=false;
+  int arcKitOctave=4; // the octave of the drum kit shown on INSTR
+
+  // FILES
+  ArcFileKinds arcFileKind=ARC_FILES_SONGS; // what it's listing
+  String arcFolder; // the songs' one
   std::vector<String> arcFiles; // folders end with a slash
-  int arcFileRow=0, arcFilesAction=0;
-  bool arcFilesMenu=false;
+  int arcFileRow=0;
+  bool arcFilesMenu=false; // open, on:
+  int arcFilesAction=0;
+  String arcNewName; // for a new song
   bool arcRenaming=false;
   String arcRename; // what the song under the cursor will be called
-  bool arcCloseMenu=false; // the F button: close Furnace?
-  String arcDialogText; // a warning or an error is on screen
-  int arcMenuChoice=0;
-  Uint32 arcQuestionUntil=0; // B again before this: sure
-  ArcFileKinds arcFileKind=ARC_FILES_SONGS;
   bool arcFileReplaces=false; // a sound goes over the current one, instead of being added
   String arcSoundFile[ARC_FILES_KIND_COUNT]; // the last one opened or saved, for each kind
+
+  // menus over a page
+  int arcMenuChoice=0;
+  bool arcCloseMenu=false; // the F button: close Furnace?
+  String arcDialogText; // a warning or an error is on screen
   String arcExported; // the WAV being written
-  bool arcSamplePlaying=false, arcWavePlaying=false; // B is playing one
-  int arcKitOctave=4; // the octave of the drum kit shown on INSTR
-  int arcWaveShape=0; // the next shape to stamp
-  int arcGrooveColumn=0, arcGrooveRow=0; // column 0 is the song's own speed
+
+  // HELP
   std::vector<int> arcHelpEffects;
   int arcHelpRow=0;
-  bool arcHelpButtons=false; // HELP shows the buttons, not the effects
+  bool arcHelpButtons=false; // shows the buttons, not the effects
+
   // OPTIONS (saved settings). GENMDDJ's key repeat: 16 frames, then every 4
   int arcKeyDelay=16, arcKeyRepeat=4, arcPalette=0;
-  bool arcListen=true;
-  ArcWatch arcWatch;
-  ArcSoundOutput arcSoundOutput;
-  std::future<ArcSoundOutput> arcSoundTask;
+  bool arcListen=true; // hear notes while putting them in
   bool arcWatchOn=true;
+  ArcWatch arcWatch; // the sound log
+  ArcSoundOutput arcSoundOutput; // as it was when last asked
+  std::future<ArcSoundOutput> arcSoundTask; // asking, or switching
+
+  // OPTIONS > OTHER
+  bool arcOtherList=false; // the list is open
+  int arcOther=-1; // which of its views is
+  int arcOtherRow=0; // how far down that is
+  float arcWorstLoad=0.0f; // of the sound, since STATS was opened
+
+  // the automatic backup
   std::atomic<float> arcBackupProgress{1.0f}; // from 0 to 1
   Uint32 arcBackupShownUntil=0;
-  int arcBackupTries=0;
-  Uint32 gamepadPressedAt=0;
-  int arcOther=-1; // which of OTHER's views is open
-  int arcOtherRow=0;
-  bool arcOtherList=false;
-  float arcWorstLoad=0.0f; // of the sound, since STATS was opened
-  bool gamepadCAlone=false; // C is down and nothing else was pressed since
-  Uint32 gamepadCTapAt=0; // when C was last tapped alone
+  int arcBackupTries=0; // how often the buttons were too busy for it
+
+  // --- the ARC-D's buttons (gamepad.cpp) ---
   bool gamepadHeld[SDL_CONTROLLER_BUTTON_MAX]={};
   bool gamepadL2Held=false, gamepadR2Held=false;
+  Uint32 gamepadPressedAt=0; // the last time anything was
+  bool gamepadCAlone=false; // C is down and nothing else was pressed since
+  Uint32 gamepadCTapAt=0; // when C was last tapped alone
   int gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID; // the D-pad direction being repeated
   Uint32 gamepadRepeatAt=0;
 
-  bool chipPickerInWindowOpen=false; // ROCKNIX: chip list open under Chips' + button
   ImVec2 mobileEditButtonPos, mobileEditButtonSize;
   const int* curSysSection;
   DivInstrumentFM opllPreview;
@@ -2154,7 +2116,6 @@ class FurnaceGUI {
     bool insFocusesPattern;
     bool stepOnInsert;
     bool unifiedDataView;
-    bool rocknixMode;
 #ifndef FLATPAK_WORKAROUNDS
     bool sysFileDialog;
 #endif
@@ -2407,7 +2368,6 @@ class FurnaceGUI {
       insFocusesPattern(true),
       stepOnInsert(false),
       unifiedDataView(false),
-      rocknixMode(GUI_ROCKNIX_MODE_DEFAULT),
 #ifndef FLATPAK_WORKAROUNDS
       sysFileDialog(true),
 #endif
@@ -2477,7 +2437,7 @@ class FurnaceGUI {
       fontBitmap(false),
       fontAntiAlias(true),
       selectAssetOnLoad(true),
-      basicColors(GUI_BASIC_COLORS_DEFAULT),
+      basicColors(true),
       playbackTime(true),
       vsync(true),
       displayRenderTime(false),
@@ -2494,7 +2454,7 @@ class FurnaceGUI {
       warnNotePassthrough(false),
       sampleImportInstDetune(false),
       mainFontSize(GUI_FONT_SIZE_DEFAULT),
-      patFontSize(GUI_PAT_FONT_SIZE_DEFAULT),
+      patFontSize(GUI_FONT_SIZE_DEFAULT),
       headFontSize(27),
       iconSize(GUI_ICON_SIZE_DEFAULT),
       headFontSize2(20),
@@ -2592,7 +2552,7 @@ class FurnaceGUI {
       macroLayout(0),
       doubleClickTime(0.3f),
       alwaysPlayIntro(0),
-      orderButtonPos(GUI_ORDER_BUTTON_POS_DEFAULT),
+      orderButtonPos(2),
       newSongBehavior(0),
       memUsageUnit(1),
       cursorFollowsWheel(0),
@@ -3399,9 +3359,6 @@ class FurnaceGUI {
 
   void insTabFMModernHeader(DivInstrument* ins);
   void insTabFM(DivInstrument* ins);
-  void insTabFMRocknixOperator(DivInstrument* ins, DivInstrumentFM::Operator& op, int opIndex);
-  // ROCKNIX: the FM envelope sliders are this many finger sizes tall
-  static constexpr float rocknixEnvelopeSliderShare=2.5f;
   void insTabWavetable(DivInstrument* ins);
   void insTabSample(DivInstrument* ins);
   void handleMacroMenu(DivInstrument* ins);
@@ -3505,63 +3462,35 @@ class FurnaceGUI {
   void drawMobileControls();
   void drawMobileOrderSel();
   void drawEditControls();
-  float mobileMenuWidth();
-  int mobileMenuColumns();
-  float mobileMenuTabHeight();
-  float mobileMenuSceneTabHeight();
-  int mobileMenuSceneColumns();
-  float rocknixFontSize();
-  void pushBigTextFont();
-  void popBigTextFont();
-  void rememberPopupAnchor();
-  void placeNextPopupUnderAnchor();
-  int rocknixTabRow(const char* const* names, int count, int selected);
-  void drawSampleToolGroupTabs();
-  void beginSampleToolGroup(int group);
-  void endSampleToolGroup();
-  void drawSampleInfoTabs(bool hasChipsTab);
-  int sampleInfoTableFlags();
-  void showOnlySampleInfoTab(int columnCount);
-  float sampleViewHeight(float leftoverHeight);
-  float rowItemWidth(int itemCount);
-  ImVec2 toolbarButtonSize();
-  ImVec2 gridButtonSize(int columns);
-  ImVec2 spanToolbarCells(const ImVec2& buttonSize, int cells);
-  ImVec2 labelButtonSize(const char* label);
-  float itemPickerWidth();
-  float numberInputWidth(float stockWidth, const char* widestNumber);
-  float stackedInputWidth(float stockWidth);
-  void stackedSameLine();
-  float sampleZoomInputWidth();
-  const char* sampleZoomFormat(double zoomPercent);
-  float mixerNameFontSize(const char* name, float maxLength);
-  float sysConfigToggleWidth();
-  void centerSystemLEDs();
-  bool sysConfigToggle(bool opened, const ImVec2& rowStart, float stockHeight);
-  float userPresetsFooterHeight();
-  void toolbarSameLine(const ImVec2& buttonSize);
-  int dataListChildFlags();
-  int dataListTableFlags();
-  float dataListRowHeight(float stockHeight);
-  void centerTextInListRow();
-  void selectMobileScene(FurnaceGUIMobileScenes scene);
-  void drawRocknixSceneButtons(const ImVec2& buttonSize);
-
-  // The ARC-D pages (arcTracker.cpp)
+  // --- the ARC-D pages: shared (arcTracker.cpp) ---
   FurnaceGUITexture* arcFontTexture();
   void drawArcTracker();
   static const ArcPageSpec& arcPageSpec(int page);
   void drawArcTitle(const ArcCanvas& c, const char* page, const String& number, const String& detail);
   void drawArcHint(const ArcCanvas& c, const String& hint);
   void drawArcSideStrip(const ArcCanvas& c);
+  void arcSay(const String& message);
+  bool arcAskTwice(const String& question);
+  void arcClearMessage();
+  // SONG and PHRASE
   void drawArcSong(const ArcCanvas& c);
   void drawArcPhrase(const ArcCanvas& c);
   String arcPhraseHint(const short* row);
+  // moving around
   void arcKeepCursorInSong();
   void arcSelectCursor();
   void arcMove(int x, int y);
   void arcFlip(int x, int y);
   void arcChangePage(int x, int y);
+  // blocks, copy and paste
+  void arcStartBlock();
+  ArcRect arcMarked();
+  bool arcInBlock(int column, int row);
+  void arcCopy(bool cut);
+  void arcPaste();
+  void arcTakeOutOfSong();
+  void arcInsertInSong();
+  // playing
   void arcPlayOrStop();
   void arcPlayFromCursor();
   void arcPlayNote(int ins, int note);
@@ -3569,6 +3498,8 @@ class FurnaceGUI {
   void arcPlaySample();
   void arcPlayWave();
   void arcStopNote();
+  // editing
+  bool arcIsDoubleTap();
   void arcInsertOrPick();
   void arcChange(int small, int big);
   void arcChangePhrase(int small, int big);
@@ -3583,77 +3514,54 @@ class FurnaceGUI {
   int arcInsertValue(int column);
   void arcRemember();
   void arcWriteCell(int value);
-  void arcSay(const String& message);
-  bool arcAskTwice(const String& question);
-  void arcClearMessage();
-  void arcStartBlock();
-  ArcRect arcMarked();
-  bool arcInBlock(int column, int row);
-  void arcCopy(bool cut);
-  void arcPaste();
-  void arcTakeOutOfSong();
-  void arcInsertInSong();
 
-  // INSTR, MACRO and PROJECT (arcPages.cpp)
+  // --- pages made of fields, INSTR, MACRO and PROJECT (arcPages.cpp) ---
   std::vector<ArcField> arcFields();
-  std::vector<ArcField> arcInstrFields();
-  ArcField arcInstrTypeField(DivInstrument* ins);
-  std::vector<ArcField> arcProjectFields();
-  void arcAddSampleInstrumentFields(std::vector<ArcField>& fields, DivInstrument* ins);
   ArcField* arcCurrentField(std::vector<ArcField>& fields);
   void drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields);
   void arcMoveField(int x, int y);
   void arcChangeField(int small, int big);
   void arcChangeText(String& text, int across, int up);
   void arcTapField();
-  void drawArcInstr(const ArcCanvas& c);
-  void arcDrawInstrumentSample(const ArcCanvas& c, DivInstrument* ins, const ArcField* current);
+  // INSTR
   DivInstrument* arcInstrument();
   void arcInstrumentChanged();
   void arcRecordInstrumentUndo();
   void arcNewInstrument();
+  std::vector<ArcField> arcInstrFields();
+  ArcField arcInstrTypeField(DivInstrument* ins);
+  void arcAddSampleInstrumentFields(std::vector<ArcField>& fields, DivInstrument* ins);
+  void drawArcInstr(const ArcCanvas& c);
+  void drawArcFMPictures(const ArcCanvas& c, const DivInstrument* ins, int envelopeY);
+  void arcDrawInstrumentSample(const ArcCanvas& c, DivInstrument* ins, const ArcField* current);
+  // MACRO
   void drawArcMacro(const ArcCanvas& c);
   DivInstrumentMacro* arcCurrentMacro();
   void arcMoveMacro(int x, int y);
   void arcTapMacro();
   void arcChangeMacro(int small, int big);
   void arcCutMacro();
+  // PROJECT
+  std::vector<ArcField> arcProjectFields();
   void drawArcProject(const ArcCanvas& c);
 
-  // FILES (arcFiles.cpp)
-  void drawArcFiles(const ArcCanvas& c);
-  void drawArcFilesMenu(const ArcCanvas& c);
-  String arcFileLabel(const String& name);
-  String arcFilesHint();
-  void arcShowFiles(ArcFileKinds kind);
-  String arcFileInUse();
-  String& arcFilesFolder();
-  int arcFileRowCount();
-  void arcListFiles();
-  void arcMoveFiles(int y);
-  void arcChangeFileName(int small, int big);
-  void arcOpenFilesMenu();
-  void arcTapFiles();
-  bool arcOnNewFile();
-  String* arcTypedName();
-  void arcStartRename();
-  void arcFinishRename();
-  bool arcFileSure();
-  String arcFileQuestion();
-  String arcOpenSongName();
-  String arcExportPath(const char* extension);
-  void arcOpenFolder(const String& name);
-  void arcOpenBackup();
-  void arcExportWav();
-  void arcExportVGM();
-  String arcFilePath();
-  void arcOpenSong();
-  String arcNewFilePath();
-  bool arcSaveTo(const String& path);
-  void arcSaveSong();
-  void arcNewSong();
+  // --- SAMPLE and WAVE (arcSounds.cpp) ---
+  DivSample* arcSample();
+  void arcSelectSample(int which);
+  std::vector<ArcField> arcSampleFields();
+  void drawArcSample(const ArcCanvas& c);
+  void arcSampleAction(int action);
+  void arcMakeKit();
+  DivWavetable* arcWave();
+  void arcSelectWave(int which);
+  bool arcChipsUseWaves();
+  std::vector<ArcField> arcWaveFields();
+  void drawArcWave(const ArcCanvas& c);
+  int arcWaveStep();
+  void arcChangeWave(int across, int up);
+  void arcStampWave();
 
-  // OPEN and SAVE on INSTR, SAMPLE and WAVE (arcSoundFiles.cpp)
+  // --- OPEN and SAVE on INSTR, SAMPLE and WAVE (arcSoundFiles.cpp) ---
   bool arcFilesAreSounds();
   void arcShowSoundFiles(ArcFileKinds kind, bool replace);
   void arcOpenSound(const String& path);
@@ -3665,22 +3573,49 @@ class FurnaceGUI {
   String arcSoundFileName(ArcFileKinds kind, const String& folder);
   void arcSaveSound(ArcFileKinds kind);
 
-  // Menus over a page (arcMenus.cpp)
-  std::vector<WarnChoice> arcDialogChoices;
-  void arcAskSoundOutput(const String& command);
-  void arcUpdateSoundOutput();
-  ArcField arcSoundField(const char* label, int y, const std::vector<ArcSoundChoice>& choices, const char* command, const char* hint);
-  bool arcReadyForBackup();
-  bool arcIsBackingUp();
-  bool drawArcBackup(const ArcCanvas& c);
-  void arcSetWatch(bool on);
-  void arcTellWatch();
-  void arcSetFMChip(int core);
+  // --- FILES (arcFiles.cpp) ---
+  void drawArcFiles(const ArcCanvas& c);
+  void drawArcFilesMenu(const ArcCanvas& c);
+  String arcFilesHint();
+  String arcFileLabel(const String& name);
+  void arcShowFiles(ArcFileKinds kind);
+  void arcListFiles();
+  String& arcFilesFolder();
+  String arcFilePath();
+  String arcFileInUse();
+  int arcFileRowCount();
+  bool arcOnNewFile();
+  String* arcTypedName();
+  // its buttons
+  void arcMoveFiles(int y);
+  void arcTapFiles();
+  void arcChangeFileName(int small, int big);
+  void arcOpenFilesMenu();
+  void arcOpenFolder(const String& name);
+  String arcFileQuestion();
+  bool arcFileSure();
+  // songs
+  String arcOpenSongName();
+  void arcOpenSong();
+  bool arcSaveTo(const String& path);
+  void arcSaveSong();
+  void arcNewSong();
+  String arcNewFilePath();
+  void arcStartRename();
+  void arcFinishRename();
+  void arcOpenBackup();
+  String arcExportPath(const char* extension);
+  void arcExportWav();
+  void arcExportVGM();
+
+  // --- menus over a page (arcMenus.cpp) ---
+  std::vector<WarnChoice> arcDialogChoices; // of the dialog in arcDialogText; here, because WarnChoice comes late
   bool arcMenuIsOpen();
   ArcMenu arcOpenMenu();
   ArcMenu arcCloseFurnaceMenu();
   ArcMenu arcDialogMenu();
   ArcMenu arcExportMenu();
+  ArcMenu arcOtherMenu();
   void arcToggleCloseMenu();
   void arcTakeDialogs();
   void arcShowDialog(const String& text, const std::vector<WarnChoice>& choices);
@@ -3689,55 +3624,47 @@ class FurnaceGUI {
   bool arcSavesAsNewFile();
   void arcSaveAndClose();
 
-  // SAMPLE and WAVE (arcSounds.cpp)
-  DivSample* arcSample();
-  void arcSelectSample(int which);
-  void drawArcSample(const ArcCanvas& c);
-  std::vector<ArcField> arcSampleFields();
-  void arcSampleAction(int action);
-  void arcMakeKit();
-  DivWavetable* arcWave();
-  void arcSelectWave(int which);
-  bool arcChipsUseWaves();
-  void drawArcWave(const ArcCanvas& c);
-  std::vector<ArcField> arcWaveFields();
-  int arcWaveStep();
-  void arcChangeWave(int across, int up);
-  void arcStampWave();
-
-  // GROOVE, HELP, OPTIONS and SCOPE (arcTools.cpp)
+  // --- GROOVE, HELP, OPTIONS and SCOPE (arcTools.cpp) ---
+  void drawArcGroove(const ArcCanvas& c);
   String arcGrooveHint();
   DivGroovePattern* arcGroove(int column);
-  void drawArcGroove(const ArcCanvas& c);
   void arcMoveGroove(int x, int y);
   void arcTapGroove();
   void arcChangeGroove(int small, int big);
   void arcCutGroove();
   void arcEditGroove(const std::function<void()>& edit);
+  // HELP, and which effects and instruments a channel can use
+  void drawArcHelp(const ArcCanvas& c);
+  void arcFindHelp();
+  void arcMoveHelp(int y);
+  void arcTapHelp();
   bool arcEffectWorks(int effect);
   int arcNextEffect(int from, int amount);
   bool arcInstrumentFits(int which);
   int arcNextInstrument(int from, int amount);
-  void arcFindHelp();
-  void drawArcHelp(const ArcCanvas& c);
-  void arcMoveHelp(int y);
-  void arcTapHelp();
+  // OPTIONS
   void drawArcOptions(const ArcCanvas& c);
   std::vector<ArcField> arcOptionFields();
   void arcSaveOptions();
+  void arcSetFMChip(int core);
+  void arcSetWatch(bool on);
+  void arcTellWatch();
+  // the automatic backup
+  bool arcReadyForBackup();
+  bool arcIsBackingUp();
+  bool drawArcBackup(const ArcCanvas& c);
+  // SCOPE
   void drawArcScope(const ArcCanvas& c);
   void arcMoveScope(int x, int y);
 
-  // Their buttons (gamepad.cpp)
-  void initGamepad();
-  void processGamepadEvent(const SDL_Event& ev);
-  void releaseGamepad();
-  void gamepadTrigger(bool& held, int value, int action);
-  void updateGamepad();
-  bool dialogIsOpen();
-  bool arcHasGamepad();
-  const OtherView* arcOtherView();
-  void arcAddOtherViews(const std::function<void(const char*,const char*,const std::function<void()>&)>& add);
+  // --- OPTIONS: speaker or Bluetooth (arcOutput.cpp) ---
+  void arcAskSoundOutput(const String& command);
+  void arcUpdateSoundOutput();
+  ArcField arcSoundField(const char* label, int y, const std::vector<ArcSoundChoice>& choices, const char* command, const char* hint);
+
+  // --- OPTIONS > OTHER (arcOther.cpp) ---
+  const OtherView* arcOtherView(int which);
+  void arcOpenOther(int which);
   bool arcShowsOther();
   void arcCloseOther();
   void arcPressInOther(int button);
@@ -3748,66 +3675,20 @@ class FurnaceGUI {
   void drawArcMemory(const ArcCanvas& c);
   void drawArcStats(const ArcCanvas& c);
   void drawArcMessages(const ArcCanvas& c);
-  ArcMenu arcOtherMenu();
-  void drawArcFMPictures(const ArcCanvas& c, const DivInstrument* ins, int envelopeY);
+
+  // --- the ARC-D's buttons (gamepad.cpp) ---
+  void initGamepad();
+  void processGamepadEvent(const SDL_Event& ev);
+  void updateGamepad();
+  void releaseGamepad();
+  bool arcHasGamepad();
+  bool dialogIsOpen();
   void gamepadPress(int button);
   bool gamepadPressInBlock(int button);
-  void gamepadReleaseC();
   void gamepadDpad(int button);
-  void drawMobileSongContent();
-  void drawMobileOtherContent();
-  void drawMenuScene();
-  ImRect sceneArea();
-  void placeMobileSceneWindow();
-  float scaleWithRocknixFont(float stockSize);
-  unsigned int defaultGUIColor(int color);
-  void drawOctaveBadge();
-  float mobileEditFontSize();
-  float mobileEditLabelFontSize(const char* label, const ImVec2& buttonSize);
-  static const int mobileEditPencilCell=4; // middle of the 3x3 edit grid
-  int mobileEditGridCell(int buttonIndex);
-  void mobileEditGridPlace(int cell, float anim, ImVec2& pos, ImVec2& size);
-  ImVec2 mobileControlsButtonSize(float stripWidth);
-  bool rocknixToggleButton(const char* label, bool on, const ImVec2& size);
-  void touchMoveTo(float x, float y);
-  void touchPress();
-  void touchRelease();
-  void feedTouchToImGui();
-  bool queueMouseAsTouch(const SDL_Event& ev);
-  void hideTooltips();
-  float inertialScrollTolerance();
-  void drawWaveStyleRow();
-  float waveSizeInputWidth(bool isLastInput);
-  float waveViewHeight(float leftoverHeight);
-  ImGuiChildFlags waveGenChildFlags();
-  float sampleMapHeight();
-  ImGuiTableFlags sampleMapTableFlags();
-  bool sampleMapCell(const char* label, bool selected);
-  void beginTitleRow(bool hasControls=false);
-  float titleBarHeight();
-  float titleColumnWidth(float stockWidth, const char* title);
-  ImVec2 reserveTitleBar();
-  void drawTitleBar(const ImVec2& pos, std::initializer_list<const char*> titles);
-  const char* fitSliderLabel(const char* label, String& hiddenLabel);
-  float fingerSize();
-  void applyFingerSizeStyle();
-  bool beginTabBar(const char* id, ImGuiTabBarFlags flags=0);
-  void drawTabBarArrows(const char* id);
-  bool smallButton(const char* label);
-  float macroLeftColumnWidth(float labelWidth);
-  float mixerChipWidth(float stockWidth);
-  void sectionGap();
-  void drawRocknixToolWindows();
-  void sectionBreak();
-  float bitMacroHeight(const FurnaceGUIMacroDesc& macro);
-  void drawFMAlgorithmBox(DivInstrument* ins, float height);
-  float fmAlgorithmBoxHeight();
-  void applyRocknixStyle(ImGuiStyle& sty);
-  ImVec2 chipPickerListSize(bool fullWidth);
-  ImVec2 chipPickerItemSize();
-  void sizeNextDialog();
-  float dialogTextWrapPos();
-  ImVec2 dialogButtonSize(int buttonsLeftInRow);
+  void gamepadReleaseC();
+  void gamepadTrigger(bool& held, int value, int action);
+
   void drawSongInfo(bool asChild=false);
   void drawSpeed(bool asChild=false);
   void drawGrooves();

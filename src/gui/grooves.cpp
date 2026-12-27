@@ -41,7 +41,7 @@ void FurnaceGUI::drawGrooves() {
       ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch);
       ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthFixed);
 
-      beginTitleRow();
+      ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
       ImGui::TableNextColumn();
       ImGui::Text("#");
       ImGui::TableNextColumn();

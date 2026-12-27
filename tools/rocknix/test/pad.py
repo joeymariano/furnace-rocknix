@@ -5,7 +5,7 @@ usage: pad.py step...   (press.sh runs it from the computer)
 
   U D L R              tap the D-pad
   A B C X Y Z START L2 R2   tap a button
-  +B  -B               hold a button down, let it go
+  +B  -B               hold a button down, let it go (+B -B +B -B is a double tap)
   hold:R:3             hold the D-pad to the right for 3 seconds
   wait:0.5             wait
   repeat:40:L,R        those steps, over and over for 40 seconds

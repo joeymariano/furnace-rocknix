@@ -30,7 +30,7 @@ void FurnaceGUI::drawChannels() {
   }
   if (!channelsOpen) return;
   if (mobileUI) {
-    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+mobileMenuWidth()*mobileMenuPos,0.0f));
+    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+0.5*canvasW*mobileMenuPos,0.0f));
     patWindowSize=(portrait?ImVec2(canvasW,canvasH-(0.16*canvasW)):ImVec2(canvasW-(0.16*canvasH),canvasH));
     ImGui::SetNextWindowPos(patWindowPos);
     ImGui::SetNextWindowSize(patWindowSize);
@@ -38,25 +38,19 @@ void FurnaceGUI::drawChannels() {
     //ImGui::SetNextWindowSizeConstraints(ImVec2(440.0f*dpiScale,400.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Channels",&channelsOpen,globalWinFlags,_("Channels"))) {
-    ImGui::PushFont(NULL,rocknixFontSize());
-    // ROCKNIX has no swap arrows (dragging one can't work: a touch drag
-    // scrolls), so it has no column for them either
-    const bool hasSwapColumn=!settings.rocknixMode;
-    if (ImGui::BeginTable("ChannelList",hasSwapColumn?6:5)) {
+    if (ImGui::BeginTable("ChannelList",6)) {
       ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthFixed,0.0);
       ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthFixed,0.0);
-      if (hasSwapColumn) ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthFixed,0.0);
+      ImGui::TableSetupColumn("c2",ImGuiTableColumnFlags_WidthFixed,0.0);
       ImGui::TableSetupColumn("c3",ImGuiTableColumnFlags_WidthStretch,0.0);
-      // short name ("F1", "S3"): in ROCKNIX mode sized to the bigger text
-      const float shortNameWidth=settings.rocknixMode?3.0f*ImGui::GetFontSize():48.0f*dpiScale;
-      ImGui::TableSetupColumn("c4",ImGuiTableColumnFlags_WidthFixed,shortNameWidth);
+      ImGui::TableSetupColumn("c4",ImGuiTableColumnFlags_WidthFixed,48.0f*dpiScale);
       ImGui::TableSetupColumn("c5",ImGuiTableColumnFlags_WidthFixed,0.0f);
-      beginTitleRow(); // ROCKNIX: padded, with rounded corners
+      ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
       ImGui::TableNextColumn();
       ImGui::Text(_("Pat"));
       ImGui::TableNextColumn();
       ImGui::Text(_("Osc"));
-      if (hasSwapColumn) ImGui::TableNextColumn();
+      ImGui::TableNextColumn();
       ImGui::TableNextColumn();
       ImGui::Text(_("Name"));
       ImGui::TableNextColumn();
@@ -79,34 +73,32 @@ void FurnaceGUI::drawChannels() {
         if (ImGui::IsItemHovered()) {
           ImGui::SetTooltip(_("Show in per-channel oscilloscope"));
         }
-        if (hasSwapColumn) {
-          ImGui::TableNextColumn();
-          if (ImGui::Button(ICON_FA_ARROWS)) {
-          }
-          if (ImGui::BeginDragDropSource()) {
-            chanToMove=i;
-            ImGui::SetDragDropPayload("FUR_CHAN",NULL,0,ImGuiCond_Once);
-            ImGui::Button(ICON_FA_ARROWS "##ChanDrag");
-            ImGui::EndDragDropSource();
-          } else if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip(_("%s #%d\n(drag to swap channels)\n(Shift-drag to copy channel contents)"),e->getSystemName(e->song.sysOfChan[i]),e->song.dispatchChanOfChan[i]);
-          }
-          if (ImGui::BeginDragDropTarget()) {
-            const ImGuiPayload* dragItem=ImGui::AcceptDragDropPayload("FUR_CHAN");
-            if (dragItem!=NULL) {
-              if (dragItem->IsDataType("FUR_CHAN")) {
-                if (chanToMove!=i && chanToMove>=0) {
-                  if (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift))
-                    e->copyChannelP(chanToMove,i);
-                  else
-                    e->swapChannelsP(chanToMove,i);
-                  MARK_MODIFIED;
-                }
-                chanToMove=-1;
+        ImGui::TableNextColumn();
+        if (ImGui::Button(ICON_FA_ARROWS)) {
+        }
+        if (ImGui::BeginDragDropSource()) {
+          chanToMove=i;
+          ImGui::SetDragDropPayload("FUR_CHAN",NULL,0,ImGuiCond_Once);
+          ImGui::Button(ICON_FA_ARROWS "##ChanDrag");
+          ImGui::EndDragDropSource();
+        } else if (ImGui::IsItemHovered()) {
+          ImGui::SetTooltip(_("%s #%d\n(drag to swap channels)\n(Shift-drag to copy channel contents)"),e->getSystemName(e->song.sysOfChan[i]),e->song.dispatchChanOfChan[i]);
+        }
+        if (ImGui::BeginDragDropTarget()) {
+          const ImGuiPayload* dragItem=ImGui::AcceptDragDropPayload("FUR_CHAN");
+          if (dragItem!=NULL) {
+            if (dragItem->IsDataType("FUR_CHAN")) {
+              if (chanToMove!=i && chanToMove>=0) {
+                if (ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift))
+                  e->copyChannelP(chanToMove,i);
+                else
+                  e->swapChannelsP(chanToMove,i);
+                MARK_MODIFIED;
               }
+              chanToMove=-1;
             }
-            ImGui::EndDragDropTarget();
           }
+          ImGui::EndDragDropTarget();
         }
         ImGui::TableNextColumn();
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
@@ -141,7 +133,6 @@ void FurnaceGUI::drawChannels() {
       }
       ImGui::EndTable();
     }
-    ImGui::PopFont();
   }
   if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_CHANNELS;
   ImGui::End();

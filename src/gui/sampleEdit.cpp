@@ -502,22 +502,13 @@ void FurnaceGUI::drawSampleEdit() {
   }
   if (!sampleEditOpen) return;
   if (mobileUI) {
-    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+mobileMenuWidth()*mobileMenuPos,0.0f));
+    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+0.5*canvasW*mobileMenuPos,0.0f));
     patWindowSize=(portrait?ImVec2(canvasW,canvasH-(0.16*canvasW)-(pianoOpen?(0.4*canvasW):0.0f)):ImVec2(canvasW-(0.16*canvasH),canvasH-(pianoOpen?(0.3*canvasH):0.0f)));
     ImGui::SetNextWindowPos(patWindowPos);
     ImGui::SetNextWindowSize(patWindowSize);
   }
   if (ImGui::Begin("Sample Editor",&sampleEditOpen,globalWinFlags|(settings.allowEditDocking?0:ImGuiWindowFlags_NoDocking),_("Sample Editor"))) {
-    ImGui::PushFont(NULL,rocknixFontSize());
-    // ROCKNIX: the list sits on top of this screen, not in the > menu
-    if (settings.rocknixMode) {
-      drawSampleList(true);
-      sectionGap();
-    }
-    if (settings.rocknixMode && (curSample<0||curSample>=(int)e->song.sample.size())) {
-      // ROCKNIX: nothing selected shows nothing. The list on top of
-      // this screen is where you pick one or create one.
-    } else if (curSample<0||curSample>=(int)e->song.sample.size()) {
+    if (curSample<0||curSample>=(int)e->song.sample.size()) {
       ImGui::SetCursorPosY(ImGui::GetCursorPosY()+(ImGui::GetContentRegionAvail().y-ImGui::GetFrameHeightWithSpacing()*2.0f)*0.5f);
       CENTER_TEXT(_("no sample selected"));
       ImGui::Text(_("no sample selected"));
@@ -571,7 +562,7 @@ void FurnaceGUI::drawSampleEdit() {
       }
 
       String sampleIndex=fmt::sprintf("%d",curSample);
-      ImGui::SetNextItemWidth(itemPickerWidth());
+      ImGui::SetNextItemWidth(72.0f*dpiScale);
       if (ImGui::BeginCombo("##SampleSelect",sampleIndex.c_str())) {
         String name;
         for (size_t i=0;i<e->song.sample.size();i++) {
@@ -624,7 +615,7 @@ void FurnaceGUI::drawSampleEdit() {
       }
       ImGui::PopID();
 
-      sectionBreak(); // ROCKNIX: a gap, not a line
+      ImGui::Separator();
 
       String warnLoop, warnLoopMode, warnLoopPos;
       String warnLoopStart, warnLoopEnd;
@@ -665,11 +656,8 @@ void FurnaceGUI::drawSampleEdit() {
 
       int targetRate=sample->centerRate;
 
-      const int propColumns=(selColumns>1)?4:3;
-      drawSampleInfoTabs(selColumns>1);
-      if (ImGui::BeginTable("SampleProps",propColumns,ImGuiTableFlags_SizingStretchSame|ImGuiTableFlags_BordersV|ImGuiTableFlags_BordersOuterH|sampleInfoTableFlags())) {
-        showOnlySampleInfoTab(propColumns);
-        beginTitleRow(true);
+      if (ImGui::BeginTable("SampleProps",(selColumns>1)?4:3,ImGuiTableFlags_SizingStretchSame|ImGuiTableFlags_BordersV|ImGuiTableFlags_BordersOuterH)) {
+        ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
         ImGui::TableNextColumn();
         if (ImGui::Button(sampleInfo?(ICON_FA_CHEVRON_UP "##SECollapse"):(ICON_FA_CHEVRON_DOWN "##SECollapse"))) {
           sampleInfo=!sampleInfo;
@@ -1105,10 +1093,8 @@ void FurnaceGUI::drawSampleEdit() {
         ImGui::EndTable();
       }
 
-      sectionBreak(); // ROCKNIX: a gap, not a line
+      ImGui::Separator();
 
-      drawSampleToolGroupTabs();
-      beginSampleToolGroup(SAMPLE_TOOL_GROUP_EDIT);
       pushToggleColors(!sampleDragMode);
       if (ImGui::Button(ICON_FA_I_CURSOR "##SSelect")) {
         sampleDragMode=false;
@@ -1248,11 +1234,9 @@ void FurnaceGUI::drawSampleEdit() {
       if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip(_("Redo"));
       }
-      endSampleToolGroup();
       ImGui::SameLine();
       ImGui::Dummy(ImVec2(4.0*dpiScale,dpiScale));
       sameLineMaybe();
-      beginSampleToolGroup(SAMPLE_TOOL_GROUP_PROCESS);
       ImGui::BeginDisabled(sample->depth!=DIV_SAMPLE_DEPTH_8BIT && sample->depth!=DIV_SAMPLE_DEPTH_16BIT);
       ImGui::Button(ICON_FA_VOLUME_UP "##SAmplify");
       if (ImGui::IsItemHovered()) {
@@ -1408,11 +1392,9 @@ void FurnaceGUI::drawSampleEdit() {
         ImGui::EndPopup();
       }
       ImGui::EndDisabled();
-      endSampleToolGroup();
       ImGui::SameLine();
       ImGui::Dummy(ImVec2(4.0*dpiScale,dpiScale));
       sameLineMaybe();
-      beginSampleToolGroup(SAMPLE_TOOL_GROUP_EFFECTS);
       if (ImGui::Button(ICON_FUR_SAMPLE_REVERSE "##SReverse")) {
         doAction(GUI_ACTION_SAMPLE_REVERSE);
       }
@@ -1576,11 +1558,9 @@ void FurnaceGUI::drawSampleEdit() {
         ImGui::EndPopup();
       }
       ImGui::EndDisabled();
-      endSampleToolGroup();
       ImGui::SameLine();
       ImGui::Dummy(ImVec2(4.0*dpiScale,dpiScale));
       sameLineMaybe();
-      beginSampleToolGroup(SAMPLE_TOOL_GROUP_LOOP);
       ImGui::BeginDisabled(sample->depth!=DIV_SAMPLE_DEPTH_16BIT && sample->depth!=DIV_SAMPLE_DEPTH_8BIT);
       ImGui::Button(ICON_FUR_CROSSFADE "##CrossFade");
       if (ImGui::IsItemHovered()) {
@@ -1668,9 +1648,7 @@ void FurnaceGUI::drawSampleEdit() {
         ImGui::EndPopup();
       }
       ImGui::EndDisabled();
-      endSampleToolGroup();
       ImGui::SameLine();
-      beginSampleToolGroup(SAMPLE_TOOL_GROUP_PLAY);
       if (ImGui::Button(ICON_FA_PLAY "##PreviewSample")) {
         e->previewSample(curSample);
       }
@@ -1698,17 +1676,15 @@ void FurnaceGUI::drawSampleEdit() {
       if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip(_("Create instrument from sample"));
       }
-      endSampleToolGroup();
 
-      // ROCKNIX: always on a row of its own, so the number has room
-      sameLineMaybe(settings.rocknixMode?FLT_MAX:(ImGui::CalcTextSize("Zoom").x+150.0f*dpiScale+ImGui::CalcTextSize("100%").x));
+      sameLineMaybe(ImGui::CalcTextSize("Zoom").x+150.0f*dpiScale+ImGui::CalcTextSize("100%").x);
       double zoomPercent=100.0/sampleZoom;
       bool checkZoomLimit=false;
       ImGui::AlignTextToFramePadding();
       ImGui::Text(_("Zoom"));
       ImGui::SameLine();
-      ImGui::SetNextItemWidth(sampleZoomInputWidth());
-      if (ImGui::InputDouble("##SZoom",&zoomPercent,zoomPercent/8.0,20.0,sampleZoomFormat(zoomPercent))) {
+      ImGui::SetNextItemWidth(150.0f*dpiScale);
+      if (ImGui::InputDouble("##SZoom",&zoomPercent,zoomPercent/8.0,20.0,"%g%%")) {
         if (zoomPercent>10000.0) zoomPercent=10000.0;
         if (zoomPercent<0.01) zoomPercent=0.01;
         sampleZoom=100.0/zoomPercent;
@@ -1740,7 +1716,7 @@ void FurnaceGUI::drawSampleEdit() {
         }
       }
 
-      sectionBreak(); // ROCKNIX: a gap, not a line
+      ImGui::Separator();
 
       // time
       ImDrawList* dl=ImGui::GetWindowDrawList();
@@ -1798,8 +1774,6 @@ void FurnaceGUI::drawSampleEdit() {
           } else {
             t=fmt::sprintf("%dms",timeMs);
           }
-          // ROCKNIX: no half label at the right edge
-          if (settings.rocknixMode && pos.x+ImGui::CalcTextSize(t.c_str()).x>maxArea.x) break;
           dl->AddText(pos,color,t.c_str());
         }
       }
@@ -1813,7 +1787,6 @@ void FurnaceGUI::drawSampleEdit() {
       if (avail.y<1.0) { // Prevents crash
         avail.y=1.0;
       }
-      avail.y=sampleViewHeight(avail.y);
 
       int availX=avail.x;
       int availY=avail.y;
@@ -2570,39 +2543,6 @@ void FurnaceGUI::drawSampleEdit() {
         
         ImGui::SetCursorPosY(ImGui::GetCursorPosY()+ImGui::GetStyle().ScrollbarSize);
         ImGui::PushStyleVar(ImGuiStyleVar_CellPadding,ImVec2(0,0));
-
-        // "Select [start] [end]" (or "Draw"), used by both layouts below
-        auto drawSelectionStatus=[&](bool fillWidth) {
-          ImGui::AlignTextToFramePadding();
-          ImGui::TextUnformatted(statusBar.c_str());
-          if (!sampleDragMode) {
-            ImGui::SameLine();
-            const float inputWidth=fillWidth?rowItemWidth(2):140.0f*dpiScale;
-            ImGui::SetNextItemWidth(inputWidth);
-            if (ImGui::InputInt("##SESelStart",&sampleSelStart)) {
-              if (sampleSelStart<0) sampleSelStart=0;
-              if (sampleSelStart>(int)sample->samples) sampleSelStart=sample->samples;
-              if (sampleSelEnd<sampleSelStart) sampleSelEnd=sampleSelStart;
-            }
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(inputWidth);
-            if (ImGui::InputInt("##SESelEnd",&sampleSelEnd)) {
-              if (sampleSelEnd<0) sampleSelEnd=0;
-              if (sampleSelEnd>(int)sample->samples) sampleSelEnd=sample->samples;
-              if (sampleSelEnd<sampleSelStart) sampleSelEnd=sampleSelStart;
-            }
-            if (!statusBar4.empty() && !fillWidth) {
-              ImGui::SameLine();
-              ImGui::AlignTextToFramePadding();
-              ImGui::TextUnformatted(statusBar4.c_str());
-            }
-          }
-        };
-
-        // ROCKNIX: 640px is too narrow for the selection inputs and the
-        // size info side by side, so the selection gets its own full row
-        if (settings.rocknixMode) drawSelectionStatus(true);
-
         if (ImGui::BeginTable("SEStatus",3,ImGuiTableFlags_BordersInnerV)) {
           ImGui::TableSetupColumn("c0",ImGuiTableColumnFlags_WidthStretch,0.7);
           ImGui::TableSetupColumn("c1",ImGuiTableColumnFlags_WidthStretch,0.3);
@@ -2610,12 +2550,28 @@ void FurnaceGUI::drawSampleEdit() {
 
           ImGui::TableNextRow();
           ImGui::TableNextColumn();
-          if (settings.rocknixMode) {
-            // selection is on its own row above; show the selection length here
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(statusBar4.c_str());
-          } else {
-            drawSelectionStatus(false);
+          ImGui::AlignTextToFramePadding();
+          ImGui::TextUnformatted(statusBar.c_str());
+          if (!sampleDragMode) {
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(140.0f*dpiScale);
+            if (ImGui::InputInt("##SESelStart",&sampleSelStart)) {
+              if (sampleSelStart<0) sampleSelStart=0;
+              if (sampleSelStart>(int)sample->samples) sampleSelStart=sample->samples;
+              if (sampleSelEnd<sampleSelStart) sampleSelEnd=sampleSelStart;
+            }
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(140.0f*dpiScale);
+            if (ImGui::InputInt("##SESelEnd",&sampleSelEnd)) {
+              if (sampleSelEnd<0) sampleSelEnd=0;
+              if (sampleSelEnd>(int)sample->samples) sampleSelEnd=sample->samples;
+              if (sampleSelEnd<sampleSelStart) sampleSelEnd=sampleSelStart;
+            }
+            if (!statusBar4.empty()) {
+              ImGui::SameLine();
+              ImGui::AlignTextToFramePadding();
+              ImGui::TextUnformatted(statusBar4.c_str());
+            }
           }
 
           ImGui::TableNextColumn();
@@ -2651,7 +2607,6 @@ void FurnaceGUI::drawSampleEdit() {
         ImGui::PopStyleVar();
       }
     }
-    ImGui::PopFont();
   }
   if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_SAMPLE_EDIT;
   ImGui::End();

@@ -161,31 +161,31 @@ void FurnaceGUI::drawExportAudio(bool onWindow) {
   if (audioExportOptions.mode==DIV_EXPORT_MODE_MANY_CHAN) {
     ImGui::Text(_("Channels to export:"));
     ImGui::SameLine();
-    if (smallButton(_("All"))) {
+    if (ImGui::SmallButton(_("All"))) {
       for (int i=0; i<DIV_MAX_CHANS; i++) {
         audioExportOptions.channelMask[i]=true;
       }
     }
     ImGui::SameLine();
-    if (smallButton(_("None"))) {
+    if (ImGui::SmallButton(_("None"))) {
       for (int i=0; i<DIV_MAX_CHANS; i++) {
         audioExportOptions.channelMask[i]=false;
       }
     }
     ImGui::SameLine();
-    if (smallButton(_("Shown in pattern"))) {
+    if (ImGui::SmallButton(_("Shown in pattern"))) {
       for (int i=0; i<DIV_MAX_CHANS; i++) {
         audioExportOptions.channelMask[i]=e->curSubSong->chanShow[i];
       }
     }
     ImGui::SameLine();
-    if (smallButton(_("Shown in oscilloscope"))) {
+    if (ImGui::SmallButton(_("Shown in oscilloscope"))) {
       for (int i=0; i<DIV_MAX_CHANS; i++) {
         audioExportOptions.channelMask[i]=e->curSubSong->chanShowChanOsc[i];
       }
     }
     ImGui::SameLine();
-    if (smallButton(_("Invert"))) {
+    if (ImGui::SmallButton(_("Invert"))) {
       for (int i=0; i<DIV_MAX_CHANS; i++) {
         audioExportOptions.channelMask[i]=!audioExportOptions.channelMask[i];
       }
@@ -709,7 +709,7 @@ void FurnaceGUI::drawExportDMF(bool onWindow) {
 
 void FurnaceGUI::drawExport() {
   if (settings.exportOptionsLayout==1 || curExportType==GUI_EXPORT_NONE) {
-    if (beginTabBar("ExportTypes")) {
+    if (ImGui::BeginTabBar("ExportTypes")) {
       if (ImGui::BeginTabItem(_("Audio"))) {
         drawExportAudio(true);
         ImGui::EndTabItem();

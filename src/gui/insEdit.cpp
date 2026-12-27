@@ -45,7 +45,7 @@ void FurnaceGUI::drawInsEdit() {
   if (!insEditOpen) return;
   // fixed position on mobile
   if (mobileUI) {
-    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+mobileMenuWidth()*mobileMenuPos,0.0f));
+    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+0.5*canvasW*mobileMenuPos,0.0f));
     patWindowSize=(portrait?ImVec2(canvasW,canvasH-(0.16*canvasW)-(pianoOpen?(0.4*canvasW):0.0f)):ImVec2(canvasW-(0.16*canvasH),canvasH-(pianoOpen?(0.3*canvasH):0.0f)));
     ImGui::SetNextWindowPos(patWindowPos);
     ImGui::SetNextWindowSize(patWindowSize);
@@ -54,12 +54,6 @@ void FurnaceGUI::drawInsEdit() {
     ImGui::SetNextWindowSizeConstraints(ImVec2(440.0f*dpiScale,400.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Instrument Editor",&insEditOpen,globalWinFlags|(settings.allowEditDocking?0:ImGuiWindowFlags_NoDocking),_("Instrument Editor"))) {
-    ImGui::PushFont(NULL,rocknixFontSize());
-    // ROCKNIX: the list sits on top of this screen, not in the > menu
-    if (settings.rocknixMode) {
-      drawInsList(true);
-      sectionGap();
-    }
     DivInstrument* ins=NULL;
     // check whether we can actually display the editor
     if (curIns==-2) {
@@ -67,9 +61,6 @@ void FurnaceGUI::drawInsEdit() {
       ImGui::SetCursorPosY(ImGui::GetCursorPosY()+(ImGui::GetContentRegionAvail().y-ImGui::GetFrameHeightWithSpacing()+ImGui::GetStyle().ItemSpacing.y)*0.5f);
       CENTER_TEXT(_("waiting..."));
       ImGui::Text(_("waiting..."));
-    } else if (settings.rocknixMode && (curIns<0 || curIns>=(int)e->song.ins.size())) {
-      // ROCKNIX: nothing selected shows nothing. The list on top of
-      // this screen is where you pick one or create one.
     } else if (curIns<0 || curIns>=(int)e->song.ins.size()) {
       // no instrument selected
       ImGui::SetCursorPosY(ImGui::GetCursorPosY()+(ImGui::GetContentRegionAvail().y-ImGui::GetFrameHeightWithSpacing()*(e->song.ins.empty()?2.0f:3.0f)+ImGui::GetStyle().ItemSpacing.y)*0.5f);
@@ -148,7 +139,7 @@ void FurnaceGUI::drawInsEdit() {
 
         // instrument selector (index)
         String insIndex=fmt::sprintf("%.2X",curIns);
-        ImGui::SetNextItemWidth(itemPickerWidth());
+        ImGui::SetNextItemWidth(72.0f*dpiScale);
         if (ImGui::BeginCombo("##InsSelect",insIndex.c_str())) {
           String name;
           for (size_t i=0; i<e->song.ins.size(); i++) {
@@ -248,7 +239,7 @@ void FurnaceGUI::drawInsEdit() {
       }
 
       // EDITING AREA
-      if (beginTabBar("insEditTab")) {
+      if (ImGui::BeginTabBar("insEditTab")) {
         switch (ins->type) {
           case DIV_INS_STD:
             insEditSTD(ins);
@@ -466,7 +457,6 @@ void FurnaceGUI::drawInsEdit() {
       }
     }
     handleMacroMenu(ins);
-    ImGui::PopFont();
   }
 
   if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_INS_EDIT;

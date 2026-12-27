@@ -9,7 +9,7 @@ SONGS=/storage/roms/furnace-songs  # not under ports: ROCKNIX scans every file t
 CONFIG="$HOME/.config/furnace/furnace.cfg"
 
 # First start: Furnace's own file browser (ROCKNIX has no system one), opening
-# in the songs folder, no welcome page, and Joey's layout.
+# in the songs folder, no intro and no welcome page.
 # audioRate: ROCKNIX's own rate; with Furnace's usual 44100, the sound breaks up.
 # audioBufSize: 85 ms, so that a short hiccup can't be heard.
 # ym2612Core: ymfm. Nuked is too heavy for the ARC-D with a busy song.
@@ -17,13 +17,11 @@ if [ ! -f "$CONFIG" ]; then
   mkdir -p "$(dirname "$CONFIG")"
   cat > "$CONFIG" <<SETTINGS
 sysFileDialog=false
+fullScreen=true
 lastDir=$SONGS
 lastDirSong=$SONGS
+tutIntroPlayed=true
 tutProtoWelcome2=true
-fmLayout=5
-effectListOpen=0
-oscOpen=0
-volMeterOpen=0
 audioRate=48000
 audioBufSize=4096
 ym2612Core=1

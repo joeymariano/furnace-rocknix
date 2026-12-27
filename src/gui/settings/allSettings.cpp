@@ -1302,7 +1302,7 @@ void FurnaceGUI::initSettings() {
           ImGui::TableSetupColumn("c5",ImGuiTableColumnFlags_WidthFixed);
           ImGui::TableSetupColumn("c6",ImGuiTableColumnFlags_WidthFixed);
 
-          beginTitleRow();
+          ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
           ImGui::TableNextColumn();
           ImGui::Text(_("Type"));
           ImGui::TableNextColumn();
@@ -1547,7 +1547,7 @@ void FurnaceGUI::initSettings() {
           ImGui::TableSetupColumn("##System",ImGuiTableColumnFlags_WidthFixed);
           ImGui::TableSetupColumn("##PlaybackCores",ImGuiTableColumnFlags_WidthStretch);
           ImGui::TableSetupColumn("##RenderCores",ImGuiTableColumnFlags_WidthStretch);
-          beginTitleRow();
+          ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
           ImGui::TableNextColumn();
           ImGui::Text(_("System"));
           ImGui::TableNextColumn();
@@ -1591,7 +1591,7 @@ void FurnaceGUI::initSettings() {
           ImGui::TableSetupColumn("##System",ImGuiTableColumnFlags_WidthFixed);
           ImGui::TableSetupColumn("##PlaybackCores",ImGuiTableColumnFlags_WidthStretch);
           ImGui::TableSetupColumn("##RenderCores",ImGuiTableColumnFlags_WidthStretch);
-          beginTitleRow();
+          ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
           ImGui::TableNextColumn();
           ImGui::Text(_("System"));
           ImGui::TableNextColumn();
@@ -1697,10 +1697,6 @@ void FurnaceGUI::initSettings() {
           {_N("Split##ecl3"),3},
         }
       ),
-      SETTING_CHECKBOX(
-        _N("ROCKNIX mode (small screen tweaks)"),
-        rocknixMode
-      ).Tooltip(_("makes the mobile layout fit small handheld screens such as the RG ARC-D's.")),
       SettingEntry::Radio(
         _N("Position of buttons in Orders:"),
         "orderButtonPos",&settings.orderButtonPos,{
@@ -3011,7 +3007,7 @@ void FurnaceGUI::initSettings() {
           ImGui::TableSetupColumn("c3",ImGuiTableColumnFlags_WidthStretch);
           static char id[4096];
 
-          beginTitleRow();
+          ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
           ImGui::TableNextColumn();
           ImGui::Text(_("Key"));
           ImGui::TableNextColumn();

@@ -31,7 +31,7 @@ void FurnaceGUI::drawSysManager() {
   }
   if (!sysManagerOpen) return;
   if (mobileUI) {
-    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+mobileMenuWidth()*mobileMenuPos,0.0f));
+    patWindowPos=(portrait?ImVec2(0.0f,(mobileMenuPos*-0.65*canvasH)):ImVec2((0.16*canvasH)+0.5*canvasW*mobileMenuPos,0.0f));
     patWindowSize=(portrait?ImVec2(canvasW,canvasH-(0.16*canvasW)):ImVec2(canvasW-(0.16*canvasH),canvasH));
     ImGui::SetNextWindowPos(patWindowPos);
     ImGui::SetNextWindowSize(patWindowSize);
@@ -39,15 +39,11 @@ void FurnaceGUI::drawSysManager() {
     //ImGui::SetNextWindowSizeConstraints(ImVec2(440.0f*dpiScale,400.0f*dpiScale),ImVec2(canvasW,canvasH));
   }
   if (ImGui::Begin("Chip Manager",&sysManagerOpen,globalWinFlags,_("Chip Manager"))) {
-    ImGui::PushFont(NULL,rocknixFontSize());
     ImGuiStorage* openedConfig=ImGui::GetStateStorage();
-    // ROCKNIX: at 26px the three options don't fit on one 640px line,
-    // so each gets its own line
-    const bool optionsOnOneLine=!settings.rocknixMode;
     ImGui::Checkbox(_("Preserve channel order"),&preserveChanPos);
-    if (optionsOnOneLine) ImGui::SameLine();
+    ImGui::SameLine();
     ImGui::Checkbox(_("Clone channel data"),&sysDupCloneChannels);
-    if (optionsOnOneLine) ImGui::SameLine();
+    ImGui::SameLine();
     ImGui::Checkbox(_("Clone at end"),&sysDupEnd);
 
     // this is a "rack" style chip list
@@ -148,22 +144,22 @@ void FurnaceGUI::drawSysManager() {
 
         // channel LEDs and chip config button
         float height=0;
-        const ImVec2 ledRowStart=ImGui::GetCursorPos();
         if (settings.rackShowLEDs) {
-          centerSystemLEDs();
-          height=drawSystemChannelInfo(sysDef,dispatchOff,ImGui::GetContentRegionAvail().x-sysConfigToggleWidth(),e->song.systemChans[i]);
+          height=drawSystemChannelInfo(sysDef,dispatchOff,ImGui::GetContentRegionAvail().x-(ImGui::CalcTextSize(ICON_FA_CHEVRON_DOWN).x+ImGui::GetStyle().ItemSpacing.x),e->song.systemChans[i]);
         }
 
         ImGuiID openedID=ImGui::GetID("OpenSysConfig");
         bool opened=openedConfig->GetBool(openedID,false);
         ImGui::SameLine();
-        if (sysConfigToggle(opened,ledRowStart,height)) {
+        ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign,ImVec2(0.5f,0.5f));
+        if (ImGui::Selectable(opened?(ICON_FA_CHEVRON_UP "###OpenThing"):(ICON_FA_CHEVRON_DOWN "###OpenThing"),false,0,ImVec2(0,height))) {
           opened=!opened;
           openedConfig->SetBool(openedID,opened);
         }
+        ImGui::PopStyleVar();
 
         if (opened) {
-          sectionBreak(); // ROCKNIX: a gap, not a line
+          ImGui::Separator();
           ImGui::Indent();
           if (drawSysConf(i,i,e->song.system[i],e->song.systemFlags[i],e->song.systemChans[i],true)) MARK_MODIFIED
           ImGui::Unindent();
@@ -176,50 +172,29 @@ void FurnaceGUI::drawSysManager() {
     }
 
     if (e->song.systemLen<DIV_MAX_CHIPS) {
-      // adds the chip picked from the list; false if none was picked yet
-      auto addPickedChip=[this](DivSystem picked) {
-        if (picked==DIV_SYSTEM_NULL) return false;
-        if (!e->addSystem(picked)) {
-          showError(fmt::sprintf(_("cannot add chip! (%s)"),e->getLastError()));
-        } else {
-          MARK_MODIFIED;
-          recalcTimestamps=true;
-        }
-        if (e->song.autoSystem) {
-          autoDetectSystem();
-        }
-        updateWindowTitle();
-        updateROMExportAvail();
-        return true;
-      };
-
-      if (settings.rocknixMode) {
-        // ROCKNIX: the chip list opens in this window, under the + button,
-        // instead of as a pop-up
-        if (rocknixToggleButton(ICON_FA_PLUS "##SysAdd",chipPickerInWindowOpen,ImVec2(0.0f,0.0f))) {
-          chipPickerInWindowOpen=!chipPickerInWindowOpen;
-          // scroll so the + button is at the top and the list fills the rest
-          if (chipPickerInWindowOpen) ImGui::SetScrollFromPosY(ImGui::GetItemRectMin().y-ImGui::GetWindowPos().y,0.0f);
-        }
-        if (chipPickerInWindowOpen) {
-          if (addPickedChip(systemPicker(true)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
-            chipPickerInWindowOpen=false;
+      ImGui::Button(ICON_FA_PLUS "##SysAdd");
+      if (ImGui::BeginPopupContextItem("SysPickerA",ImGuiPopupFlags_MouseButtonLeft)) {
+        DivSystem picked=systemPicker(false);
+        if (picked!=DIV_SYSTEM_NULL) {
+          if (!e->addSystem(picked)) {
+            showError(fmt::sprintf(_("cannot add chip! (%s)"),e->getLastError()));
+          } else {
+            MARK_MODIFIED;
+            recalcTimestamps=true;
           }
-        }
-      } else {
-        ImGui::Button(ICON_FA_PLUS "##SysAdd");
-        if (ImGui::BeginPopupContextItem("SysPickerA",ImGuiPopupFlags_MouseButtonLeft)) {
-          if (addPickedChip(systemPicker(false))) {
-            ImGui::CloseCurrentPopup();
+          if (e->song.autoSystem) {
+            autoDetectSystem();
           }
-          if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
-            ImGui::CloseCurrentPopup();
-          }
-          ImGui::EndPopup();
+          updateWindowTitle();
+          updateROMExportAvail();
+          ImGui::CloseCurrentPopup();
         }
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+          ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
       }
     }
-    ImGui::PopFont();
   }
   if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) curWindow=GUI_WINDOW_SYS_MANAGER;
   ImGui::End();

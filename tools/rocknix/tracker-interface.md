@@ -165,5 +165,4 @@ while editing (what Joey heard breaking up; that was with NUKED and a buffer of 
 
 **Next:** find logical places for the list above with Joey; rename and delete
 files; change every value in a block at once. Joey's favorites for later
-(2026-12-26): GENMDDJ's Live mode and Echo. Later: remove the other themes and
-the touch screens from this project (the older project keeps them).
+(2026-12-26): GENMDDJ's Live mode and Echo.

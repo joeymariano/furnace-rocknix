@@ -33,30 +33,28 @@ void FurnaceGUI::drawPatManager() {
   unsigned char isUsed[DIV_MAX_PATTERNS];
   bool isNull[DIV_MAX_PATTERNS];
   if (ImGui::Begin("Pattern Manager",&patManagerOpen,globalWinFlags,_("Pattern Manager"))) {
-    // ROCKNIX: 2 per row, so every label fits
-    const ImVec2 actionButton=gridButtonSize(2);
-    if (ImGui::Button(_("De-duplicate patterns"),actionButton)) {
+    if (ImGui::Button(_("De-duplicate patterns"))) {
       e->lockEngine([this]() {
         e->curSubSong->optimizePatterns();
       });
       MARK_MODIFIED;
     }
-    toolbarSameLine(actionButton);
-    if (ImGui::Button(_("Re-arrange patterns"),actionButton)) {
+    ImGui::SameLine();
+    if (ImGui::Button(_("Re-arrange patterns"))) {
       e->lockEngine([this]() {
         e->curSubSong->rearrangePatterns();
       });
       MARK_MODIFIED;
     }
-    toolbarSameLine(actionButton);
-    if (ImGui::Button(_("Sort orders"),actionButton)) {
+    ImGui::SameLine();
+    if (ImGui::Button(_("Sort orders"))) {
       e->lockEngine([this]() {
         e->curSubSong->sortOrders();
       });
       MARK_MODIFIED;
     }
-    toolbarSameLine(actionButton);
-    if (ImGui::Button(_("Make patterns unique"),actionButton)) {
+    ImGui::SameLine();
+    if (ImGui::Button(_("Make patterns unique"))) {
       e->lockEngine([this]() {
         e->curSubSong->makePatUnique();
       });

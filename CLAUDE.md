@@ -5,7 +5,8 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 **Main goal: LSDJ-style note entry on the gamepad** (no keyboard on this device). **The ARC-D is a Sega control pad layout (A B C / X Y Z), so model the controls mostly on GENMDDJ**, the adaptation of LSDJ for a Sega pad (Joey, 2026-12-25). Where the two differ, GENMDDJ wins. Every button: `tools/rocknix/genmddj-controls.md`; keep it, the HELP page and the hints on screen in step.
 
 - Work on branch **`rgarcd`**. Remotes: `pocketterm35` (the old project), `upstream` (tildearrow/furnace). The repo is called **furnace-rocknix** (Joey, 2026-12-25; the folder was `furnace-rgarcd` before). It isn't on GitHub yet: Joey has to create it there first. **Keep furnace-pocketTerm35**, that project stays.
-- **Names say rocknix, not pocketterm** (Joey, 2026-12-25): files, code, settings and notes were renamed. The touch layouts carried over from the older project are "ROCKNIX mode" (`rocknixMode`, `src/gui/rocknix.cpp`, `-DROCKNIX=ON`). When merging from the older project, rename what comes in.
+- **Names say rocknix, not pocketterm** (Joey, 2026-12-25): files, code, settings and notes.
+- **The old themes are gone** (Joey, 2026-12-26): the PocketTerm look, later called "ROCKNIX mode", was removed from the code, and nothing on the device leads to Furnace's normal or Android screens. Those are part of Furnace itself and stay in its files, untouched, so that updates merge easily. The old theme lives on in furnace-pocketTerm35, and in this repo's history up to `fd163c21b`. Don't merge from the older project anymore.
 
 ## Device facts
 
@@ -39,49 +40,30 @@ The GENMDDJ-style interface has all twelve pages: see the Status section of `too
 
 1. Joey to try the buttons and pages by hand.
 2. Find logical places for what's still missing. Joey wants it all to work with buttons eventually. Furnace's normal screens and the old themes stay off the device (Joey, 2026-12-26).
-3. Later: remove the other themes and the old touch screens here, and streamline (Joey, 2026-12-25).
-
-## Design goal of the touch screens: comfy, space-filling UI
-
-These are the older project's screens. Nothing on the ARC-D leads to them anymore, and their code is still to be removed. The button-driven pages have their own notes in `tools/rocknix/tracker-interface.md`.
-
-The aim is for the UI to feel **comfy**: use the whole screen, with big, easy-to-hit controls and readable text, and no wasted empty space next to cramped controls.
-
-- **Fill the available space.** Controls stretch to the edges of their area, not sit at their minimum size with empty space beside them.
-- **Responsive over hard-coded.** Sizes come from the screen or the area they're in (e.g. a share of `canvasH`, or the available width split evenly), not fixed pixel counts. Named constants for the shares.
-- **Nothing cut off.** Rows that don't fit wrap to a new line instead of running off the right edge.
-- **Minimum tap size = a nav button.** No button may be smaller than a button in the left play strip (`mobileControlsButtonSize`, about 62×58px on the device): that's about the size of a finger. ImGui's own tiny controls (tab bar scroll arrows, combo arrows, `-`/`+` steppers) count too.
-- **Consistent grid.** Related buttons share one size and line up: every toolbar (instrument/wave/sample lists, Orders, Song's file buttons) is 4 per row (`mobileMenuColumns`); the `>` menu's scene buttons are 3 per row and share the whole menu height (`mobileMenuSceneColumns`, `mobileMenuSceneTabHeight`).
-- **The `>` menu is only buttons:** no lists or other information in it. Each list sits on top of its own screen (instruments on Ins, waves on Wave, samples on Sample): big toolbar, then every item underneath, the list as tall as its items, the editor below, the whole screen scrolls. Every scene tab closes the menu.
-- **Scene button order** (ROCKNIX, `rocknixSceneButtons` in `rocknix.cpp`): Song, Channels, Chips / Orders, Pattern, Ins / Sample, Wave, Mixer / Other.
-- **Text size:** pattern editor 26px (`patFontSize=26`, a device setting); mobile menu buttons 26px (in `rocknix.cpp`). Furnace's ImGui (1.92) renders any font size crisply via `ImGui::PushFont(NULL,size)`.
-- Furnace's global "UI scaling" setting did **not** give a good result on the device; prefer targeted, responsive layout changes.
 
 ## Ground rules
 
-- **Every change goes behind a setting** (e.g. "ROCKNIX mode") that is **off by default**. With it off, stock Furnace must behave exactly as before.
+- **Every change goes behind a setting** (`arcTracker`, on in builds with `-DARCD=ON`) that is **off by default**. With it off, stock Furnace must behave exactly as before.
 - **Keep the diff small and isolated** so upstream merges stay painless. Add code rather than rewriting existing code. Prefer new files or clearly fenced blocks.
 - **Always write human-readable code**: clear names, simple control flow, short comments explaining *why*. Readable beats clever or terse, in C++ and scripts alike. Follow best practices, especially **DRY** (no copy-paste; factor out shared code) and **KISS** (simplest thing that works).
-- Furnace uses **Dear ImGui**. Work with its layout system, don't fight it.
-- Reuse the existing mobile/touch code paths where they fit (`mobileUI` flag in `src/gui/gui.h`, used mostly in `gui.cpp`, `pattern.cpp`, `piano.cpp`, `settings.cpp`, `dataList.cpp`).
+- **Comment every function** (Joey, 2026-12-26: "neat, human readable and very commented"): what it's for or why, not what the code already says.
+- The pages draw on their own grid (`ArcCanvas` in `arcTracker.h`), not with Dear ImGui's widgets.
 - Furnace is GPL. Keep license headers intact; new files get the same header.
-- **Before moving on to the next area, show Joey a screenshot or describe the change.** She judges it on the real device.
+- **Before moving on to the next area, show Joey a screenshot or describe the change.** Joey judges it on the real device.
 
 ## Dev practices
 
-- **Branches:** `master` mirrors upstream Furnace untouched. All our work goes on the **`rgarcd`** branch. To update: merge upstream into `master`, then `master` into `rgarcd`.
-- **Small commits, one logical change each** (e.g. "Add ROCKNIX mode setting", then "Enlarge play/edit buttons in ROCKNIX mode"), so a bad change can be found and reverted alone.
-- **Isolate our code:** put most of it in our own files (e.g. `src/gui/rocknix.cpp`). Upstream files get only a short hook like `if (rocknixMode) ...`.
-- **Named constants, not magic numbers:** e.g. `rocknixButtonHeight` defined once, used everywhere.
-- **Check every change both ways:** with ROCKNIX mode **off**, stock Furnace looks and behaves the same; with it **on**, check it on the device.
-- **Comment the why:** e.g. `// 640px wide: 4 operators side by side don't fit`.
+- **Branches:** All our work goes on the **`rgarcd`** branch. To update: `git fetch upstream`, then merge `upstream/master` into `rgarcd`.
+- **Small commits, one logical change each** (e.g. "ARC-D: remove the old theme", then "ARC-D: comment every function"), so a bad change can be found and reverted alone.
+- **Isolate our code:** it lives in our own files (`src/gui/arc*.cpp`, `gamepad.cpp`). Furnace's files get only short hooks: about 30 lines in `gui.cpp`, and declarations in `gui.h`. `git diff 13ca531e0 -- src` shows all of it (that's the Furnace version we're on).
+- **Named constants, not magic numbers:** e.g. `arcNoteCount` defined once, used everywhere.
+- **Check every change both ways:** with `arcTracker` **off**, Furnace looks and behaves as always; with it **on**, check it on the device.
+- **Comment the why:** e.g. `// it would be hidden`.
 - **Back up songs from day one.**
 
 ## Where things live
 
-- Play/edit controls: `src/gui/editControls.cpp` (`FurnaceGUI::drawEditControls`), layout chosen by `settings.controlLayout`
-- Instrument editor: `src/gui/insEdit.cpp` is only the shell. The per-chip editors are in `src/gui/insEdit/`
-  - FM editor (YM2612 and other FM chips): `src/gui/insEdit/insTabFM.cpp`, layout chosen by `settings.fmLayout`
-  - Macro editor: `src/gui/insEdit/insMacroEdit.cpp`, layout chosen by `settings.macroLayout`
-- Settings struct and defaults: `src/gui/gui.h` (search `controlLayout`). Settings UI: `src/gui/settings.cpp`
+- What each `arc*.cpp` file does: the top of `src/gui/arcTracker.cpp`
+- What Furnace knows about our pages: `src/gui/gui.h` (search "ARC-D pages"), grouped by file
+- Its settings: `furnace.cfg` on the device; `arc...` ones are ours
 - Bundled third-party code lives in `extern/`. Don't modify it for this project.
