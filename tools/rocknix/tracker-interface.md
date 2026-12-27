@@ -167,6 +167,7 @@ A whole song (131 s) takes 10 s to work out with YMFM, 67 s with NUKED.
   columns; below them, a row per chip (up to 12) with volume and panning. Every chip
   starts at 100% (Joey).
 - B on a chip: CHANGE, MOVE UP, MOVE DOWN, REMOVE. ADD: a console or a single chip.
+  REMOVE beside it lists the chips (Joey wanted both in plain sight).
 - There is no undo for chips, in Furnace either: what loses notes asks first, and older
   undo steps are dropped, because they'd land in the wrong channels.
 - Furnace only renews its patchbay when a chip is added; `arcChipsChanged` does it always.

@@ -1434,6 +1434,7 @@ enum ArcChipMenus {
   ARC_CHIPS_NONE=0, // closed
   ARC_CHIPS_NEW_SONG,
   ARC_CHIPS_ADD,
+  ARC_CHIPS_REMOVE,
   ARC_CHIPS_ONE, // what to do with one of them
   ARC_CHIPS_CHANGE
 };
@@ -3563,12 +3564,13 @@ class FurnaceGUI {
   void arcOpenChipMenu(ArcChipMenus which, int chip=0);
   ArcMenu arcChipsMenu();
   ArcMenu arcOneChipMenu();
+  ArcMenu arcRemoveChipMenu();
   void arcBeforeChipChange();
   void arcChipsChanged(const String& message);
   void arcAddChips(const FurnaceGUISysDef& system);
   void arcChangeChip(DivSystem chip);
   void arcMoveChip(int direction);
-  void arcRemoveChip();
+  void arcRemoveChip(int chip);
 
   // --- SAMPLE and WAVE (arcSounds.cpp) ---
   DivSample* arcSample();

@@ -27,7 +27,7 @@
 
 // Where things are, in characters
 static const int leftValueX=10, secondSpeedX=14, rightX=18, rightValueX=27;
-static const int chipsTitleY=14, chipsTop=16;
+static const int chipButtonsY=13, chipHeadingsY=15, chipsTop=16, removeX=15;
 static const int chipNameLength=17, chipVolumeX=20, chipPanningX=27;
 static const int chipRows=pageBottom/cell-chipsTop; // how many chips fit
 static const int fieldsPerChip=3; // name, volume and panning
@@ -122,15 +122,22 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   return fields;
 }
 
-// ADD, then a row per chip. The menus count on a chip's three fields being together
+// ADD and REMOVE, then a row per chip. The menus count on a chip's three fields being together
 // (arcMoveChip).
 void FurnaceGUI::arcAddChipFields(std::vector<ArcField>& fields) {
-  ArcField add=arcButtonField("ADD",leftValueX,chipsTitleY,"B: MORE CHIPS, MORE CHANNELS",[this]() {
+  ArcField add=arcButtonField("ADD",leftValueX,chipButtonsY,"B: MORE CHIPS, MORE CHANNELS",[this]() {
     arcOpenChipMenu(ARC_CHIPS_ADD);
   });
   add.label="CHIPS";
   add.labelX=1;
   fields.push_back(add);
+  fields.push_back(arcButtonField("REMOVE",removeX,chipButtonsY,"B: CHOOSE A CHIP TO TAKE OUT",[this]() {
+    if (e->song.systemLen<=1) {
+      arcSay("A SONG NEEDS AT LEAST ONE CHIP");
+      return;
+    }
+    arcOpenChipMenu(ARC_CHIPS_REMOVE);
+  }));
 
   for (int i=0; i<MIN((int)e->song.systemLen,chipRows); i++) {
     const int y=chipsTop+i;
@@ -165,8 +172,8 @@ void FurnaceGUI::drawArcProject(const ArcCanvas& c) {
   // only a song made elsewhere can have more than fit
   const int hidden=(int)e->song.systemLen-chipRows;
   drawArcTitle(c,"PROJECT","",hidden>0?fmt::sprintf("%d MORE CHIPS",hidden):String(""));
-  c.text(chipVolumeX*cell,chipsTitleY*cell,"VOLUME",arcColors.dim);
-  c.text(chipPanningX*cell,chipsTitleY*cell,"PAN",arcColors.dim);
+  c.text(chipVolumeX*cell,chipHeadingsY*cell,"VOLUME",arcColors.dim);
+  c.text(chipPanningX*cell,chipHeadingsY*cell,"PAN",arcColors.dim);
   drawArcFields(c,fields);
 }
 
@@ -184,6 +191,7 @@ void FurnaceGUI::arcOpenChipMenu(ArcChipMenus which, int chip) {
 ArcMenu FurnaceGUI::arcChipsMenu() {
   if (arcChip>=e->song.systemLen) arcChip=0;
   if (arcChipMenu==ARC_CHIPS_ONE) return arcOneChipMenu();
+  if (arcChipMenu==ARC_CHIPS_REMOVE) return arcRemoveChipMenu();
 
   ArcMenu menu;
   const DivSystem current=e->song.system[arcChip];
@@ -235,9 +243,24 @@ ArcMenu FurnaceGUI::arcOneChipMenu() {
     arcMoveChip(1);
   });
   if (e->song.systemLen>1) menu.add("REMOVE","B: TAKE IT OUT OF THE SONG",[this]() {
-    arcRemoveChip();
+    arcRemoveChip(arcChip);
   });
   menu.addGoBack("BACK","B: BACK TO THE PROJECT",[this]() {
+    arcOpenChipMenu(ARC_CHIPS_NONE);
+  });
+  return menu;
+}
+
+// REMOVE on the page: which one?
+ArcMenu FurnaceGUI::arcRemoveChipMenu() {
+  ArcMenu menu;
+  menu.text={"REMOVE"};
+  for (int i=0; i<MIN((int)e->song.systemLen,chipRows); i++) {
+    menu.add(arcChipName(i),("B: TAKE OUT ITS "+channelText(e->song.systemChans[i])).c_str(),[this,i]() {
+      arcRemoveChip(i);
+    });
+  }
+  menu.addGoBack("BACK","B: KEEP THEM ALL",[this]() {
     arcOpenChipMenu(ARC_CHIPS_NONE);
   });
   return menu;
@@ -318,15 +341,15 @@ void FurnaceGUI::arcMoveChip(int direction) {
 }
 
 // Undo can't bring it back, so it asks.
-void FurnaceGUI::arcRemoveChip() {
+void FurnaceGUI::arcRemoveChip(int chip) {
   if (!arcAskTwice("LOSE IT AND ITS NOTES? B: SURE")) return;
-  const String name=arcChipName(arcChip);
+  const String name=arcChipName(chip);
   arcBeforeChipChange();
-  if (!e->removeSystem(arcChip,false)) {
+  if (!e->removeSystem(chip,false)) {
     showError(e->getLastError());
     return;
   }
   // the cursor was on the last one: go to the one above
-  if (arcChip>=e->song.systemLen) arcFieldAt[ARC_PAGE_PROJECT]-=fieldsPerChip;
+  if (arcChipMenu==ARC_CHIPS_ONE && chip>=e->song.systemLen) arcFieldAt[ARC_PAGE_PROJECT]-=fieldsPerChip;
   arcChipsChanged("REMOVED: "+name);
 }
