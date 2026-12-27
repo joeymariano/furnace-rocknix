@@ -26,8 +26,10 @@
 
 // --- SAMPLE -----------------------------------------------------------------------
 
-static const int waveformX=1, waveformY=6, waveformWidth=32, waveformHeight=7; // in characters
-static const int leftX=1, leftValueX=8, rightX=18, rightValueX=24;
+// In characters. The settings are close together so that the waveform can be tall.
+static const int waveformTop=6, waveformRows=13;
+static const int settingsTop=20, toolsTop=24, totalsY=27;
+static const int leftX=1, leftValueX=7, rightX=19, rightValueX=25;
 
 DivSample* FurnaceGUI::arcSample() {
   if (curSample<0 || curSample>=(int)e->song.sample.size()) return NULL;
@@ -76,8 +78,7 @@ void FurnaceGUI::arcMakeKit() {
 std::vector<ArcField> FurnaceGUI::arcSampleFields() {
   std::vector<ArcField> fields;
   const ArcField load=arcButtonField("ADD",1,4,"B: ADD A SAMPLE FROM A FILE",[this]() {
-    arcShowFiles(ARC_FILES_SAMPLES);
-    arcPage=ARC_PAGE_FILES;
+    arcShowSoundFiles(ARC_FILES_SAMPLES,false);
   });
 
   DivSample* sample=arcSample();
@@ -95,11 +96,17 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
   fields.push_back(arcNameField("",8,8,2,sample->name));
 
   fields.push_back(load);
-  fields.push_back(arcButtonField("INSTR",7,4,"B: MAKE AN INSTRUMENT FROM IT",[this]() {
+  fields.push_back(arcButtonField("OPEN",6,4,"B: OPEN A FILE OVER THIS ONE",[this]() {
+    arcShowSoundFiles(ARC_FILES_SAMPLES,true);
+  }));
+  fields.push_back(arcButtonField("SAVE",13,4,"B: SAVE IT TO A FILE",[this]() {
+    arcSaveSound(ARC_FILES_SAMPLES);
+  }));
+  fields.push_back(arcButtonField("INSTR",28,toolsTop,"B: MAKE AN INSTRUMENT FROM IT",[this]() {
     doAction(GUI_ACTION_SAMPLE_MAKE_INS);
     arcSay("IT IS INSTRUMENT "+arcHexOr(curIns,""));
   }));
-  fields.push_back(arcButtonField("KIT",14,4,"B: DRUM KIT FROM ALL SAMPLES",[this]() {
+  fields.push_back(arcButtonField("KIT",28,toolsTop+1,"B: DRUM KIT FROM ALL SAMPLES",[this]() {
     arcMakeKit();
   }));
   fields.push_back(arcButtonField("CLONE",19,4,"B: MAKE A COPY",[this]() {
@@ -107,7 +114,7 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
     arcSelectSample(curSample);
     arcSay("CLONED TO "+arcHexOr(curSample,""));
   }));
-  fields.push_back(arcButtonField("DELETE",26,4,"B: REMOVE IT FROM THE SONG",[this]() {
+  fields.push_back(arcButtonField("DELETE",27,4,"B: REMOVE IT FROM THE SONG",[this]() {
     if (!arcAskTwice("DELETE THIS SAMPLE? B: SURE")) return;
     doAction(GUI_ACTION_SAMPLE_LIST_DELETE);
     arcSelectSample(curSample);
@@ -134,7 +141,7 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
   // marking a part isn't a change to the song
   const int start=MAX(0,sampleSelStart), end=(sampleSelEnd>0)?sampleSelEnd:length;
   const auto addMark=[&](const char* label, int labelX, int x, int value, const char* hint, const std::function<void(int)>& set) {
-    ArcField f=arcNumberField(label,labelX,x,14,fmt::sprintf("%d",value),value,0,length,MAX(1,length/16),hint,set);
+    ArcField f=arcNumberField(label,labelX,x,settingsTop,fmt::sprintf("%d",value),value,0,length,MAX(1,length/16),hint,set);
     f.step=MAX(1,length/256);
     f.inSong=false;
     fields.push_back(f);
@@ -150,14 +157,14 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
 
   static const char* const loopNames[]={"OFF","FORWARD","BACKWARD","PINGPONG"};
   const int loop=sample->loop?(1+arcClamp(sample->loopMode,2)):0;
-  addSetting("LOOP",leftX,leftValueX,16,loopNames[loop],loop,0,3,"REPEAT WHILE THE NOTE PLAYS",[sample,length](int value) {
+  addSetting("LOOP",leftX,leftValueX,settingsTop+1,loopNames[loop],loop,0,3,"REPEAT WHILE THE NOTE PLAYS",[sample,length](int value) {
     sample->loop=(value>0);
     if (value==0) return;
     sample->loopMode=(DivSampleLoopMode)(value-1);
     if (sample->loopStart<0) sample->loopStart=0;
     if (sample->loopEnd<=sample->loopStart) sample->loopEnd=length;
   });
-  ArcField rate=arcNumberField("RATE",rightX,rightValueX,16,fmt::sprintf("%d",sample->centerRate),sample->centerRate,100,384000,1000,"SPEED AT C-4: HIGHER IS FASTER",[this,sample](int value) {
+  ArcField rate=arcNumberField("RATE",rightX,rightValueX,settingsTop+1,fmt::sprintf("%d",sample->centerRate),sample->centerRate,100,384000,1000,"SPEED AT C-4: HIGHER IS FASTER",[this,sample](int value) {
     sample->prepareUndo(false);
     sample->centerRate=value;
     e->notifyPitchTable();
@@ -165,10 +172,10 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
   rate.step=50;
   fields.push_back(rate);
   if (sample->loop) {
-    addSetting("FROM",leftX,leftValueX,18,fmt::sprintf("%d",sample->loopStart),sample->loopStart,0,length,"WHERE THE LOOP STARTS",[sample](int value) {
+    addSetting("FROM",leftX,leftValueX,settingsTop+2,fmt::sprintf("%d",sample->loopStart),sample->loopStart,0,length,"WHERE THE LOOP STARTS",[sample](int value) {
       sample->loopStart=MIN(value,sample->loopEnd-1);
     });
-    addSetting("TO",rightX,rightValueX,18,fmt::sprintf("%d",sample->loopEnd),sample->loopEnd,0,length,"WHERE THE LOOP ENDS",[sample](int value) {
+    addSetting("TO",rightX,rightValueX,settingsTop+2,fmt::sprintf("%d",sample->loopEnd),sample->loopEnd,0,length,"WHERE THE LOOP ENDS",[sample](int value) {
       sample->loopEnd=MAX(value,sample->loopStart+1);
     });
   }
@@ -180,11 +187,11 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
     int action;
   };
   static const SampleTool tools[]={
-    {"TRIM",1,21,"B: KEEP ONLY START TO END",GUI_ACTION_SAMPLE_TRIM},
-    {"LOUDER",9,21,"B: AS LOUD AS IT CAN BE",GUI_ACTION_SAMPLE_NORMALIZE},
-    {"REVERSE",19,21,"B: BACKWARDS",GUI_ACTION_SAMPLE_REVERSE},
-    {"FADE IN",1,23,"B: FROM SILENT TO FULL",GUI_ACTION_SAMPLE_FADE_IN},
-    {"FADE OUT",19,23,"B: FROM FULL TO SILENT",GUI_ACTION_SAMPLE_FADE_OUT}
+    {"TRIM",1,toolsTop,"B: KEEP ONLY START TO END",GUI_ACTION_SAMPLE_TRIM},
+    {"LOUDER",10,toolsTop,"B: AS LOUD AS IT CAN BE",GUI_ACTION_SAMPLE_NORMALIZE},
+    {"REVERSE",19,toolsTop,"B: BACKWARDS",GUI_ACTION_SAMPLE_REVERSE},
+    {"FADE IN",1,toolsTop+1,"B: FROM SILENT TO FULL",GUI_ACTION_SAMPLE_FADE_IN},
+    {"FADE OUT",10,toolsTop+1,"B: FROM FULL TO SILENT",GUI_ACTION_SAMPLE_FADE_OUT}
   };
   for (const SampleTool& i: tools) {
     const int action=i.action;
@@ -202,10 +209,12 @@ static float sampleAt(const DivSample* sample, unsigned int pos) {
   return 0.0f;
 }
 
-static void drawSampleShape(const ArcCanvas& c, const DivSample* sample, int start, int end) {
-  const int x=waveformX*cell, y=waveformY*cell, width=waveformWidth*cell, height=waveformHeight*cell;
+// From row "top" down: as tall as on SAMPLE, or less if the page ends first. The part
+// from start to end is lit up.
+void arcDrawSampleShape(const ArcCanvas& c, const DivSample* sample, int top, int start, int end) {
+  const int x=pageX*cell, y=top*cell, width=pageWidth*cell, height=MIN(waveformRows*cell,pageBottom-y);
   c.box(x,y,width,height,arcColors.panel);
-  const unsigned int length=sample->samples;
+  const unsigned int length=(sample==NULL)?0:sample->samples;
   if (length==0) return;
 
   const auto dotOf=[&](int pos) {
@@ -220,9 +229,9 @@ static void drawSampleShape(const ArcCanvas& c, const DivSample* sample, int sta
       low=MIN(low,sampleAt(sample,j));
       high=MAX(high,sampleAt(sample,j));
     }
-    const int top=(int)((1.0f-high)*0.5f*(height-1)), bottom=(int)((1.0f-low)*0.5f*(height-1));
+    const int highest=(int)((1.0f-high)*0.5f*(height-1)), lowest=(int)((1.0f-low)*0.5f*(height-1));
     const bool marked=((int)from>=start && (int)from<end);
-    c.box(x+i,y+top,1,bottom-top+1,marked?arcColors.green:arcColors.dim);
+    c.box(x+i,y+highest,1,lowest-highest+1,marked?arcColors.green:arcColors.dim);
   }
   if (sample->loop) {
     c.box(dotOf(sample->loopStart),y,1,height,arcColors.purple);
@@ -232,6 +241,7 @@ static void drawSampleShape(const ArcCanvas& c, const DivSample* sample, int sta
 
 void FurnaceGUI::drawArcSample(const ArcCanvas& c) {
   sampleEditOpen=true; // Furnace only undoes sample changes while its editor is open
+  if (arcSample()!=NULL) arcMatchSampleName(arcSample());
   std::vector<ArcField> fields=arcSampleFields();
   const DivSample* sample=arcSample();
   if (sample==NULL) {
@@ -240,20 +250,20 @@ void FurnaceGUI::drawArcSample(const ArcCanvas& c) {
     return;
   }
   drawArcTitle(c,"SAMPLE",arcHexOr(curSample,""),sample->name);
-  drawSampleShape(c,sample,MAX(0,sampleSelStart),(sampleSelEnd>0)?sampleSelEnd:(int)sample->samples);
+  arcDrawSampleShape(c,sample,waveformTop,MAX(0,sampleSelStart),(sampleSelEnd>0)?sampleSelEnd:(int)sample->samples);
 
   // the Genesis plays samples as 8-bit: one byte each
   unsigned int total=0;
   for (const DivSample* i: e->song.sample) total+=i->samples;
   const float seconds=(sample->centerRate>0)?((float)sample->samples/sample->centerRate):0.0f;
-  c.text(cell,26*cell,fmt::sprintf("%.2f SEC  %dK  ALL SAMPLES %dK",seconds,(sample->samples+1023)/1024,(total+1023)/1024).c_str(),arcColors.dim);
+  c.text(cell,totalsY*cell,fmt::sprintf("%.2f SEC  %dK  ALL SAMPLES %dK",seconds,(sample->samples+1023)/1024,(total+1023)/1024).c_str(),arcColors.dim);
   drawArcFields(c,fields);
 }
 
 // --- WAVE -------------------------------------------------------------------------
 
-static const int waveX=1, waveStepsShown=32, waveTop=7, waveHeight=18; // in characters
-static const int waveSettingCount=5; // the fields before the steps
+static const int waveStepsShown=pageWidth, waveTop=6; // in characters
+static const int waveSettingCount=7; // the fields before the steps
 
 DivWavetable* FurnaceGUI::arcWave() {
   if (curWave<0 || curWave>=(int)e->song.wave.size()) return NULL;
@@ -284,7 +294,7 @@ static int firstWaveStepShown(int step, int length) {
 
 std::vector<ArcField> FurnaceGUI::arcWaveFields() {
   std::vector<ArcField> fields;
-  const ArcField add=arcButtonField("NEW",15,2,"B: NEW WAVE",[this]() {
+  const ArcField add=arcButtonField("NEW",1,4,"B: NEW WAVE",[this]() {
     doAction(GUI_ACTION_WAVE_LIST_ADD);
   });
   DivWavetable* wave=arcWave();
@@ -300,34 +310,38 @@ std::vector<ArcField> FurnaceGUI::arcWaveFields() {
   number.inSong=false;
   fields.push_back(number);
   fields.push_back(add);
-  fields.push_back(arcButtonField("CLONE",20,2,"B: MAKE A COPY",[this]() {
+  fields.push_back(arcButtonField("CLONE",9,4,"B: MAKE A COPY",[this]() {
     doAction(GUI_ACTION_WAVE_LIST_DUPLICATE);
     arcSay("CLONED TO "+arcHexOr(curWave,""));
   }));
+  fields.push_back(arcButtonField("OPEN",20,4,"B: OPEN A FILE OVER THIS ONE",[this]() {
+    arcShowSoundFiles(ARC_FILES_WAVES,true);
+  }));
+  fields.push_back(arcButtonField("SAVE",29,4,"B: SAVE IT TO A FILE",[this]() {
+    arcSaveSound(ARC_FILES_WAVES);
+  }));
   const auto addSize=[&](const char* label, int labelX, int x, int value, int max, const char* hint, const std::function<void(int)>& set) {
-    fields.push_back(arcNumberField(label,labelX,x,4,fmt::sprintf("%d",value),value,1,max,16,hint,[this,set](int changed) {
+    fields.push_back(arcNumberField(label,labelX,x,2,fmt::sprintf("%d",value),value,1,max,16,hint,[this,set](int changed) {
       e->lockEngine([set,changed]() {
         set(changed);
       });
       notifyWaveChange=true;
     }));
   };
-  addSize("LENGTH",1,8,wave->len,256,"HOW MANY STEPS",[wave](int value) {
+  addSize("LENGTH",11,18,wave->len,256,"HOW MANY STEPS",[wave](int value) {
     for (int i=wave->len; i<value; i++) wave->data[i]=0;
     wave->len=value;
   });
-  addSize("HEIGHT",15,22,wave->max+1,256,"HOW MANY LEVELS",[wave](int value) {
+  addSize("HEIGHT",23,30,wave->max+1,256,"HOW MANY LEVELS",[wave](int value) {
     wave->max=value-1;
     for (int i=0; i<wave->len; i++) wave->data[i]=MIN(wave->data[i],wave->max);
   });
 
-  const int first=firstWaveStepShown(MAX(0,arcWaveStep()),wave->len);
+  // drawArcWave shows the steps itself; they're fields for the cursor to go to
   for (int i=0; i<wave->len; i++) {
-    const bool visible=(i>=first && i<first+waveStepsShown);
     ArcField step;
-    step.labelX=step.x=waveX+i-first;
-    step.y=waveTop+waveHeight;
-    step.shown=visible?" ":"";
+    step.labelX=step.x=pageX+i;
+    step.y=waveTop;
     step.hint="HOLD B: DRAW  HOLD B, TAP C: SHAPE";
     fields.push_back(step);
   }
@@ -347,11 +361,15 @@ void FurnaceGUI::drawArcWave(const ArcCanvas& c) {
   const int step=arcWaveStep(), first=firstWaveStepShown(MAX(0,step),wave->len);
   drawArcTitle(c,"WAVE",step<0?"":fmt::sprintf("%d",wave->data[step]),note);
 
-  const int bottom=(waveTop+waveHeight)*cell-2, height=waveHeight*cell-4;
-  c.box(waveX*cell,bottom-height,waveStepsShown*cell,height,arcColors.panel);
+  const int top=waveTop*cell, height=pageBottom-top;
+  const int stepWidth=MAX(cell,waveStepsShown*cell/wave->len); // short waves get wider steps
+  c.box(pageX*cell,top,pageWidth*cell,height,arcColors.panel);
   for (int i=0; i<waveStepsShown && first+i<wave->len; i++) {
+    const int x=pageX*cell+i*stepWidth;
     const int level=1+wave->data[first+i]*(height-1)/MAX(1,wave->max);
-    c.box((waveX+i)*cell,bottom-level,cell-1,level,(first+i==step)?arcColors.pink:arcColors.green);
+    const bool selected=(first+i==step);
+    if (selected) c.box(x,top,stepWidth-1,height,arcColors.block);
+    c.box(x,pageBottom-level,stepWidth-1,level,selected?arcColors.pink:arcColors.green);
   }
   drawArcFields(c,fields);
 }

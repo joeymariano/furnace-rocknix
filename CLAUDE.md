@@ -12,10 +12,10 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 - RK3566 (4x Cortex-A55, much slower than the Pi 5), 2 GB RAM, 4" 640 x 480 touchscreen (touch is dead, see below), D-pad, six face buttons, no analog sticks
 - ROCKNIX: Linux with the Sway compositor. Runs from the SD card; no compiler on it. **Joey wants to keep ROCKNIX and the games on it.** Android was wiped, and no backup was found on the Mac
 - Ports live in `/storage/roms/ports`
-- SSH: `root@RK3566.local` (192.168.1.41 on 2026-12-25), key auth works. **Never use `paste` there: on ROCKNIX it uploads its input to dpaste.com**
+- SSH: `root@RK3566.local`, key auth works. The address changes (192.168.1.174 on 2026-12-26); `dns-sd -B _ssh._tcp` or `arp -an` finds it. **Never use `paste` there: on ROCKNIX it uploads its input to dpaste.com**
 - Buttons: ROCKNIX's InputPlumber shows them to programs as a DualSense gamepad. The raw device is `rg_arc_joypad` in ROCKNIX's `gamecontrollerdb.txt` (face buttons C and Z are mapped to the stick clicks)
 - **Touch is dead (2026-12-25), most likely hardware.** It worked earlier in Anbernic's own Linux. Now neither possible chip (Goodix 0x14, Hynitron 0x1a; i2c-2, reset gpio4-6, interrupt gpio4-9) answers in ROCKNIX, nor with Anbernic's own kernel and drivers started from a card, nor while squeezing the case. Power and signal voltages match Anbernic's setup. Left to check: the touch cable inside. **The buttons must be able to do everything:** see `tools/rocknix/tracker-interface.md`
-- **Sound delay:** `audioRate=48000` (ROCKNIX's rate) with `audioBufSize=2048` plays clean, even `jazzFusion.fur` (2 chips, 24 channels). At Furnace's usual 44100, 2048 gives 51 gaps in 6 s and needs 4096. 1024 still slips a few times. `pw-top` does NOT show these dropouts; record the output and count silent gaps instead. The sound thread uses about half a core
+- **Sound delay:** `audioRate=48000` (ROCKNIX's rate) with `audioBufSize=2048` plays clean, even `jazzFusion.fur` (2 chips, 24 channels). Set to 4096 (85 ms) on 2026-12-26 after Joey heard it break up over Bluetooth while editing FM. At Furnace's usual 44100, 2048 gives 51 gaps in 6 s and needs 4096. 1024 still slips a few times. `pw-top` does NOT show these dropouts; record the output and count silent gaps instead. The sound thread uses about half a core
 - **Joey's headphones** (WF-C710N, Bluetooth): SBC-XQ has the shortest delay (155 ms as counted by PipeWire; SBC 168, AAC 204). Chosen with `pactl set-card-profile bluez_card.<address> a2dp-sink-sbc_xq`; ROCKNIX remembers it
 - ROCKNIX has an on-screen touch keyboard (`wvkbd-mobintl`, setting `rocknix.touchscreen-keyboard.enabled`, off); not tried with Furnace
 - Songs: `/storage/roms/furnace-songs` (copy of Joey's `~/Documents/Furnace`). Settings: `/storage/.config/furnace/furnace.cfg`, log: `/storage/roms/ports/furnace/run.log`
@@ -31,17 +31,19 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 
 `tools/rocknix/build.sh` builds on the Mac in a Debian container (Docker through Colima, which needs this folder mounted writable: `colima start --cpu 6 --memory 4 --mount ~/Documents/code/furnace-rocknix:w`). The Mac has 8 GB RAM, so don't give Colima more than 4. Result: `build-rocknix/furnace`. Then `ARC_HOST=root@RK3566.local tools/rocknix/install.sh` copies it over (`--songs` for the songs too); it starts from Ports > Furnace.
 
+**Tests** (`tools/rocknix/test/`): `press.sh` presses buttons on the ARC-D and fetches pictures, `overload-test.sh` edits without a pause while a song plays, `fm-speed-test.sh` compares the FM chips, `watch-report.py` sums up the sound log.
+
 ## Status and next steps
 
-The GENMDDJ-style interface has all twelve pages: see the Status section of `tools/rocknix/tracker-interface.md` for the screen map, the code, and what can only be done in Furnace's normal screens.
+The GENMDDJ-style interface has all twelve pages: see the Status section of `tools/rocknix/tracker-interface.md` for the screen map, the code, and what isn't possible on the ARC-D yet.
 
 1. Joey to try the buttons and pages by hand.
-2. Find logical places for what's still only in the normal screens. Joey wants it all to work with buttons eventually.
+2. Find logical places for what's still missing. Joey wants it all to work with buttons eventually. Furnace's normal screens and the old themes stay off the device (Joey, 2026-12-26).
 3. Later: remove the other themes and the old touch screens here, and streamline (Joey, 2026-12-25).
 
 ## Design goal of the touch screens: comfy, space-filling UI
 
-These are Furnace's own screens (OPTIONS > FURNACE MENUS). The button-driven pages have their own notes in `tools/rocknix/tracker-interface.md`.
+These are the older project's screens. Nothing on the ARC-D leads to them anymore, and their code is still to be removed. The button-driven pages have their own notes in `tools/rocknix/tracker-interface.md`.
 
 The aim is for the UI to feel **comfy**: use the whole screen, with big, easy-to-hit controls and readable text, and no wasted empty space next to cramped controls.
 

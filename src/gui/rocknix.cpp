@@ -1648,11 +1648,6 @@ void FurnaceGUI::drawRocknixToolWindows() {
     {&backupsManagerOpen, &FurnaceGUI::drawBackupsManager, _("Backup Management")},
   };
 
-  // ARC-D, R2: on the way to the menu, which an open tool would cover
-  if (arcFocusFurnaceMenu) {
-    for (const ToolWindow& tool: tools) *tool.open=false;
-  }
-
   // one at a time: a tool opened since the last frame closes the one shown
   static bool* shownTool=NULL;
   if (shownTool!=NULL && !*shownTool) shownTool=NULL;

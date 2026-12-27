@@ -222,6 +222,17 @@ static ArcField byteField(const char* label, int labelX, int x, int y, unsigned 
   });
 }
 
+// The SSG envelope is one of eight shapes, 08 to 0F. Everything below 08 is off, so
+// that's one step here.
+static ArcField ssgField(const char* label, int labelX, int x, int y, unsigned char& byte, const char* hint) {
+  static const int firstShape=8;
+  unsigned char* target=&byte;
+  const bool on=(byte>=firstShape);
+  return arcNumberField(label,labelX,x,y,on?arcHexOr(byte,""):"--",on?(byte-firstShape+1):0,0,8,4,hint,[target](int value) {
+    *target=(value==0)?0:(value-1+firstShape);
+  });
+}
+
 // One row of the operator table: the same setting for all four operators.
 struct OperatorSetting {
   const char* label;
@@ -237,12 +248,13 @@ static const OperatorSetting operatorSettings[]={
   {"RR", &DivInstrumentFM::Operator::rr, 15, "RELEASE: HIGHER IS FASTER"},
   {"TL", &DivInstrumentFM::Operator::tl, 127, "LEVEL: 00 IS LOUDEST"},
   {"MUL", &DivInstrumentFM::Operator::mult, 15, "MULTIPLY THE PITCH"},
-  {"DT", &DivInstrumentFM::Operator::dt, 7, "DETUNE: 03 IS NONE"},
+  {"DT", &DivInstrumentFM::Operator::dt, 6, "DETUNE: 03 IS NONE"}, // 07 is none again
   {"RS", &DivInstrumentFM::Operator::rs, 3, "FASTER ENVELOPE ON HIGH NOTES"},
   {"AM", &DivInstrumentFM::Operator::am, 1, "LFO CHANGES THE LEVEL (WITH AMS)"},
-  {"SSG", &DivInstrumentFM::Operator::ssgEnv, 15, "SSG ENVELOPE: 08 AND UP IS ON"}
+  {"SSG", &DivInstrumentFM::Operator::ssgEnv, 15, "SSG ENVELOPE: 08-0F ARE ITS SHAPES"}
 };
-static const int operatorX=8, operatorWidth=6, operatorTop=12;
+static const int operatorX=10, operatorWidth=6, operatorTop=12;
+static const int kitTop=10; // the first note of a drum kit
 
 static bool isCarrier(int alg, int op) {
   if (alg==4 && op==2) return false;
@@ -307,7 +319,7 @@ ArcField FurnaceGUI::arcInstrTypeField(DivInstrument* ins) {
 
 std::vector<ArcField> FurnaceGUI::arcInstrFields() {
   std::vector<ArcField> fields;
-  const ArcField add=arcButtonField("NEW",15,4,"B: NEW INSTRUMENT FOR THIS CHANNEL",[this]() {
+  const ArcField add=arcButtonField("NEW",14,4,"B: NEW INSTRUMENT FOR THIS CHANNEL",[this]() {
     arcNewInstrument();
   });
 
@@ -326,9 +338,15 @@ std::vector<ArcField> FurnaceGUI::arcInstrFields() {
   fields.push_back(arcNameField("",9,9,2,ins->name));
   fields.push_back(arcInstrTypeField(ins));
   fields.push_back(add);
-  fields.push_back(arcButtonField("CLONE",20,4,"B: COPY TO A NEW INSTRUMENT",[this]() {
+  fields.push_back(arcButtonField("CLONE",18,4,"B: COPY TO A NEW INSTRUMENT",[this]() {
     doAction(GUI_ACTION_INS_LIST_DUPLICATE);
     arcSay("CLONED TO "+arcHexOr(curIns,""));
+  }));
+  fields.push_back(arcButtonField("OPEN",24,4,"B: OPEN A FILE OVER THIS ONE",[this]() {
+    arcShowSoundFiles(ARC_FILES_INSTRUMENTS,true);
+  }));
+  fields.push_back(arcButtonField("SAVE",29,4,"B: SAVE IT TO A FILE",[this]() {
+    arcSaveSound(ARC_FILES_INSTRUMENTS);
   }));
 
   if (isSampleInstrument(ins)) arcAddSampleInstrumentFields(fields,ins);
@@ -345,15 +363,18 @@ std::vector<ArcField> FurnaceGUI::arcInstrFields() {
 
   DivInstrumentFM& fm=ins->fm;
   fields.push_back(byteField("ALG",1,5,6,fm.alg,7,"ALGORITHM: HOW THE 4 CONNECT"));
-  fields.push_back(byteField("FB",9,12,6,fm.fb,7,"FEEDBACK OF OPERATOR 1"));
-  fields.push_back(byteField("FMS",16,20,6,fm.fms,7,"LFO CHANGES THE PITCH"));
-  fields.push_back(byteField("AMS",24,28,6,fm.ams,3,"LFO CHANGES THE LEVEL"));
+  fields.push_back(byteField("FB",10,13,6,fm.fb,7,"FEEDBACK OF OPERATOR 1"));
+  fields.push_back(byteField("FMS",18,22,6,fm.fms,7,"LFO CHANGES THE PITCH"));
+  fields.push_back(byteField("AMS",27,31,6,fm.ams,3,"LFO CHANGES THE LEVEL"));
 
   int y=operatorTop+1;
   for (const OperatorSetting& i: operatorSettings) {
     for (int op=0; op<4; op++) {
       unsigned char& byte=fm.op[opOrder[op]].*(i.byte);
-      ArcField f=byteField(op==0?i.label:"",1,operatorX+op*operatorWidth,y,byte,i.max,i.hint);
+      const char* label=(op==0)?i.label:"";
+      const int x=operatorX+op*operatorWidth;
+      const bool isSSG=(i.byte==&DivInstrumentFM::Operator::ssgEnv);
+      ArcField f=isSSG?ssgField(label,1,x,y,byte,i.hint):byteField(label,1,x,y,byte,i.max,i.hint);
       if (i.byte==&DivInstrumentFM::Operator::tl) f.color=arcColors.yellow;
       fields.push_back(f);
     }
@@ -392,7 +413,7 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
     const auto listen=[this,note]() {
       arcPlayNote(curIns,note);
     };
-    ArcField which=arcNumberField(noteName(note),1,6,10+i,sampleText(key.map),key.map,-1,lastSample,16,"HOLD B: CHOOSE   B: LISTEN",[&key](int value) {
+    ArcField which=arcNumberField(noteName(note),1,6,kitTop+i,sampleText(key.map),key.map,-1,lastSample,16,"HOLD B: CHOOSE   B: LISTEN",[&key](int value) {
       if (key.map<0) key.freq=arcAuditionNote; // a new sound starts at its own speed, whatever the note
       key.map=value;
     });
@@ -400,12 +421,69 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
     fields.push_back(which);
     if (key.map<0) continue;
 
-    ArcField pitch=arcNumberField("AT",27,30,10+i,noteName(key.freq),key.freq,0,179,12,"HOLD B: PITCH, C-4 IS NORMAL SPEED",[&key](int value) {
+    ArcField pitch=arcNumberField("AT",27,30,kitTop+i,noteName(key.freq),key.freq,0,179,12,"HOLD B: PITCH, C-4 IS NORMAL SPEED",[&key](int value) {
       key.freq=value;
     });
     pitch.press=listen;
     fields.push_back(pitch);
   }
+}
+
+// Two lines in the middle of a page that has nothing else to show.
+static void drawNote(const ArcCanvas& c, const char* first, const char* second) {
+  const char* const lines[]={first,second};
+  for (int i=0; i<2; i++) {
+    c.text(sideStripX*cell/2-(int)strlen(lines[i])*cell/2,(15+2*i)*cell,lines[i],arcColors.text);
+  }
+}
+
+// What a sample instrument plays, below its settings. For a drum kit, that's the note
+// under the cursor, or else the first one with a sound.
+void FurnaceGUI::arcDrawInstrumentSample(const ArcCanvas& c, DivInstrument* ins, const ArcField* current) {
+  int which=ins->amiga.initSample, top=kitTop;
+  if (ins->amiga.useNoteMap) {
+    const DivInstrumentAmiga::SampleMap* keys=&ins->amiga.noteMap[60+arcKitOctave*12];
+    int key=(current==NULL)?-1:(current->y-kitTop);
+    if (key<0 || key>=12) {
+      key=0;
+      while (key<11 && keys[key].map<0) key++;
+    }
+    which=keys[key].map;
+    top=kitTop+13;
+  }
+  const DivSample* sample=(which>=0 && which<(int)e->song.sample.size())?e->song.sample[which]:NULL;
+  arcDrawSampleShape(c,sample,top,0,sample==NULL?0:(int)sample->samples);
+}
+
+// Furnace draws these with its own colors: lend it the page's.
+void FurnaceGUI::drawArcFMPictures(const ArcCanvas& c, const DivInstrument* ins, int envelopeY) {
+  const std::pair<FurnaceGUIColors,ImU32> colors[]={
+    {GUI_COLOR_FM_ALG_BG,arcColors.panel}, {GUI_COLOR_FM_ALG_LINE,arcColors.dim},
+    {GUI_COLOR_FM_MOD,arcColors.cyan}, {GUI_COLOR_FM_CAR,arcColors.pink},
+    {GUI_COLOR_FM_ENVELOPE,arcColors.cyan}, {GUI_COLOR_FM_ENVELOPE_RELEASE,arcColors.dim},
+    {GUI_COLOR_FM_ENVELOPE_SUS_GUIDE,arcColors.block}
+  };
+  std::vector<ImVec4> furnaceColors;
+  for (const auto& i: colors) {
+    furnaceColors.push_back(uiColors[i.first]);
+    uiColors[i.first]=ImGui::ColorConvertU32ToFloat4(i.second);
+  }
+  ImGui::PushStyleColor(ImGuiCol_FrameBg,arcColors.shade);
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,0.0f);
+
+  ImGui::SetCursorScreenPos(c.at(cell,7*cell+4));
+  drawAlgorithm(ins->fm.alg,FM_ALGS_4OP,ImVec2(pageWidth*cell*c.scale,4*cell*c.scale));
+  for (int i=0; i<4; i++) {
+    const DivInstrumentFM::Operator& op=ins->fm.op[opOrder[i]];
+    ImGui::SetCursorScreenPos(c.at((operatorX+i*operatorWidth)*cell-4,envelopeY));
+    ImGui::PushID(i);
+    drawFMEnv(op.tl,op.ar,op.dr,op.d2r,op.rr,op.sl,0,0,0,127,31,15,ImVec2((operatorWidth*cell-4)*c.scale,(pageBottom-envelopeY)*c.scale),ins->type);
+    ImGui::PopID();
+  }
+
+  ImGui::PopStyleVar();
+  ImGui::PopStyleColor();
+  for (size_t i=0; i<furnaceColors.size(); i++) uiColors[colors[i].first]=furnaceColors[i];
 }
 
 void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
@@ -418,36 +496,29 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
   }
 
   if (isFourOperatorFM(ins)) {
-    const DivInstrumentFM& fm=ins->fm;
-    ImGui::SetCursorScreenPos(c.at(cell,7*cell+4));
-    drawAlgorithm(fm.alg,FM_ALGS_4OP,ImVec2(32*cell*c.scale,4*cell*c.scale));
-
     const int envelopeY=(operatorTop+1)*cell+(int)(sizeof(operatorSettings)/sizeof(operatorSettings[0]))*cell+2;
+    drawArcFMPictures(c,ins,envelopeY);
     for (int i=0; i<4; i++) {
-      const DivInstrumentFM::Operator& op=fm.op[opOrder[i]];
-      const int x=(operatorX+i*operatorWidth)*cell;
       // same colors as the drawing: pink ones are heard, cyan ones shape them
-      c.text(x,operatorTop*cell,fmt::sprintf("OP%d",i+1).c_str(),isCarrier(fm.alg&7,i)?arcColors.pink:arcColors.cyan);
-      ImGui::SetCursorScreenPos(c.at(x-4,envelopeY));
-      ImGui::PushID(i);
-      drawFMEnv(op.tl,op.ar,op.dr,op.d2r,op.rr,op.sl,0,0,0,127,31,15,ImVec2((operatorWidth*cell-4)*c.scale,3*cell*c.scale),ins->type);
-      ImGui::PopID();
+      c.text((operatorX+i*operatorWidth)*cell,operatorTop*cell,fmt::sprintf("OP%d",i+1).c_str(),isCarrier(ins->fm.alg&7,i)?arcColors.pink:arcColors.cyan);
     }
   } else if (isSampleInstrument(ins)) {
-    if (e->song.sample.empty() && !ins->amiga.useNoteMap) c.text(cell,10*cell,"NO SAMPLES YET: HOLD C + DOWN",arcColors.text);
+    if (e->song.sample.empty() && !ins->amiga.useNoteMap) {
+      drawNote(c,"NO SAMPLES YET: ADD ONE ON THE","SAMPLE PAGE, HOLD C + DOWN");
+    } else {
+      arcDrawInstrumentSample(c,ins,arcCurrentField(fields));
+    }
   } else if (isWaveInstrument(ins) && e->song.wave.empty()) {
-    c.text(cell,8*cell,"NO WAVES YET: MAKE ONE ON THE",arcColors.text);
-    c.text(cell,9*cell,"WAVE PAGE: C + DOWN, C + RIGHT",arcColors.text);
+    drawNote(c,"NO WAVES YET: MAKE ONE ON THE","WAVE PAGE: C + DOWN, C + RIGHT");
   } else {
-    c.text(cell,8*cell,"THIS SOUND IS SHAPED ON THE",arcColors.text);
-    c.text(cell,9*cell,"MACRO PAGE: HOLD C + RIGHT",arcColors.text);
+    drawNote(c,"THIS SOUND IS SHAPED ON THE","MACRO PAGE: HOLD C + RIGHT");
   }
   drawArcFields(c,fields);
 }
 
 // --- MACRO ------------------------------------------------------------------------
 
-static const int macroTop=listTop, macroX=5, macroWidth=7;
+static const int macroTop=listTop, macroX=5;
 static const int fixedNote=1<<30; // marks an arpeggio step as a note, not a distance
 
 struct MacroColumn {
@@ -472,8 +543,8 @@ static std::vector<MacroColumn> macroColumns(DivInstrument* ins, int waveCount) 
   std::vector<MacroColumn> columns;
   const int maxVolume=loudestVolume(ins);
   columns.push_back({"VOL",&ins->std.volMacro,0,maxVolume,isFM?16:4,"VOLUME"});
-  columns.push_back({"ARP",&ins->std.arpMacro,-120,120,12,"SEMITONES UP OR DOWN"});
-  columns.push_back({"PIT",&ins->std.pitchMacro,-2048,2047,16,"FINE PITCH"});
+  columns.push_back({"ARP",&ins->std.arpMacro,-120,120,12,"NOTES UP OR DOWN, IN SEMITONES"});
+  columns.push_back({"PIT",&ins->std.pitchMacro,-2048,2047,16,"PITCH, IN TINY STEPS (ARP: NOTES)"});
   if (ins->type==DIV_INS_STD) {
     columns.push_back({"NOI",&ins->std.dutyMacro,0,3,1,"NOISE: 1 NOISE, 0 BUZZ"});
   }
@@ -509,6 +580,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   arcMacroColumn=arcClamp(arcMacroColumn,(int)columns.size()-1);
   const int firstRow=arcFirstRowShown(arcMacroRow,255);
 
+  const int macroWidth=(sideStripX-macroX)/(int)columns.size();
   for (int line=0; line<listRows; line++) arcDrawRowNumber(c,line,firstRow+line,4);
   for (size_t i=0; i<columns.size(); i++) {
     const DivInstrumentMacro* macro=columns[i].macro;
@@ -607,14 +679,14 @@ void FurnaceGUI::arcCutMacro() {
 std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   std::vector<ArcField> fields;
   DivSubSong* sub=e->curSubSong;
-  int y=4;
+  int y=5; // in the middle, with SPEED 2 or without
 
   const auto addName=[&](const char* label, String& text) {
-    fields.push_back(arcNameField(label,1,12,y,text));
+    fields.push_back(arcNameField(label,1,13,y,text));
     y+=2;
   };
   const auto addNumber=[&](const char* label, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
-    fields.push_back(arcNumberField(label,1,12,y,fmt::sprintf("%d",value),value,min,max,bigStep,hint,[this,set](int changed) {
+    fields.push_back(arcNumberField(label,1,13,y,fmt::sprintf("%d",value),value,min,max,bigStep,hint,[this,set](int changed) {
       e->lockEngine([set,changed]() {
         set(changed);
       });
@@ -625,7 +697,7 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
 
   addName("SONG",e->song.name);
   addName("AUTHOR",e->song.author);
-  y++;
+  y+=2;
   for (int i=0; i<MIN(2,(int)sub->speeds.len); i++) {
     addNumber(i==0?"SPEED":"SPEED 2",sub->speeds.val[i],1,255,4,"TICKS PER ROW: LOWER IS FASTER",[sub,i](int value) {
       sub->speeds.val[i]=value;
@@ -641,7 +713,7 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   addNumber("TEMPO D",sub->virtualTempoD,1,255,10,"FINE TEMPO: N DIVIDED BY D",[sub](int value) {
     sub->virtualTempoD=value;
   });
-  y++;
+  y+=2;
   addNumber("ROWS",sub->patLen,1,DIV_MAX_PATTERNS,16,"ROWS IN EVERY PATTERN",[sub](int value) {
     sub->patLen=value;
   });

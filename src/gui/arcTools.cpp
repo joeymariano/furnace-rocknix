@@ -21,15 +21,23 @@
 //
 //   GROOVE    patterns of row lengths, for swing and shuffle
 //   HELP      every effect, to put in the phrase; and what the buttons do
-//   OPTIONS   colors, key repeat... kept between songs
+//   OPTIONS   colors, key repeat... kept between songs; the automatic backup's bar
 //   SCOPE     what every channel sounds like right now
 
 #include "arcTracker.h"
 #include "guiConst.h"
 
+// Where GROOVE and HELP explain things, below their lists.
+static const int explanationTop=22; // in characters
+
+static void drawExplanationPanel(const ArcCanvas& c) {
+  const int top=explanationTop*cell-4;
+  c.box(0,top,sideStripX*cell,pageBottom+4-top,arcColors.panel);
+}
+
 // --- GROOVE -----------------------------------------------------------------------
 
-static const int grooveX=5, grooveWidth=5, groovesShown=5; // in characters
+static const int grooveX=4, grooveWidth=6, groovesShown=5; // in characters
 static const int grooveRows=16; // the most a groove can have
 
 // Column 0 is the song's own speed, which is a groove too.
@@ -67,10 +75,11 @@ void FurnaceGUI::drawArcGroove(const ArcCanvas& c) {
   }
 
   const DivGroovePattern* groove=arcGroove(arcGrooveColumn);
-  c.text(cell,22*cell,"MORE TICKS: A LONGER ROW.",arcColors.dim);
-  c.text(cell,23*cell,"8 AND 4 SWING, 6 AND 6 DON'T.",arcColors.dim);
+  drawExplanationPanel(c);
+  c.text(cell,23*cell,"MORE TICKS: A LONGER ROW.",arcColors.dim);
+  c.text(cell,24*cell,"8 AND 4 SWING, 6 AND 6 DON'T.",arcColors.dim);
   if (arcGrooveColumn>0 && groove!=NULL) {
-    c.text(cell,25*cell,fmt::sprintf("IN A PHRASE: EFFECT 09 %.2X",arcGrooveColumn-1).c_str(),arcColors.text);
+    c.text(cell,26*cell,fmt::sprintf("IN A PHRASE: EFFECT 09 %.2X",arcGrooveColumn-1).c_str(),arcColors.text);
   }
   if (groove==NULL) {
     drawArcHint(c,"B: NEW GROOVE");
@@ -209,6 +218,41 @@ bool FurnaceGUI::arcEffectWorks(int effect) {
   return !surround || chip->getOutputCount()>2;
 }
 
+// Whether this channel is made for that instrument, by Furnace's own rule.
+bool FurnaceGUI::arcInstrumentFits(int which) {
+  const DivInstrumentType first=e->getPreferInsType(cursor.xCoarse), second=e->getPreferInsSecondType(cursor.xCoarse);
+  const DivInstrumentType type=e->song.ins[which]->type;
+  return first==DIV_INS_NULL || type==first || type==second;
+}
+
+// That far on, or the next one after it that works. At the end, the last one that
+// works. From 0 to last.
+static int nextThatWorks(int from, int amount, int last, const std::function<bool(int)>& works) {
+  const int step=(amount<0)?-1:1;
+  const int target=arcClamp(from+amount,last);
+  for (int i=target; i>=0 && i<=last; i+=step) {
+    if (i!=from && works(i)) return i;
+  }
+  for (int i=target; i!=from && i>=0 && i<=last; i-=step) {
+    if (works(i)) return i;
+  }
+  return from;
+}
+
+// B + D-pad on an effect or an instrument in PHRASE: skips what does nothing on this
+// channel.
+int FurnaceGUI::arcNextEffect(int from, int amount) {
+  return nextThatWorks(from,amount,255,[this](int i) {
+    return arcEffectWorks(i);
+  });
+}
+
+int FurnaceGUI::arcNextInstrument(int from, int amount) {
+  return nextThatWorks(from,amount,(int)e->song.ins.size()-1,[this](int i) {
+    return arcInstrumentFits(i);
+  });
+}
+
 // Lists the effects of this channel and goes to the one in the phrase.
 void FurnaceGUI::arcFindHelp() {
   const char* previous=NULL;
@@ -262,14 +306,14 @@ void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
     const int effect=arcHelpEffects[firstRow+line];
     const String text=arcUpperCase(e->getEffectDesc(effect,cursor.xCoarse)); // "04xy: Vibrato (...)"
     const size_t colon=text.find(':');
-    const int y=(3+line)*cell;
+    const int y=(3+line)*cell-4; // in the middle between the title and the panel
     c.value(cell,y,text.substr(0,colon).c_str(),arcColors.pink,firstRow+line==arcHelpRow);
     if (colon!=String::npos) c.text(6*cell,y,text.substr(MIN(text.size(),colon+2),sideStripX-7).c_str(),arcColors.text);
   }
 
   if (arcHelpRow<count) {
-    c.box(0,(4+helpRows)*cell-4,sideStripX*cell,(hintY-4-helpRows)*cell+8,arcColors.panel);
-    drawWrapped(c,1,4+helpRows,arcUpperCase(e->getEffectDesc(arcHelpEffects[arcHelpRow],cursor.xCoarse)),helpTextWidth,arcColors.yellow);
+    drawExplanationPanel(c);
+    drawWrapped(c,1,explanationTop,arcUpperCase(e->getEffectDesc(arcHelpEffects[arcHelpRow],cursor.xCoarse)),helpTextWidth,arcColors.yellow);
   }
   drawArcHint(c,"B: USE IT  HOLD A + RIGHT: BUTTONS");
 }
@@ -315,25 +359,57 @@ std::vector<ArcField> FurnaceGUI::arcOptionFields() {
   addOption("LISTEN",arcListen?"ON":"OFF",arcListen,0,1,"HEAR NOTES WHILE PUTTING THEM IN",[this](int value) {
     arcListen=value;
   });
-  y+=2;
+  const bool isLight=(settings.ym2612Core==1);
+  addOption("FM CHIP",isLight?"YMFM":"NUKED",isLight,0,1,isLight?"YMFM: LIGHT, LESS EXACT. WAVS: NUKED":"NUKED: EXACT, LIKE THE CHIP, BUT HEAVY",[this](int value) {
+    arcSetFMChip(value);
+  });
+  addOption("SOUND LOG",arcWatchOn?"ON":"OFF",arcWatchOn,0,1,"NOTES DOWN WHEN THE SOUND FALLS BEHIND",[this](int value) {
+    arcSetWatch(value);
+  });
+  // only on ROCKNIX
+  if (!arcSoundOutput.outputs.empty()) {
+    fields.push_back(arcSoundField("OUTPUT",y,arcSoundOutput.outputs,"use","HOLD B: SPEAKER, OR PAIRED EARBUDS"));
+    y+=2;
+    if (arcSoundOutput.qualities.empty()) {
+      fields.push_back(arcSoundField("BT QUALITY",y,{},"quality","CONNECT EARBUDS FIRST: OUTPUT"));
+    } else {
+      fields.push_back(arcSoundField("BT QUALITY",y,arcSoundOutput.qualities,"quality","IF IT DROPS OUT, TRY ANOTHER ONE"));
+    }
+    y+=2;
+  }
+  y++;
   fields.push_back(arcButtonField("PANIC",1,y,"B: SILENCE A STUCK NOTE",[this]() {
     doAction(GUI_ACTION_PANIC);
     arcSay("ALL QUIET");
   }));
-  fields.push_back(arcButtonField("FURNACE MENUS",1,y+2,"B: ALL OF FURNACE.  L2+R2: BACK HERE",[this]() {
-    releaseGamepad();
-    arcOpenFurnaceMenu();
+  fields.push_back(arcButtonField("OTHER",13,y,"B: LEVELS, REGISTERS, STATS...",[this]() {
+    arcOtherList=true;
+    arcMenuChoice=0;
   }));
   return fields;
 }
 
 void FurnaceGUI::drawArcOptions(const ArcCanvas& c) {
+  arcUpdateSoundOutput();
+  if (arcOtherView()!=NULL) {
+    drawArcOther(c);
+    return;
+  }
   std::vector<ArcField> fields=arcOptionFields();
   drawArcTitle(c,"OPTIONS","","");
-  c.text(cell,24*cell,"FURNACE " DIV_VERSION,arcColors.dim);
-  c.text(cell,25*cell,"TILDEARROW AND CONTRIBUTORS",arcColors.dim);
-  c.text(cell,26*cell,"LOOK AND FONT FROM GENMDDJ",arcColors.dim);
+  c.text(cell,23*cell,"FURNACE " DIV_VERSION,arcColors.dim);
+  c.text(cell,24*cell,"TILDEARROW AND CONTRIBUTORS",arcColors.dim);
+  c.text(cell,25*cell,"LOOK AND FONT FROM GENMDDJ",arcColors.dim);
   drawArcFields(c,fields);
+}
+
+// Which copy of the Genesis's FM chip plays: Nuked or ymfm. Exported files use their
+// own setting.
+void FurnaceGUI::arcSetFMChip(int core) {
+  if (settings.ym2612Core==core) return;
+  settings.ym2612Core=core;
+  e->setConf("ym2612Core",core);
+  if (!e->switchMaster(true)) showError(_("could not initialize audio!"));
 }
 
 // Right away: the quit shortcut may not leave Furnace the time to do it.
@@ -342,9 +418,79 @@ void FurnaceGUI::arcSaveOptions() {
   e->saveConf();
 }
 
+// --- the automatic backup ---------------------------------------------------------
+//
+// Furnace makes one every 30 seconds after a change. Some changes have to wait for it,
+// and the sound with them, so the buttons do nothing until it's done.
+
+// Whether now is a good moment: not in the middle of something. Busy hands get about
+// a minute; then the first moment without a button will do.
+bool FurnaceGUI::arcReadyForBackup() {
+  static const Uint32 pause=1000; // ms since the last button
+  static const int triesBeforeInsisting=600; // ten a second
+
+  bool isHolding=gamepadL2Held || gamepadR2Held;
+  for (const bool i: gamepadHeld) isHolding=isHolding || i;
+  const bool isPausing=SDL_TICKS_PASSED(SDL_GetTicks(),gamepadPressedAt+pause);
+  if (isHolding || (!isPausing && ++arcBackupTries<triesBeforeInsisting)) return false;
+
+  arcBackupTries=0;
+  arcBackupProgress=0.2f;
+  arcBackupShownUntil=SDL_GetTicks()+600; // long enough to read, however quick it is
+  return true;
+}
+
+bool FurnaceGUI::arcIsBackingUp() {
+  return backupTask.valid() && backupTask.wait_for(std::chrono::seconds(0))!=std::future_status::ready;
+}
+
+// A progress bar in place of the hint. False if there's nothing to show.
+bool FurnaceGUI::drawArcBackup(const ArcCanvas& c) {
+  const bool isWorking=arcIsBackingUp();
+  if (!isWorking && SDL_TICKS_PASSED(SDL_GetTicks(),arcBackupShownUntil)) return false;
+  WAKE_UP; // no power-saving sleep: the bar moves
+  const int y=hintY*cell+4, width=gridCols*cell;
+  c.box(0,y,width,12,arcColors.dim);
+  c.box(0,y,(int)(width*(isWorking?(float)arcBackupProgress:1.0f)),12,arcColors.green);
+  c.text(cell,y+2,isWorking?"SAVING A BACKUP...":"BACKUP SAVED",arcColors.back);
+  return true;
+}
+
+// --- the watcher (arcWatch.cpp) ---------------------------------------------------
+
+void FurnaceGUI::arcSetWatch(bool on) {
+  arcWatchOn=on;
+  if (on && arcTracker) {
+    arcWatch.start(e->getConfigPath()+DIR_SEPARATOR_STR+"watch.csv",&e->soundTiming);
+  } else {
+    arcWatch.stop();
+  }
+}
+
+// Once per frame.
+void FurnaceGUI::arcTellWatch() {
+  if (!arcTracker || !arcWatchOn) return;
+  // in the order of ArcPages
+  static const char* const pages[ARC_PAGE_COUNT]={
+    "PROJECT","GROOVE","HELP","OPTIONS","SONG","PHRASE","INSTR","MACRO","FILES","SCOPE","SAMPLE","WAVE"
+  };
+  ArcWatchState now;
+  now.page=pages[arcPage];
+  now.song=arcOpenSongName();
+  now.fmChip=(settings.ym2612Core==1)?"YMFM":"NUKED";
+  for (int i=0; i<SDL_CONTROLLER_BUTTON_MAX; i++) {
+    if (gamepadHeld[i]) now.buttons|=1u<<i;
+  }
+  now.playing=e->isPlaying();
+  now.backup=arcIsBackingUp();
+  now.bufferSize=e->getAudioDescGot().bufsize;
+  now.frameTime=1000.0f*(layoutTimeDelta+renderTimeDelta+drawTimeDelta)/SDL_GetPerformanceFrequency();
+  arcWatch.tell(now);
+}
+
 // --- SCOPE ------------------------------------------------------------------------
 
-static const int scopeTop=2*cell, scopeHeight=(hintY-2)*cell; // in dots
+static const int scopeTop=2*cell, scopeHeight=pageBottom-scopeTop+3; // in dots
 static const int scopeColumns=2;
 static const int scopePoints=112; // one per dot
 static const int scopeSamples=1400; // about 20 ms: one wave of a low bass note

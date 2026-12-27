@@ -52,7 +52,7 @@ void arcDrawBox(const ArcCanvas& c, int x, int y, int width, int height) {
 }
 
 // Breaks text into lines that fit, at spaces where possible.
-static std::vector<String> wrapText(const String& text, size_t width) {
+std::vector<String> arcWrapText(const String& text, size_t width) {
   std::vector<String> lines;
   String line;
   for (const char i: text+"\n") {
@@ -75,14 +75,28 @@ static std::vector<String> wrapText(const String& text, size_t width) {
 // --- which menu -------------------------------------------------------------------
 
 bool FurnaceGUI::arcMenuIsOpen() {
-  return arcCloseMenu || !arcDialogText.empty() || arcExported!="";
+  return arcCloseMenu || !arcDialogText.empty() || arcExported!="" || arcOtherList;
 }
 
 // The menu on screen. A dialog comes first: it needs an answer.
 ArcMenu FurnaceGUI::arcOpenMenu() {
   if (!arcDialogText.empty()) return arcDialogMenu();
   if (arcExported!="") return arcExportMenu();
-  return arcCloseFurnaceMenu();
+  if (arcCloseMenu) return arcCloseFurnaceMenu();
+  return arcOtherMenu();
+}
+
+// OPTIONS > OTHER (arcOther.cpp)
+ArcMenu FurnaceGUI::arcOtherMenu() {
+  ArcMenu menu;
+  menu.text={"OTHER"};
+  arcAddOtherViews([&menu](const char* title, const char* hint, const std::function<void()>& open) {
+    menu.add(title,hint,open);
+  });
+  menu.addGoBack("BACK","B: BACK TO OPTIONS",[this]() {
+    arcCloseOther();
+  });
+  return menu;
 }
 
 ArcMenu FurnaceGUI::arcCloseFurnaceMenu() {
@@ -107,7 +121,7 @@ ArcMenu FurnaceGUI::arcCloseFurnaceMenu() {
 
 ArcMenu FurnaceGUI::arcDialogMenu() {
   ArcMenu menu;
-  menu.text=wrapText(arcUpperCase(arcDialogText),menuColumns-2);
+  menu.text=arcWrapText(arcUpperCase(arcDialogText),menuColumns-2);
   if (menu.text.size()>(size_t)menuTextLines) {
     menu.text.resize(menuTextLines);
     menu.text.back()="...";
@@ -146,24 +160,22 @@ ArcMenu FurnaceGUI::arcExportMenu() {
 
 // --- opening and closing them -------------------------------------------------------
 
-// F opens the close menu, and closes it again. Also from Furnace's normal
-// screens: those stay behind.
+// F opens the close menu, and closes it again.
 void FurnaceGUI::arcToggleCloseMenu() {
   if (dialogIsOpen() || newFilePicker->isOpened()) return; // answer that first
+  arcCloseOther();
   if (!arcCloseMenu && arcMenuIsOpen()) return;
   arcCloseMenu=!arcCloseMenu;
   arcMenuChoice=0;
   arcFilesMenu=false;
-  arcTrackerHidden=false;
   arcBlock=false;
   arcClearMessage();
   releaseGamepad();
 }
 
 // Warnings and errors that Furnace is about to show are shown here instead.
-// Not over Furnace's normal screens: there, its own dialogs fit in.
 void FurnaceGUI::arcTakeDialogs() {
-  if (!arcTracker || arcTrackerHidden || !arcDialogText.empty()) return;
+  if (!arcTracker || !arcDialogText.empty()) return;
   if (warnQuit && warnAction==GUI_WARN_QUIT) {
     warnQuit=false; // "save before quitting?": the close menu asks the same
     if (!arcCloseMenu) arcToggleCloseMenu();
@@ -221,6 +233,10 @@ void FurnaceGUI::drawArcMenu(const ArcCanvas& c) {
 }
 
 void FurnaceGUI::arcPressInMenu(int button) {
+  if (arcShowsOther()) {
+    arcPressInOther(button);
+    return;
+  }
   const ArcMenu menu=arcOpenMenu();
   const int last=(int)menu.choices.size()-1;
   switch (button) {

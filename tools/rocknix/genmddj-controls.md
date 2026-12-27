@@ -23,8 +23,8 @@ The button you're **already holding** decides what the next one does, so nothing
 |---|---|---|
 | D-pad | Move the cursor | Same |
 | B | Put in the last value; on a note or instrument, listen; press a button | Same |
-| B + left/right | Value -1 / +1 (a note: a semitone) | Same |
-| B + up/down | Value + / - 16 (a note: an octave) | Same |
+| B + left/right | Value -1 / +1 (a note: a semitone; an effect: the next one that works on this channel) | Same |
+| B + up/down | Value + / - 16 (a note: an octave; an effect: skips the ones that do nothing) | Same |
 | C + D-pad | Another page | Same, other map |
 | C + B | Play from here (PHRASE: from this row). FILES: menu, or back | Same |
 | Start | Play / stop. On SONG from the cursor's row, elsewhere from the start of the pattern | Same |
@@ -65,7 +65,7 @@ The button you're **already holding** decides what the next one does, so nothing
 
 Select, L1 and R1 do nothing here. ROCKNIX uses L1 + a face button (screenshot, MangoHud, game guide), and L1 + Select + Start closes the program.
 
-In Furnace's normal screens and in dialogs, the D-pad moves, B presses and A goes back. In the normal screens R2 opens the menu (and closes an open tool window, which would cover it), and L2 + R2 comes back.
+In a menu, and in OPTIONS > OTHER, the D-pad moves, B chooses and A goes back. Start still plays and stops in OTHER's views.
 
 ## How the buttons arrive
 

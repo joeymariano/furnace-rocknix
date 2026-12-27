@@ -43,6 +43,7 @@
 #include "fileDialog.h"
 #include "newFilePicker.h"
 #include "newSettings.h"
+#include "arcWatch.h"
 
 #define FURNACE_APP_ID "org.tildearrow.furnace"
 
@@ -1463,14 +1464,28 @@ enum ArcPages {
 // What the FILES page is listing
 enum ArcFileKinds {
   ARC_FILES_SONGS=0,
+  ARC_FILES_BACKUPS,
   ARC_FILES_SAMPLES,
-  ARC_FILES_BACKUPS
+  ARC_FILES_INSTRUMENTS,
+  ARC_FILES_WAVES,
+  ARC_FILES_KIND_COUNT
 };
 
 struct ArcCanvas;
 struct ArcField;
+
+// OPTIONS: where the sound can go, and how (arcOutput.cpp)
+struct ArcSoundChoice {
+  String id, name;
+  bool inUse;
+};
+struct ArcSoundOutput {
+  std::vector<ArcSoundChoice> outputs, qualities;
+  bool worked=true;
+};
 struct ArcMenu;
 struct ArcPageSpec;
+struct OtherView;
 
 struct ArcRect {
   int left, top, right, bottom;
@@ -1977,7 +1992,6 @@ class FurnaceGUI {
   bool touchQueuedDown=false; // last press/release put in touchQueue was a press
   // The ARC-D pages (arcTracker.cpp) and their buttons (gamepad.cpp)
   bool arcTracker=GUI_ARC_TRACKER_DEFAULT; // saved setting
-  bool arcTrackerHidden=false; // showing Furnace's normal screens for now
   ArcPages arcPage=ARC_PAGE_SONG;
   int arcSongRow=0; // SONG's cursor row; the channel is cursor.xCoarse
   int arcLastNote=108, arcLastVolume=-1, arcLastEffect=0, arcLastEffectValue=0; // what B inserts; 108 is C-4
@@ -2005,6 +2019,8 @@ class FurnaceGUI {
   int arcMenuChoice=0;
   Uint32 arcQuestionUntil=0; // B again before this: sure
   ArcFileKinds arcFileKind=ARC_FILES_SONGS;
+  bool arcFileReplaces=false; // a sound goes over the current one, instead of being added
+  String arcSoundFile[ARC_FILES_KIND_COUNT]; // the last one opened or saved, for each kind
   String arcExported; // the WAV being written
   bool arcSamplePlaying=false, arcWavePlaying=false; // B is playing one
   int arcKitOctave=4; // the octave of the drum kit shown on INSTR
@@ -2016,7 +2032,18 @@ class FurnaceGUI {
   // OPTIONS (saved settings). GENMDDJ's key repeat: 16 frames, then every 4
   int arcKeyDelay=16, arcKeyRepeat=4, arcPalette=0;
   bool arcListen=true;
-  bool arcFocusFurnaceMenu=false; // as soon as it is drawn
+  ArcWatch arcWatch;
+  ArcSoundOutput arcSoundOutput;
+  std::future<ArcSoundOutput> arcSoundTask;
+  bool arcWatchOn=true;
+  std::atomic<float> arcBackupProgress{1.0f}; // from 0 to 1
+  Uint32 arcBackupShownUntil=0;
+  int arcBackupTries=0;
+  Uint32 gamepadPressedAt=0;
+  int arcOther=-1; // which of OTHER's views is open
+  int arcOtherRow=0;
+  bool arcOtherList=false;
+  float arcWorstLoad=0.0f; // of the sound, since STATS was opened
   bool gamepadCAlone=false; // C is down and nothing else was pressed since
   Uint32 gamepadCTapAt=0; // when C was last tapped alone
   bool gamepadHeld[SDL_CONTROLLER_BUTTON_MAX]={};
@@ -3580,6 +3607,7 @@ class FurnaceGUI {
   void arcChangeText(String& text, int across, int up);
   void arcTapField();
   void drawArcInstr(const ArcCanvas& c);
+  void arcDrawInstrumentSample(const ArcCanvas& c, DivInstrument* ins, const ArcField* current);
   DivInstrument* arcInstrument();
   void arcInstrumentChanged();
   void arcRecordInstrumentUndo();
@@ -3598,6 +3626,7 @@ class FurnaceGUI {
   String arcFileLabel(const String& name);
   String arcFilesHint();
   void arcShowFiles(ArcFileKinds kind);
+  String arcFileInUse();
   String& arcFilesFolder();
   int arcFileRowCount();
   void arcListFiles();
@@ -3615,7 +3644,6 @@ class FurnaceGUI {
   String arcExportPath(const char* extension);
   void arcOpenFolder(const String& name);
   void arcOpenBackup();
-  void arcLoadSample();
   void arcExportWav();
   void arcExportVGM();
   String arcFilePath();
@@ -3625,8 +3653,29 @@ class FurnaceGUI {
   void arcSaveSong();
   void arcNewSong();
 
+  // OPEN and SAVE on INSTR, SAMPLE and WAVE (arcSoundFiles.cpp)
+  bool arcFilesAreSounds();
+  void arcShowSoundFiles(ArcFileKinds kind, bool replace);
+  void arcOpenSound(const String& path);
+  void arcDropCopies(DivInstrument& ins, int firstSample, int firstWave);
+  bool arcOpenInstrument(const String& path);
+  bool arcOpenSample(const String& path);
+  bool arcOpenWave(const String& path);
+  bool arcAddSample(const String& path);
+  String arcSoundFileName(ArcFileKinds kind, const String& folder);
+  void arcSaveSound(ArcFileKinds kind);
+
   // Menus over a page (arcMenus.cpp)
   std::vector<WarnChoice> arcDialogChoices;
+  void arcAskSoundOutput(const String& command);
+  void arcUpdateSoundOutput();
+  ArcField arcSoundField(const char* label, int y, const std::vector<ArcSoundChoice>& choices, const char* command, const char* hint);
+  bool arcReadyForBackup();
+  bool arcIsBackingUp();
+  bool drawArcBackup(const ArcCanvas& c);
+  void arcSetWatch(bool on);
+  void arcTellWatch();
+  void arcSetFMChip(int core);
   bool arcMenuIsOpen();
   ArcMenu arcOpenMenu();
   ArcMenu arcCloseFurnaceMenu();
@@ -3666,6 +3715,9 @@ class FurnaceGUI {
   void arcCutGroove();
   void arcEditGroove(const std::function<void()>& edit);
   bool arcEffectWorks(int effect);
+  int arcNextEffect(int from, int amount);
+  bool arcInstrumentFits(int which);
+  int arcNextInstrument(int from, int amount);
   void arcFindHelp();
   void drawArcHelp(const ArcCanvas& c);
   void arcMoveHelp(int y);
@@ -3684,7 +3736,20 @@ class FurnaceGUI {
   void updateGamepad();
   bool dialogIsOpen();
   bool arcHasGamepad();
-  void arcOpenFurnaceMenu();
+  const OtherView* arcOtherView();
+  void arcAddOtherViews(const std::function<void(const char*,const char*,const std::function<void()>&)>& add);
+  bool arcShowsOther();
+  void arcCloseOther();
+  void arcPressInOther(int button);
+  void drawArcOther(const ArcCanvas& c);
+  void drawArcLines(const ArcCanvas& c, const std::vector<String>& lines);
+  void drawArcLevels(const ArcCanvas& c);
+  void drawArcRegisters(const ArcCanvas& c);
+  void drawArcMemory(const ArcCanvas& c);
+  void drawArcStats(const ArcCanvas& c);
+  void drawArcMessages(const ArcCanvas& c);
+  ArcMenu arcOtherMenu();
+  void drawArcFMPictures(const ArcCanvas& c, const DivInstrument* ins, int envelopeY);
   void gamepadPress(int button);
   bool gamepadPressInBlock(int button);
   void gamepadReleaseC();

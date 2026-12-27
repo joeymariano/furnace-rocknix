@@ -45,7 +45,7 @@ Source: the LSDJ 9.2.6 manual. LSDJ is closed source, so this copies how it beha
 
 ## How it's built
 
-- Own files in `src/gui/`, with short hooks in `gui.cpp`. A setting turns it on; Furnace's normal screens stay available with a keyboard or mouse for anything the new pages don't cover yet.
+- Own files in `src/gui/`, with short hooks in `gui.cpp`. A setting turns it on; with it on, Furnace's normal screens can't be reached at all (Joey, 2026-12-26).
 - One small grid drawer (character, color, background) that every page uses.
 - Pages only describe their fields; moving, editing, repeat, copy and undo are shared code.
 
@@ -68,10 +68,14 @@ Screen map (C + D-pad):
 | `src/gui/arcTracker.h` | Button names, colors, drawing on the grid, fields, shared helpers |
 | `src/gui/arcTracker.cpp` | SONG, PHRASE, the table of pages (`arcPageSpec`), blocks, playing |
 | `src/gui/arcPages.cpp` | INSTR, MACRO, PROJECT, and what all pages made of fields share |
-| `src/gui/arcFiles.cpp` | FILES: songs (open, save, rename...), sample files, backups, WAV and VGM |
+| `src/gui/arcFiles.cpp` | FILES: the list of files, songs (open, save, rename...), backups, WAV and VGM |
+| `src/gui/arcSoundFiles.cpp` | OPEN and SAVE on INSTR, SAMPLE and WAVE |
 | `src/gui/arcMenus.cpp` | menus over a page: closing Furnace, Furnace's warnings and errors, WAV progress. Up/down, B chooses, A goes back |
 | `src/gui/arcSounds.cpp` | SAMPLE, WAVE |
 | `src/gui/arcTools.cpp` | GROOVE, HELP, OPTIONS, SCOPE |
+| `src/gui/arcOther.cpp` | OPTIONS > OTHER: levels, registers, memory, stats, messages. A new view is a line in `arcOtherView` and a function that draws it |
+| `src/gui/arcOutput.cpp` | OPTIONS > OUTPUT and BT QUALITY, through `sound-output.sh` |
+| `src/gui/arcWatch.cpp` | The sound log: a line a second in `watch.csv` beside `furnace.cfg`, while the song plays or buttons are pressed |
 | `src/gui/gamepad.cpp` | Which button does what |
 | `src/gui/arcFont.h` | GENMDDJ's font |
 
@@ -79,10 +83,8 @@ A new page: add it to `ArcPages`, give it a line in `arcPageSpec`, and return it
 fields from `arcFields()`. Moving, changing and hints then work by themselves.
 
 On in builds with `-DARCD=ON`, otherwise off; saved as `arcTracker` in
-`furnace.cfg`. OPTIONS > FURNACE MENUS shows Furnace's
-normal screens: R2 opens their menu, L2+R2 comes back.
-The D-pad and B work there too, but roughly: some lists are selected as a whole,
-and text needs a keyboard.
+`furnace.cfg`. Nothing leads to Furnace's normal screens anymore (Joey, 2026-12-26: they
+shouldn't be on the device).
 
 **Buttons, checked by Joey pressing each one:** A = SDL A, B = SDL B, X = SDL X,
 Y = SDL Y, C = right stick click, Z = left stick click. ROCKNIX's device-tree
@@ -119,21 +121,49 @@ Good to know:
 - OPTIONS are written to `furnace.cfg` when leaving the page, for the same reason.
 - Exporting a WAV takes about half as long as the song.
 
-## Only in Furnace's normal screens
+## Not possible on the ARC-D yet
+
+Furnace can do these, but no page has them:
 
 - **Song:** chips (add, change, set up), several songs in one file (subsongs),
   comments, compatibility flags
 - **Mixing:** mixer and patchbay, channel names and order
 - **Editing:** find/replace, pattern manager, interpolate/expand/collapse
-- **Sound:** instrument and wave files, instrument delete, macros made from an
+- **Sound:** banks of instruments, instrument delete, macros made from an
   envelope or LFO, macros other than volume/arpeggio/pitch/noise, sample
   resize/resample/filter/draw
 - **Export:** ROM, S98, text, command stream
-- **Watching:** X-Y scope, spectrum, tuner, volume meter, register view,
-  statistics, memory
-- **The program:** all settings, presets, log, debug, music player, command
+- **Watching:** X-Y scope, spectrum, tuner
+- **The program:** most settings, presets, debug, music player, command
   stream player, CV
 
+**Added 2026-12-26, tested on the ARC-D with the pretend controller:**
+
+- OPEN and SAVE on INSTR, SAMPLE and WAVE (`arcSoundFiles.cpp`). OPEN puts a file over
+  the one you're on, so whatever uses its number gets the new sound. The list starts
+  on the file opened or saved last, so B, B reloads it. SAVE writes to `instruments/`,
+  `samples/` or `waves/` beside the songs, under the sound's own name, and asks before
+  replacing a file. Waves have no undo, so OPEN asks there too.
+- `install.sh --sounds` copies Furnace's Genesis instruments and its wavetables, and
+  Joey's from Deflemask.
+- B + D-pad skips what does nothing: effects and instruments that don't fit the
+  channel (PHRASE), SSG 00-07 and DT 07 (INSTR).
+- Layout: every page uses rows 2-27 and columns 1-32 (`pageX`, `pageWidth`,
+  `pageBottom`), so the space above and below is the same.
+- FM CHIP: YMFM is light, NUKED exact but heavy. Switching stops the song. WAV exports
+  always use NUKED.
+- Automatic backups wait for a pause in the button presses, and show a bar while they run.
+- OTHER, OUTPUT, BT QUALITY and SOUND LOG in OPTIONS.
+
+**Measured on the ARC-D** (tools in `test/`; buffer 4096, speaker, a song playing during
+constant edits on INSTR): the sound took up to 23% of its time with YMFM and up to 91%
+with NUKED, and the screen slowed to 25-75 ms an update with NUKED. Neither broke up.
+A whole song (131 s) takes 10 s to work out with YMFM, 67 s with NUKED.
+
+**Not tested yet:** OUTPUT and BT QUALITY with real headphones, and the sound over Bluetooth
+while editing (what Joey heard breaking up; that was with NUKED and a buffer of 2048).
+
 **Next:** find logical places for the list above with Joey; rename and delete
-files; change every value in a block at once. Later: remove the other themes and
+files; change every value in a block at once. Joey's favorites for later
+(2026-12-26): GENMDDJ's Live mode and Echo. Later: remove the other themes and
 the touch screens from this project (the older project keeps them).

@@ -63,6 +63,7 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
       break;
     case SDL_CONTROLLERBUTTONDOWN:
       gamepadHeld[ev.cbutton.button]=true;
+      gamepadPressedAt=SDL_GetTicks();
       gamepadPress(ev.cbutton.button);
       break;
     case SDL_CONTROLLERBUTTONUP:
@@ -112,7 +113,7 @@ void FurnaceGUI::releaseGamepad() {
 }
 
 void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
-  if (arcMenuIsOpen()) return;
+  if (arcMenuIsOpen() || arcIsBackingUp()) return;
   const bool pressed=(value>=triggerPressedAt);
   if (pressed && !held && arcHasGamepad()) {
     // elsewhere it would undo the last note, out of sight
@@ -124,32 +125,14 @@ void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
     }
   }
   held=pressed;
-
-  // in Furnace's normal screens: R2 opens their menu, both triggers come back
-  if (!arcTrackerHidden || !pressed) return;
-  if (gamepadL2Held && gamepadR2Held) {
-    arcTrackerHidden=false;
-    releaseGamepad();
-    gamepadL2Held=gamepadR2Held=true; // still down: don't undo or redo now
-  } else if (gamepadR2Held) {
-    arcOpenFurnaceMenu();
-  }
-}
-
-// Shows Furnace's normal screens with their menu open and selected, so the
-// D-pad and B can go anywhere from there.
-void FurnaceGUI::arcOpenFurnaceMenu() {
-  arcTrackerHidden=true;
-  mobileMenuOpen=true;
-  arcFocusFurnaceMenu=true;
 }
 
 // Once per frame, before ImGui starts drawing.
 void FurnaceGUI::updateGamepad() {
   if (!arcTracker) return;
 
-  // dialogs, the file browser and the normal screens are ImGui's: there, the
-  // D-pad moves, B presses and A goes back
+  // dialogs and the file browser are ImGui's: there, the D-pad moves, B presses
+  // and A goes back
   ImGuiIO& io=ImGui::GetIO();
   io.ConfigNavSwapGamepadButtons=true; // ImGui presses with SDL's A, which is A here too
   io.ConfigNavCursorVisibleAlways=!arcHasGamepad(); // B works on the first press
@@ -157,14 +140,6 @@ void FurnaceGUI::updateGamepad() {
     io.ConfigFlags&=~ImGuiConfigFlags_NavEnableGamepad;
   } else {
     io.ConfigFlags|=ImGuiConfigFlags_NavEnableGamepad;
-  }
-
-  // once it's all the way open: until then, new windows take the focus away
-  ImGuiWindow* furnaceMenu=ImGui::FindWindowByName("Mobile Menu");
-  if (arcFocusFurnaceMenu && furnaceMenu!=NULL && mobileMenuPos>=1.0f) {
-    ImGui::FocusWindow(furnaceMenu);
-    ImGui::NavInitWindow(furnaceMenu,true); // selects its first button
-    arcFocusFurnaceMenu=false;
   }
 
   if (gamepadRepeatButton==SDL_CONTROLLER_BUTTON_INVALID) return;
@@ -180,13 +155,13 @@ bool FurnaceGUI::dialogIsOpen() {
 
 // Whether the ARC-D pages are on screen, with nothing on top of them.
 bool FurnaceGUI::arcHasGamepad() {
-  return arcTracker && !arcTrackerHidden && !dialogIsOpen() && !newFilePicker->isOpened();
+  return arcTracker && !dialogIsOpen() && !newFilePicker->isOpened();
 }
 
 void FurnaceGUI::gamepadPress(int button) {
   // Select and L1 start ROCKNIX's own shortcuts (volume, quit...)
   if (gamepadHeld[ARC_SELECT] || gamepadHeld[ARC_L1]) return;
-  if (!arcHasGamepad()) return;
+  if (!arcHasGamepad() || arcIsBackingUp()) return;
   if (arcMenuIsOpen()) {
     arcPressInMenu(button);
     return;

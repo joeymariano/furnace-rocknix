@@ -5328,6 +5328,7 @@ bool FurnaceGUI::loop() {
     }
 
     updateGamepad(); // ARC-D pages: held D-pad, dialogs
+    arcTellWatch();
     feedTouchToImGui(); // ROCKNIX: finger events, a step per frame
     rend->newFrame();
     ImGui_ImplSDL2_NewFrame();
@@ -5843,7 +5844,7 @@ bool FurnaceGUI::loop() {
     updateKeyHitPre();
     applyFingerSizeStyle(); // ROCKNIX: finger-sized controls
 
-    if (arcTracker && !arcTrackerHidden) {
+    if (arcTracker) {
       MEASURE(pattern,drawArcTracker());
     } else if (mobileUI) {
       globalWinFlags=ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoBringToFrontOnFocus;
@@ -8276,6 +8277,7 @@ bool FurnaceGUI::loop() {
     if (modified && settings.backupEnable) {
       if (backupTimer>0) {
         backupTimer=(backupTimer-ImGui::GetIO().DeltaTime);
+        if (backupTimer<=0 && arcTracker && !arcReadyForBackup()) backupTimer=0.1; // ask again soon
         if (backupTimer<=0) {
           backupTask=std::async(std::launch::async,[this]() -> bool {
             backupLock.lock();
@@ -8298,6 +8300,7 @@ bool FurnaceGUI::loop() {
             logD("saving backup...");
             SafeWriter* w=e->saveFur(true);
             logV("writing file...");
+            arcBackupProgress=0.7f;
 
             if (w!=NULL) {
               size_t sepPos=curFileName.rfind(DIR_SEPARATOR);
@@ -9347,6 +9350,7 @@ void FurnaceGUI::syncState() {
   arcKeyRepeat=e->getConfInt("arcKeyRepeat",arcKeyRepeat);
   arcPalette=e->getConfInt("arcPalette",arcPalette);
   arcListen=e->getConfBool("arcListen",arcListen);
+  arcSetWatch(e->getConfBool("arcWatch",arcWatchOn));
   edit=e->getConfBool("edit",false);
   orderLock=e->getConfBool("orderLock",false);
   followOrders=e->getConfBool("followOrders",true);
@@ -9533,6 +9537,7 @@ void FurnaceGUI::commitState(DivConfig& conf) {
   conf.set("arcKeyRepeat",arcKeyRepeat);
   conf.set("arcPalette",arcPalette);
   conf.set("arcListen",arcListen);
+  conf.set("arcWatch",arcWatchOn);
   conf.set("edit",edit);
   conf.set("orderLock",orderLock);
   conf.set("followOrders",followOrders);
@@ -9669,6 +9674,7 @@ bool FurnaceGUI::finish(bool saveConfig) {
   if (backupTask.valid()) {
     backupTask.get();
   }
+  arcWatch.stop();
 
   if (chanOscWorkPool!=NULL) {
     delete chanOscWorkPool;

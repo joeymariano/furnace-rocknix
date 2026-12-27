@@ -28,6 +28,7 @@
 //   arcFiles.cpp   FILES: songs, sample files, backups, exporting
 //   arcSounds.cpp  SAMPLE, WAVE
 //   arcTools.cpp   GROOVE, HELP, OPTIONS, SCOPE
+//   arcOther.cpp   OTHER in OPTIONS: levels, registers, memory...
 
 #include "arcTracker.h"
 #include "imgui_internal.h"
@@ -166,7 +167,7 @@ void FurnaceGUI::drawArcTracker() {
     (this->*page.draw)(c);
     arcRecordInstrumentUndo();
     drawArcSideStrip(c);
-    if (arcMenuIsOpen()) drawArcMenu(c);
+    if (arcMenuIsOpen() && !arcShowsOther()) drawArcMenu(c);
   }
   ImGui::End();
   ImGui::PopStyleColor();
@@ -182,6 +183,7 @@ void FurnaceGUI::drawArcTitle(const ArcCanvas& c, const char* page, const String
 
 // The bottom line. A message ("SAVED") replaces the hint for a moment.
 void FurnaceGUI::drawArcHint(const ArcCanvas& c, const String& pageHint) {
+  if (drawArcBackup(c)) return;
   const bool showMessage=(arcMessage!="" && !SDL_TICKS_PASSED(SDL_GetTicks(),arcMessageUntil));
   const String blockHint=(arcPage==ARC_PAGE_SONG)?"B: COPY  HOLD A, TAP START: TAKE OUT":"B: COPY   A: CUT   C: CANCEL";
   const String hint=showMessage?arcMessage:(arcBlock?blockHint:pageHint);
@@ -259,7 +261,7 @@ void FurnaceGUI::drawArcSideStrip(const ArcCanvas& c) {
 
   for (int page=0; page<ARC_PAGE_COUNT; page++) {
     const ArcPageSpec& i=arcPageSpec(page);
-    c.value(x+5+i.column*(cell+2),24*cell+i.row*(cell+2),i.letter,arcColors.dim,page==arcPage);
+    c.value(x+5+i.column*(cell+2),24*cell+4+i.row*(cell+2),i.letter,arcColors.dim,page==arcPage);
   }
 }
 
@@ -514,6 +516,7 @@ void FurnaceGUI::arcChangePage(int x, int y) {
   if (arcPage==ARC_PAGE_OPTIONS) arcSaveOptions();
   if (to->page==ARC_PAGE_FILES) arcShowFiles(ARC_FILES_SONGS);
   if (to->page==ARC_PAGE_HELP) arcFindHelp();
+  if (to->page==ARC_PAGE_OPTIONS) arcAskSoundOutput("");
   arcPage=to->page;
   arcSelectCursor();
 }
@@ -793,10 +796,20 @@ void FurnaceGUI::arcChange(int small, int big) {
 
 void FurnaceGUI::arcChangePhrase(int small, int big) {
   const bool isNote=(cursor.xFine==DIV_PAT_NOTE);
-  const int amount=small+big*(isNote?12:16);
-  const int value=arcRow()[cursor.xFine]+amount;
+  const int now=arcRow()[cursor.xFine];
+  int amount=small+big*(isNote?12:16);
   // an octave past the end would land on a different note: stay put instead
-  if (isNote && (value<0 || value>=180)) return;
+  if (isNote && (now+amount<0 || now+amount>=180)) return;
+  if (now>=0 && DIV_PAT_IS_EFFECT(cursor.xFine)) {
+    amount=arcNextEffect(now,amount)-now; // most numbers do nothing
+    if (amount==0) return;
+  } else if (now>=0 && cursor.xFine==DIV_PAT_INS && !e->song.ins.empty()) {
+    amount=arcNextInstrument(now,amount)-now;
+    if (amount==0) {
+      arcSay("NO MORE THAT FIT THIS CHANNEL");
+      return;
+    }
+  }
   arcSelectCursor();
   OperationMask everything;
   doTranspose(amount,everything);

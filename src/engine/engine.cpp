@@ -46,7 +46,10 @@
 #include <chrono>
 
 void process(void* u, float** in, float** out, int inChans, int outChans, unsigned int size) {
-  ((DivEngine*)u)->nextBuf(in,out,inChans,outChans,size);
+  DivEngine* e=(DivEngine*)u;
+  const DivSoundTiming::Clock::time_point begin=DivSoundTiming::Clock::now();
+  e->nextBuf(in,out,inChans,outChans,size);
+  e->soundTiming.add(begin,DivSoundTiming::Clock::now(),e->processTime/1000,1000000.0*size/e->getAudioDescGot().rate);
 }
 
 const char* DivEngine::getEffectDesc(unsigned char effect, int chan, bool notNull) {

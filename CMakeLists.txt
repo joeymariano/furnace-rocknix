@@ -1129,8 +1129,12 @@ src/gui/arcTracker.cpp
 src/gui/arcPages.cpp
 src/gui/arcFiles.cpp
 src/gui/arcMenus.cpp
+src/gui/arcOther.cpp
+src/gui/arcOutput.cpp
 src/gui/arcSounds.cpp
+src/gui/arcSoundFiles.cpp
 src/gui/arcTools.cpp
+src/gui/arcWatch.cpp
 src/gui/gamepad.cpp
 src/gui/effectList.cpp
 src/gui/exportOptions.cpp

@@ -20,7 +20,8 @@
 // The ARC-D's FILES page (see arcTracker.cpp). It lists one kind of file:
 //
 //   songs     open, save, new, export; reached from the screen map
-//   samples   sounds to add to the song; reached from SAMPLE's ADD
+//   sounds    instruments, samples and waves; reached from OPEN on their own
+//             pages, and SAMPLE's ADD (arcSoundFiles.cpp does the opening)
 //   backups   what Furnace saves by itself every 30 seconds; in the songs menu
 
 #include "arcTracker.h"
@@ -62,8 +63,20 @@ enum FileActions {
   FILE_ACTION_COUNT
 };
 
-static const char* const songEndings[]={".fur",".dmf"};
-static const char* const sampleEndings[]={".wav",".aif",".aiff",".flac",".ogg",".mp3",".dmc",".brr"};
+struct FileKind {
+  const char* title;
+  ArcPages page; // where it was opened from, and goes back to
+  std::vector<String> endings;
+};
+// In the order of ArcFileKinds. Files with many instruments in them (banks) are
+// left out: there's no list to choose one from.
+static const FileKind fileKinds[ARC_FILES_KIND_COUNT]={
+  {"FILES", ARC_PAGE_FILES, {".fur",".dmf"}},
+  {"BACKUPS", ARC_PAGE_FILES, {".fur",".dmf"}},
+  {"SAMPLES", ARC_PAGE_SAMPLE, {".wav",".aif",".aiff",".flac",".ogg",".mp3",".dmc",".brr"}},
+  {"INSTR", ARC_PAGE_INSTR, {".fui",".dmp",".tfi",".vgi",".eif",".y12",".opni",".opli",".sbi",".s3i"}},
+  {"WAVES", ARC_PAGE_WAVE, {".fuw",".dmw"}}
+};
 
 static bool isFolder(const String& name) {
   return arcEndsWith(name,"/");
@@ -75,9 +88,9 @@ static String baseName(const String& path) {
   return name.substr(0,name.rfind('.'));
 }
 
-template<size_t count> static bool endsWithOneOf(const String& name, const char* const (&endings)[count]) {
+static bool endsWithOneOf(const String& name, const std::vector<String>& endings) {
   const String upper=arcUpperCase(name);
-  for (const char* i: endings) {
+  for (const String& i: endings) {
     if (arcEndsWith(upper,arcUpperCase(i))) return true;
   }
   return false;
@@ -93,15 +106,25 @@ void FurnaceGUI::arcShowFiles(ArcFileKinds kind) {
 String& FurnaceGUI::arcFilesFolder() {
   static String backups;
   String* folder=&arcFolder;
-  if (arcFileKind==ARC_FILES_BACKUPS) {
-    backups=backupPath;
-    folder=&backups;
-  } else if (arcFileKind==ARC_FILES_SAMPLES) {
-    folder=&workingDirSample;
+  switch (arcFileKind) {
+    case ARC_FILES_BACKUPS:
+      backups=backupPath;
+      folder=&backups;
+      break;
+    // the ones Furnace remembers when it closes
+    case ARC_FILES_SAMPLES: folder=&workingDirSample; break;
+    case ARC_FILES_INSTRUMENTS: folder=&workingDirIns; break;
+    case ARC_FILES_WAVES: folder=&workingDirWave; break;
+    default: break;
   }
   if (folder->empty() || !dirExists(folder->c_str())) *folder=workingDirSong;
   if (!arcEndsWith(*folder,"/")) *folder+='/';
   return *folder;
+}
+
+// The file that's in use: the open song, or the sound last opened or saved.
+String FurnaceGUI::arcFileInUse() {
+  return arcFilesAreSounds()?arcSoundFile[arcFileKind]:curFileName;
 }
 
 // Folders first, then files. For songs, the row after the last one is a new,
@@ -117,7 +140,7 @@ void FurnaceGUI::arcListFiles() {
     while (struct dirent* next=readdir(dir)) {
       const String name=next->d_name;
       if (name[0]=='.') continue;
-      const bool wanted=(arcFileKind==ARC_FILES_SAMPLES)?endsWithOneOf(name,sampleEndings):endsWithOneOf(name,songEndings);
+      const bool wanted=endsWithOneOf(name,fileKinds[arcFileKind].endings);
       if (dirExists((folder+name).c_str())) {
         if (!isBackups) folders.push_back(name+"/");
       } else if (wanted && (!isBackups || name.size()>backupTimeLength)) {
@@ -145,10 +168,11 @@ void FurnaceGUI::arcListFiles() {
   if (folder!="/" && !isBackups) arcFiles.push_back("../");
   arcFiles.insert(arcFiles.end(),folders.begin(),folders.end());
   arcFiles.insert(arcFiles.end(),files.begin(),files.end());
-  // songs: start on the one that's open, or on the new slot
+  // start on the one in use; for a song without a file, on the new slot
   arcFileRow=(arcFileKind==ARC_FILES_SONGS)?(int)arcFiles.size():0;
+  const String inUse=arcFileInUse();
   for (size_t i=0; i<arcFiles.size(); i++) {
-    if (folder+arcFiles[i]==curFileName) arcFileRow=i;
+    if (folder+arcFiles[i]==inUse) arcFileRow=i;
   }
   arcFilesMenu=false;
   arcRenaming=false;
@@ -183,18 +207,23 @@ String FurnaceGUI::arcFilesHint() {
   if (arcRenaming) return "HOLD B: CHANGE  HOLD C, TAP B: DONE";
   if (arcFiles.empty() && arcFileKind!=ARC_FILES_SONGS) return "NOTHING HERE  HOLD C, TAP B: BACK";
   if (!arcOnNewFile() && isFolder(arcFiles[arcFileRow])) return "B: OPEN FOLDER";
-  switch (arcFileKind) {
-    case ARC_FILES_SAMPLES: return "B: ADD IT  HOLD C, TAP B: BACK";
-    case ARC_FILES_BACKUPS: return "B: OPEN IT  HOLD C, TAP B: BACK";
-    default: return arcOnNewFile()?"HOLD B: NAME IT  HOLD C, TAP B: MENU":"HOLD C, TAP B: OPEN, SAVE, EXPORT...";
+  if (arcFileKind==ARC_FILES_SONGS) {
+    return arcOnNewFile()?"HOLD B: NAME IT  HOLD C, TAP B: MENU":"HOLD C, TAP B: OPEN, SAVE, EXPORT...";
   }
+  if (arcFilesAreSounds() && !arcFileReplaces) return "B: ADD IT  HOLD C, TAP B: BACK";
+  return "B: OPEN IT  HOLD C, TAP B: BACK";
 }
 
 void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
-  static const char* const titles[]={"FILES","SAMPLES","BACKUPS"};
   const String folder=arcFilesFolder();
+  const String inUse=arcFileInUse();
   const String openSong=arcOpenSongName();
-  drawArcTitle(c,titles[arcFileKind],modified?"*":"",openSong.empty()?"NOT SAVED YET":openSong);
+  if (!arcFilesAreSounds()) {
+    drawArcTitle(c,fileKinds[arcFileKind].title,modified?"*":"",openSong.empty()?"NOT SAVED YET":openSong);
+  } else {
+    const int over=(arcFileKind==ARC_FILES_INSTRUMENTS)?curIns:(arcFileKind==ARC_FILES_WAVES?curWave:curSample);
+    drawArcTitle(c,fileKinds[arcFileKind].title,"",arcFileReplaces?("OPEN OVER "+arcHexOr(over,"")):"ADD ONE");
+  }
   c.text(cell,2*cell,folder.size()>32?folder.substr(folder.size()-32).c_str():folder.c_str(),arcColors.dim);
 
   const int firstRow=arcFirstRowShown(arcFileRow,arcFileRowCount());
@@ -203,7 +232,7 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
     const bool selected=(row==arcFileRow);
     if (row<(int)arcFiles.size() && !(selected && arcRenaming)) {
       const String& name=arcFiles[row];
-      const bool isOpen=(folder+name==curFileName);
+      const bool isOpen=(folder+name==inUse);
       c.value(2*cell,y,arcFileLabel(name).c_str(),
         isFolder(name)?arcColors.purple:(isOpen?arcColors.green:arcColors.text),selected);
       continue;
@@ -268,8 +297,8 @@ void FurnaceGUI::arcOpenFilesMenu() {
     arcShowFiles(ARC_FILES_SONGS);
     return;
   }
-  if (arcFileKind==ARC_FILES_SAMPLES) {
-    arcPage=ARC_PAGE_SAMPLE;
+  if (arcFilesAreSounds()) {
+    arcPage=fileKinds[arcFileKind].page;
     return;
   }
   arcFilesMenu=!arcFilesMenu;
@@ -311,8 +340,8 @@ void FurnaceGUI::arcTapFiles() {
     if (arcTypedName()!=NULL) return; // B is held to change letters
     if (onFolder) {
       arcOpenFolder(arcFiles[arcFileRow]);
-    } else if (arcFileKind==ARC_FILES_SAMPLES) {
-      arcLoadSample();
+    } else if (arcFilesAreSounds()) {
+      if (!arcOnNewFile()) arcOpenSound(arcFilePath());
     } else if (arcFileKind==ARC_FILES_BACKUPS && arcFileSure()) {
       arcOpenBackup();
     }
@@ -387,7 +416,7 @@ void FurnaceGUI::arcOpenSong() {
 
 // Furnace.sh sets this command. It only starts the copy to the second card, so
 // saving doesn't wait for it.
-static void runAfterSave() {
+void arcRunAfterSave() {
   const char* command=getenv("FURNACE_AFTER_SAVE");
   if (command==NULL) return;
   if (system(command)!=0) logW("could not run %s",command);
@@ -398,7 +427,7 @@ bool FurnaceGUI::arcSaveTo(const String& path) {
     arcSay("COULD NOT SAVE!");
     return false;
   }
-  runAfterSave();
+  arcRunAfterSave();
   return true;
 }
 
@@ -443,7 +472,7 @@ void FurnaceGUI::arcFinishRename() {
       return;
     }
     if (curFileName==oldPath) curFileName=newPath;
-    runAfterSave();
+    arcRunAfterSave();
   }
   arcListFiles();
   for (size_t i=0; i<arcFiles.size(); i++) {
@@ -469,28 +498,6 @@ void FurnaceGUI::arcOpenBackup() {
   }
   arcSongRow=0;
   arcShowFiles(ARC_FILES_SONGS); // on the new slot, to save it as a song
-}
-
-// --- samples ------------------------------------------------------------------------
-
-void FurnaceGUI::arcLoadSample() {
-  std::vector<DivSample*> loaded=e->sampleFromFile(arcFilePath().c_str());
-  if (loaded.empty()) {
-    arcSay("COULD NOT LOAD IT");
-    return;
-  }
-  int added=-1;
-  for (DivSample* i: loaded) added=e->addSamplePtr(i);
-  if (added<0) {
-    arcSay("TOO MANY SAMPLES");
-    return;
-  }
-  MARK_MODIFIED
-  e->notifyPitchTable();
-  arcSelectSample(added);
-  arcPage=ARC_PAGE_SAMPLE;
-  arcFieldAt[ARC_PAGE_SAMPLE]=0; // on its number, where B plays it
-  arcSay("ADDED   B: LISTEN");
 }
 
 // --- exporting ------------------------------------------------------------------------

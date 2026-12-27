@@ -67,6 +67,9 @@ void arcUsePalette(int which);
 static const int listTop=4, listRows=24; // the numbered rows
 static const int sideStripX=34;
 static const int hintY=28;
+// Between the title and the hint, pages use rows 2 to 27 and columns 1 to 32, which
+// leaves the same space above and below, and left and right.
+static const int pageX=1, pageWidth=32, pageBottom=hintY*cell; // the bottom is in dots
 // Draws text and boxes on the grid. Positions are in dots (8 per character).
 struct ArcCanvas {
   ImDrawList* dl;
@@ -93,7 +96,7 @@ struct ArcCanvas {
   }
   // a value; under the cursor it's dark on a pink block
   void value(int x, int y, const char* str, ImU32 color, bool selected) const {
-    if (selected) box(x-1,y-1,(int)strlen(str)*cell+1,cell+1,arcColors.pink);
+    if (selected && *str) box(x-1,y-1,(int)strlen(str)*cell+1,cell+1,arcColors.pink);
     text(x,y,str,selected?arcColors.back:color);
   }
   // the row that's playing
@@ -134,6 +137,10 @@ int arcClamp(int value, int last);
 int arcFirstRowShown(int cursorRow, int rowCount, int rowsShown=listRows);
 String arcUpperCase(String text);
 bool arcEndsWith(const String& text, const String& end);
+void arcRunAfterSave();
+void arcMatchSampleName(DivSample* sample);
+std::vector<String> arcWrapText(const String& text, size_t width);
+void arcDrawSampleShape(const ArcCanvas& c, const DivSample* sample, int top, int start, int end);
 void arcDrawBox(const ArcCanvas& c, int x, int y, int width, int height);
 void arcDrawRowNumber(const ArcCanvas& c, int line, int row, int rowsPerBeat);
 

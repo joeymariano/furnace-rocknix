@@ -32,6 +32,7 @@
 #include "filePlayer.h"
 #include "../audio/taAudio.h"
 #include "blip_buf.h"
+#include "soundTiming.h"
 #include <functional>
 #include <initializer_list>
 #include <thread>
@@ -1300,6 +1301,8 @@ class DivEngine {
     int lastNBIns, lastNBOuts, lastNBSize;
     // time spent computing the last audio output frame, in nanoseconds.
     std::atomic<size_t> processTime;
+    // how the audio output keeps up, for the watcher.
+    DivSoundTiming soundTiming;
 
     // peak meter for each chip.
     // used by the GUI mixer.
