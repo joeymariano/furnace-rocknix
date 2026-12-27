@@ -242,7 +242,7 @@ For the code, start with [CLAUDE.md](CLAUDE.md) (the project's notes), [the inte
 
 ## Still to do and clean up
 
-**Leftovers from Furnace.** This repo still holds everything Furnace has. The desktop and phone screens are in the code, but nothing on the device leads to them. The [doc](doc) folder, the issue forms and the automatic builds are Furnace's too, and describe the normal version. The code stays so that new Furnace versions can be merged in easily; the rest could go.
+**Leftovers from Furnace.** Its desktop and phone screens are still in the code, but nothing on the device leads to them. They stay so that new Furnace versions can be merged in easily. Its manual is [in Furnace's own repo](https://github.com/tildearrow/furnace/tree/master/doc), and explains the effects and sound chips in depth.
 
 **Small things that aren't right yet**
 
