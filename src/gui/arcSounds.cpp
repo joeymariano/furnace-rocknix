@@ -289,6 +289,35 @@ bool FurnaceGUI::arcChipsUseWaves() {
   return false;
 }
 
+// In the size the song's first chip with waves wants. Furnace's own action asks which
+// size if there are several such chips, in a window that isn't shown here.
+void FurnaceGUI::arcNewWave() {
+  int length=32, height=32;
+  for (int i=0; i<e->song.systemLen; i++) {
+    const DivSysDef* chip=e->getSystemDef(e->song.system[i]);
+    if (chip==NULL || chip->waveHeight==0) continue;
+    if (chip->waveWidth>0) length=chip->waveWidth; // 0: any length will do
+    height=chip->waveHeight;
+    break;
+  }
+
+  const int created=e->addWave();
+  if (created<0) {
+    arcSay("TOO MANY WAVES");
+    return;
+  }
+  curWave=created;
+  DivWavetable* wave=e->song.wave[created];
+  e->lockEngine([wave,length,height]() {
+    wave->len=length;
+    wave->max=height-1;
+    for (int i=0; i<length; i++) wave->data[i]=i*height/length; // a saw: something to hear
+  });
+  notifyWaveChange=true;
+  MARK_MODIFIED
+  arcSay("NEW WAVE "+arcHexOr(created,""));
+}
+
 // The step under the cursor, or -1 on the settings above.
 int FurnaceGUI::arcWaveStep() {
   const int step=arcFieldAt[ARC_PAGE_WAVE]-waveSettingCount;
@@ -304,7 +333,7 @@ static int firstWaveStepShown(int step, int length) {
 std::vector<ArcField> FurnaceGUI::arcWaveFields() {
   std::vector<ArcField> fields;
   const ArcField add=arcButtonField("NEW",1,4,"B: NEW WAVE",[this]() {
-    doAction(GUI_ACTION_WAVE_LIST_ADD);
+    arcNewWave();
   });
   DivWavetable* wave=arcWave();
   if (wave==NULL) {

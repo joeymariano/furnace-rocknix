@@ -11,7 +11,7 @@ Why now: the touch chip doesn't answer in ROCKNIX or with Anbernic's own kernel 
 - 640x480 is GENMDDJ's 320x240 doubled: a grid of 40x30 characters, 16 px each, sharp pixels.
 - GENMDDJ's font and page layouts (MIT license, Sebastian Tomczak: keep the notice).
 - From LSDJ: row numbers shaded every 4 rows, shaded value columns, a side strip that is always there (play state, tempo, what each channel plays, screen map).
-- Dracula colors. GENMDDJ's 8 palettes could be added as choices.
+- Dracula colors, or one of GENMDDJ's 8 palettes (OPTIONS > COLORS).
 - Mockups: `mockups/mock-song.png`, `mock-phrase.png`, `mock-instr.png`. The song data in them is made up.
 
 ## Pages
@@ -67,7 +67,8 @@ Screen map (C + D-pad):
 |---|---|
 | `src/gui/arcTracker.h` | Button names, colors, drawing on the grid, fields, shared helpers |
 | `src/gui/arcTracker.cpp` | SONG, PHRASE, the table of pages (`arcPageSpec`), blocks, playing |
-| `src/gui/arcPages.cpp` | INSTR, MACRO, PROJECT, and what all pages made of fields share |
+| `src/gui/arcPages.cpp` | INSTR, MACRO, and what all pages made of fields share |
+| `src/gui/arcProject.cpp` | PROJECT: name, speed, size, and the song's chips with their menus. A new console or chip is a line in `chipChoices` |
 | `src/gui/arcFiles.cpp` | FILES: the list of files, songs (open, save, rename...), backups, WAV and VGM |
 | `src/gui/arcSoundFiles.cpp` | OPEN and SAVE on INSTR, SAMPLE and WAVE |
 | `src/gui/arcMenus.cpp` | menus over a page: closing Furnace, Furnace's warnings and errors, WAV progress. Up/down, B chooses, A goes back |
@@ -108,8 +109,8 @@ Different from GENMDDJ, because Furnace is:
   Switching keeps the other types' settings. SAMPLE MAP gives every note its own
   sample and pitch. Wavetable types (Virtual Boy, Game Boy...) choose their wave there,
   or step by step in MACRO's WAV column.
-- WAVE works, but the Genesis chips don't use wavetables. Songs for other consoles can
-  be opened, not started: NEW always makes a Genesis song.
+- WAVE works, but the Genesis chips don't use wavetables. FILES > NEW asks which
+  console the song is for.
 - FILES: renaming and deleting are left out. Names are for new files only.
 
 Good to know:
@@ -125,9 +126,9 @@ Good to know:
 
 Furnace can do these, but no page has them:
 
-- **Song:** chips (add, change, set up), several songs in one file (subsongs),
-  comments, compatibility flags
-- **Mixing:** mixer and patchbay, channel names and order
+- **Song:** chips other than the Genesis, Game Boy, NES and Virtual Boy ones, a chip's
+  own settings, several songs in one file (subsongs), comments, compatibility flags
+- **Mixing:** master volume and patchbay, channel names, order of single channels
 - **Editing:** find/replace, pattern manager, interpolate/expand/collapse
 - **Sound:** banks of instruments, instrument delete, macros made from an
   envelope or LFO, macros other than volume/arpeggio/pitch/noise, sample
@@ -159,6 +160,22 @@ Furnace can do these, but no page has them:
 constant edits on INSTR): the sound took up to 23% of its time with YMFM and up to 91%
 with NUKED, and the screen slowed to 25-75 ms an update with NUKED. Neither broke up.
 A whole song (131 s) takes 10 s to work out with YMFM, 67 s with NUKED.
+
+**Chips on PROJECT, 2026-12-26, tested on the ARC-D with the pretend controller:**
+
+- Joey's idea: no page of its own, but squeezed into PROJECT. The settings became two
+  columns; below them, a row per chip (up to 12) with volume and panning. Every chip
+  starts at 100% (Joey).
+- B on a chip: CHANGE, MOVE UP, MOVE DOWN, REMOVE. ADD: a console or a single chip.
+- There is no undo for chips, in Furnace either: what loses notes asks first, and older
+  undo steps are dropped, because they'd land in the wrong channels.
+- Furnace only renews its patchbay when a chip is added; `arcChipsChanged` does it always.
+- INSTR: the Game Boy's envelope with a picture. MACRO: pulse width or noise for each
+  console; VOL only shows for a Game Boy sound when VOLUME BY is MACRO.
+- NEW on INSTR makes a SAMPLE instrument on the NES's sample channel.
+- FM operators in Joey's order: TL, MUL, DT, then the envelope (AR, DR, SL, D2R, RR) on
+  a shaded band, RS, AM, SSG.
+- LEVELS shows the NES's triangle as loud even when it's silent.
 
 **Not tested yet:** OUTPUT and BT QUALITY with real headphones, and the sound over Bluetooth
 while editing (what Joey heard breaking up; that was with NUKED and a buffer of 2048).

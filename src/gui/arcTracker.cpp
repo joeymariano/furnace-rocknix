@@ -29,7 +29,8 @@
 //
 // The others:
 //
-//   arcPages.cpp       INSTR, MACRO, PROJECT, and pages made of fields
+//   arcPages.cpp       INSTR, MACRO, and pages made of fields
+//   arcProject.cpp     PROJECT: name, speed, chips
 //   arcSounds.cpp      SAMPLE, WAVE
 //   arcSoundFiles.cpp  OPEN and SAVE on INSTR, SAMPLE and WAVE
 //   arcFiles.cpp       FILES: songs, backups, exporting, every list of files
@@ -253,6 +254,14 @@ const ArcPageSpec& FurnaceGUI::arcPageSpec(int page) {
   return specs[page];
 }
 
+// Two letters for a channel. The Virtual Boy's are called CH1, CH2...: the number says
+// more than the H.
+String FurnaceGUI::arcChannelLabel(int chan) {
+  const String name=e->getChannelShortName(chan);
+  if (name.size()>2 && isdigit((unsigned char)name.back())) return name.substr(0,1)+name.back();
+  return name.substr(0,2);
+}
+
 // Always there: play state, tempo, what every channel plays, screen map.
 void FurnaceGUI::drawArcSideStrip(const ArcCanvas& c) {
   const int x=sideStripX*cell;
@@ -268,7 +277,7 @@ void FurnaceGUI::drawArcSideStrip(const ArcCanvas& c) {
   for (int i=0; i<channels; i++) {
     const int y=(listTop+i)*cell;
     const bool current=(i==cursor.xCoarse);
-    c.text(x+2,y,String(e->getChannelShortName(i)).substr(0,2).c_str(),current?arcColors.text:arcColors.dim);
+    c.text(x+2,y,arcChannelLabel(i).c_str(),current?arcColors.text:arcColors.dim);
     if (e->isChannelMuted(i)) {
       c.text(x+21,y,"MUT",arcColors.red);
       continue;
@@ -298,7 +307,7 @@ void FurnaceGUI::drawArcSong(const ArcCanvas& c) {
   for (int i=0; i<shown; i++) {
     const int x=(songChannelsX+i*songChannelWidth)*cell+4;
     if (i%2==0) c.box(x-3,listTop*cell-4,songChannelWidth*cell-1,listRows*cell+4,arcColors.shade);
-    c.text(x,2*cell,String(e->getChannelShortName(firstChannel+i)).substr(0,2).c_str(),
+    c.text(x,2*cell,arcChannelLabel(firstChannel+i).c_str(),
       e->isChannelMuted(firstChannel+i)?arcColors.red:arcColors.cyan);
   }
 
@@ -971,7 +980,8 @@ int FurnaceGUI::arcInsertValue(int column) {
     const int maxVol=e->getMaxVolumeChan(cursor.xCoarse);
     return arcLastVolume<0?maxVol:MIN(maxVol,arcLastVolume);
   }
-  if (DIV_PAT_IS_EFFECT(column)) return arcLastEffect;
+  // it may come from another chip's channel; 00 works on all of them
+  if (DIV_PAT_IS_EFFECT(column)) return arcEffectWorks(arcLastEffect)?arcLastEffect:0;
   if (DIV_PAT_IS_EFFECT_VAL(column)) return arcLastEffectValue;
   return arcLastNote;
 }

@@ -128,6 +128,22 @@ ArcField arcNumberField(const char* label, int labelX, int x, int y, const Strin
 ArcField arcButtonField(const char* label, int x, int y, const char* hint, const std::function<void()>& press);
 ArcField arcNameField(const char* label, int labelX, int x, int y, String& text);
 
+// A menu over a page (arcMenus.cpp): some text, then choices.
+struct ArcMenu {
+  std::vector<String> text;
+  std::vector<ArcField> choices;
+  int goBack=-1; // the choice A stands for
+  float progress=-1.0f; // 0 to 1; below 0: no bar
+
+  void add(const String& label, const char* hint, const std::function<void()>& press) {
+    choices.push_back(arcButtonField(label.c_str(),0,0,hint,press));
+  }
+  void addGoBack(const String& label, const char* hint, const std::function<void()>& press) {
+    goBack=choices.size();
+    add(label,hint,press);
+  }
+};
+
 // One page: where it is on the screen map, and what draws it.
 struct ArcPageSpec {
   ArcPages page;

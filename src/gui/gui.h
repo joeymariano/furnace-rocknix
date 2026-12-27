@@ -1429,6 +1429,15 @@ enum ArcFileKinds {
   ARC_FILES_KIND_COUNT
 };
 
+// The menus about chips (arcProject.cpp)
+enum ArcChipMenus {
+  ARC_CHIPS_NONE=0, // closed
+  ARC_CHIPS_NEW_SONG,
+  ARC_CHIPS_ADD,
+  ARC_CHIPS_ONE, // what to do with one of them
+  ARC_CHIPS_CHANGE
+};
+
 // OPTIONS: where the sound can go, and how (arcOutput.cpp)
 struct ArcSoundChoice {
   String id, name;
@@ -1977,6 +1986,8 @@ class FurnaceGUI {
 
   // menus over a page
   int arcMenuChoice=0;
+  ArcChipMenus arcChipMenu=ARC_CHIPS_NONE;
+  int arcChip=0; // the chip that menu is about
   bool arcCloseMenu=false; // the F button: close Furnace?
   String arcDialogText; // a warning or an error is on screen
   String arcExported; // the WAV being written
@@ -3469,6 +3480,7 @@ class FurnaceGUI {
   void drawArcTitle(const ArcCanvas& c, const char* page, const String& number, const String& detail);
   void drawArcHint(const ArcCanvas& c, const String& hint);
   void drawArcSideStrip(const ArcCanvas& c);
+  String arcChannelLabel(int chan);
   void arcSay(const String& message);
   bool arcAskTwice(const String& question);
   void arcClearMessage();
@@ -3515,7 +3527,7 @@ class FurnaceGUI {
   void arcRemember();
   void arcWriteCell(int value);
 
-  // --- pages made of fields, INSTR, MACRO and PROJECT (arcPages.cpp) ---
+  // --- pages made of fields, INSTR and MACRO (arcPages.cpp) ---
   std::vector<ArcField> arcFields();
   ArcField* arcCurrentField(std::vector<ArcField>& fields);
   void drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields);
@@ -3531,6 +3543,7 @@ class FurnaceGUI {
   std::vector<ArcField> arcInstrFields();
   ArcField arcInstrTypeField(DivInstrument* ins);
   void arcAddSampleInstrumentFields(std::vector<ArcField>& fields, DivInstrument* ins);
+  void arcAddGameBoyFields(std::vector<ArcField>& fields, DivInstrument* ins);
   void drawArcInstr(const ArcCanvas& c);
   void drawArcFMPictures(const ArcCanvas& c, const DivInstrument* ins, int envelopeY);
   void arcDrawInstrumentSample(const ArcCanvas& c, DivInstrument* ins, const ArcField* current);
@@ -3542,8 +3555,20 @@ class FurnaceGUI {
   void arcChangeMacro(int small, int big);
   void arcCutMacro();
   // PROJECT
+  // --- PROJECT (arcProject.cpp) ---
   std::vector<ArcField> arcProjectFields();
+  void arcAddChipFields(std::vector<ArcField>& fields);
   void drawArcProject(const ArcCanvas& c);
+  String arcChipName(int chip);
+  void arcOpenChipMenu(ArcChipMenus which, int chip=0);
+  ArcMenu arcChipsMenu();
+  ArcMenu arcOneChipMenu();
+  void arcBeforeChipChange();
+  void arcChipsChanged(const String& message);
+  void arcAddChips(const FurnaceGUISysDef& system);
+  void arcChangeChip(DivSystem chip);
+  void arcMoveChip(int direction);
+  void arcRemoveChip();
 
   // --- SAMPLE and WAVE (arcSounds.cpp) ---
   DivSample* arcSample();
@@ -3554,6 +3579,7 @@ class FurnaceGUI {
   void arcMakeKit();
   DivWavetable* arcWave();
   void arcSelectWave(int which);
+  void arcNewWave();
   bool arcChipsUseWaves();
   std::vector<ArcField> arcWaveFields();
   void drawArcWave(const ArcCanvas& c);
@@ -3599,7 +3625,7 @@ class FurnaceGUI {
   void arcOpenSong();
   bool arcSaveTo(const String& path);
   void arcSaveSong();
-  void arcNewSong();
+  void arcNewSong(const FurnaceGUISysDef& console);
   String arcNewFilePath();
   void arcStartRename();
   void arcFinishRename();

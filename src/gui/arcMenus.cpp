@@ -23,27 +23,13 @@
 //   closing    the F button, or anything else that would close Furnace
 //   dialogs    Furnace's own warnings and errors
 //   exporting  how far the WAV is
+//   choosing   OPTIONS > OTHER, and the chips on PROJECT (arcProject.cpp)
 
 #include "arcTracker.h"
 #include "../fileutils.h"
 
 static const int menuColumns=30, menuTextLines=17; // the most that fits
 static const int textLineHeight=cell+2, choiceHeight=2*cell; // dots
-
-struct ArcMenu {
-  std::vector<String> text;
-  std::vector<ArcField> choices;
-  int goBack=-1; // the choice A stands for
-  float progress=-1.0f; // 0 to 1; below 0: no bar
-
-  void add(const String& label, const char* hint, const std::function<void()>& press) {
-    choices.push_back(arcButtonField(label.c_str(),0,0,hint,press));
-  }
-  void addGoBack(const String& label, const char* hint, const std::function<void()>& press) {
-    goBack=choices.size();
-    add(label,hint,press);
-  }
-};
 
 // Around what starts at x, y. Everything in dots.
 void arcDrawBox(const ArcCanvas& c, int x, int y, int width, int height) {
@@ -76,7 +62,7 @@ std::vector<String> arcWrapText(const String& text, size_t width) {
 
 // While one is open, the buttons go to it instead of to the page.
 bool FurnaceGUI::arcMenuIsOpen() {
-  return arcCloseMenu || !arcDialogText.empty() || arcExported!="" || arcOtherList;
+  return arcCloseMenu || !arcDialogText.empty() || arcExported!="" || arcOtherList || arcChipMenu!=ARC_CHIPS_NONE;
 }
 
 // The menu on screen. A dialog comes first: it needs an answer.
@@ -84,6 +70,7 @@ ArcMenu FurnaceGUI::arcOpenMenu() {
   if (!arcDialogText.empty()) return arcDialogMenu();
   if (arcExported!="") return arcExportMenu();
   if (arcCloseMenu) return arcCloseFurnaceMenu();
+  if (arcChipMenu!=ARC_CHIPS_NONE) return arcChipsMenu();
   return arcOtherMenu();
 }
 
@@ -170,6 +157,7 @@ ArcMenu FurnaceGUI::arcExportMenu() {
 void FurnaceGUI::arcToggleCloseMenu() {
   if (dialogIsOpen() || newFilePicker->isOpened()) return; // answer that first
   arcCloseOther();
+  arcChipMenu=ARC_CHIPS_NONE;
   if (!arcCloseMenu && arcMenuIsOpen()) return;
   arcCloseMenu=!arcCloseMenu;
   arcMenuChoice=0;

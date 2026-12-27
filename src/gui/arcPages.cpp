@@ -21,7 +21,6 @@
 //
 //   INSTR    one instrument: the whole FM voice on one page
 //   MACRO    how volume, pitch and so on change step by step (GENMDDJ's TABLE)
-//   PROJECT  the song's name, speed and pattern length
 //
 // and what all pages made of fields share.
 
@@ -214,12 +213,19 @@ void FurnaceGUI::arcRecordInstrumentUndo() {
   }
 }
 
-// Furnace picks the type that fits the cursor's channel.
+// One of the type that fits the cursor's channel.
 void FurnaceGUI::arcNewInstrument() {
   const int created=e->addInstrument(cursor.xCoarse);
   if (created<0) {
     arcSay("TOO MANY INSTRUMENTS");
     return;
+  }
+  // the NES's sample channel: with Furnace's own choice, notes are 16 speeds, not pitches
+  const bool samplesOnly=(e->getChannelType(cursor.xCoarse)==DIV_CH_PCM && e->getPreferInsSecondType(cursor.xCoarse)==DIV_INS_AMIGA);
+  if (samplesOnly) {
+    DivInstrument* ins=e->song.ins[created];
+    ins->type=DIV_INS_AMIGA;
+    if (!e->song.sample.empty()) ins->amiga.initSample=0;
   }
   setCurIns(created);
   MARK_MODIFIED
@@ -324,7 +330,7 @@ ArcField FurnaceGUI::arcInstrTypeField(DivInstrument* ins) {
   String channels;
   for (int i=0; i<e->song.chans; i++) {
     if (e->getPreferInsType(i)!=ins->type && e->getPreferInsSecondType(i)!=ins->type) continue;
-    channels+=String(" ")+e->getChannelShortName(i);
+    channels+=" "+arcChannelLabel(i);
   }
   const String hint="HOLD B: TYPE  ON"+(channels.empty()?" NO CHANNEL":channels);
 
@@ -374,11 +380,13 @@ std::vector<ArcField> FurnaceGUI::arcInstrFields() {
     // Furnace keeps an instrument's wave as the first step of its wave macro
     DivInstrumentMacro& waves=ins->std.waveMacro;
     const int wave=(waves.len>0)?waves.val[0]:0;
-    fields.push_back(arcNumberField("WAVE",1,9,6,e->song.wave.empty()?"--":arcHexOr(wave,""),wave,0,MAX(0,(int)e->song.wave.size()-1),16,"HOLD B: CHOOSE   B: LISTEN",[&waves](int value) {
+    const char* waveHint=e->song.wave.empty()?"MAKE A WAVE FIRST: C + DOWN, C + RIGHT":"HOLD B: CHOOSE   B: LISTEN";
+    fields.push_back(arcNumberField("WAVE",1,9,6,e->song.wave.empty()?"--":arcHexOr(wave,""),wave,0,MAX(0,(int)e->song.wave.size()-1),16,waveHint,[&waves](int value) {
       if (waves.len==0) waves.len=1;
       waves.val[0]=value;
     }));
   }
+  if (ins->type==DIV_INS_GB) arcAddGameBoyFields(fields,ins);
   if (!isFourOperatorFM(ins)) return fields;
 
   DivInstrumentFM& fm=ins->fm;
@@ -446,6 +454,56 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
     });
     pitch.press=listen;
     fields.push_back(pitch);
+  }
+}
+
+// --- INSTR: the Game Boy's envelope ---
+
+static const int gbTop=9, gbValueX=12, gbPictureTop=20; // in characters
+static const int gbEndless=64; // one more than the longest sound
+
+// How the volume goes: made by the chip (START, FADE, LENGTH), or step by step on MACRO.
+void FurnaceGUI::arcAddGameBoyFields(std::vector<ArcField>& fields, DivInstrument* ins) {
+  DivInstrumentGB& gb=ins->gb;
+  int y=gbTop;
+  const auto add=[&](const char* label, const String& shown, int value, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
+    fields.push_back(arcNumberField(label,1,gbValueX,y,shown,value,0,max,bigStep,hint,set));
+    y+=2;
+  };
+
+  add("VOLUME BY",gb.softEnv?"MACRO":"ENVELOPE",gb.softEnv,1,1,"MACRO: STEP BY STEP, HOLD C + RIGHT",[&gb](int value) {
+    gb.softEnv=value;
+  });
+  if (gb.softEnv) return;
+  add("START",fmt::sprintf("%d",gb.envVol),gb.envVol,15,4,"HOW LOUD IT STARTS",[&gb](int value) {
+    gb.envVol=value;
+  });
+  add("FADE",gb.envLen==0?"NONE":fmt::sprintf("%d",gb.envLen),gb.envLen,7,1,"HIGHER IS SLOWER",[&gb](int value) {
+    gb.envLen=value;
+  });
+  add("GOES",gb.envDir?"UP":"DOWN",gb.envDir,1,1,"FADE OUT, OR GET LOUDER",[&gb](int value) {
+    gb.envDir=value;
+  });
+  const int length=gb.soundLenInfinite?gbEndless:(gb.soundLen&(gbEndless-1));
+  add("LENGTH",gb.soundLenInfinite?"ENDLESS":fmt::sprintf("%d",length),length,gbEndless,16,"CUTS IT SHORT: 1 IS THE SHORTEST",[&gb](int value) {
+    gb.soundLenInfinite=(value==gbEndless);
+    gb.soundLen=gb.soundLenInfinite?255:MAX(1,value); // Furnace warns about 0: it can stick
+  });
+}
+
+// The volume over time, as the chip makes it: a step of 15 every FADE/64 seconds, and
+// silence after LENGTH/256 seconds.
+static void drawGameBoyEnvelope(const ArcCanvas& c, const DivInstrumentGB& gb) {
+  const int x=pageX*cell, y=gbPictureTop*cell, width=pageWidth*cell, height=pageBottom-y;
+  const float secondsShown=1.75f; // the longest fade takes 1.64
+  c.box(x,y,width,height,arcColors.panel);
+  for (int i=0; i<width; i++) {
+    const float seconds=secondsShown*i/width;
+    if (!gb.soundLenInfinite && seconds>=(gb.soundLen&63)/256.0f) break;
+    const int steps=(gb.envLen==0)?0:(int)(seconds*64.0f/gb.envLen);
+    const int volume=arcClamp(gb.envVol+(gb.envDir?steps:-steps),15);
+    const int level=1+volume*(height-1)/15;
+    c.box(x+i,y+height-level,1,level,arcColors.green);
   }
 }
 
@@ -531,6 +589,8 @@ void FurnaceGUI::drawArcInstr(const ArcCanvas& c) {
     } else {
       arcDrawInstrumentSample(c,ins,arcCurrentField(fields));
     }
+  } else if (ins->type==DIV_INS_GB) {
+    if (!ins->gb.softEnv) drawGameBoyEnvelope(c,ins->gb);
   } else if (isWaveInstrument(ins) && e->song.wave.empty()) {
     drawNote(c,"NO WAVES YET: MAKE ONE ON THE","WAVE PAGE: C + DOWN, C + RIGHT");
   } else {
@@ -569,11 +629,25 @@ static std::vector<MacroColumn> macroColumns(DivInstrument* ins, int waveCount) 
   const bool isFM=isFourOperatorFM(ins);
   std::vector<MacroColumn> columns;
   const int maxVolume=loudestVolume(ins);
-  columns.push_back({"VOL",&ins->std.volMacro,0,maxVolume,isFM?16:4,"VOLUME"});
-  columns.push_back({"ARP",&ins->std.arpMacro,-120,120,12,"NOTES UP OR DOWN, IN SEMITONES"});
-  columns.push_back({"PIT",&ins->std.pitchMacro,-2048,2047,16,"PITCH, IN TINY STEPS (ARP: NOTES)"});
-  if (ins->type==DIV_INS_STD) {
-    columns.push_back({"NOI",&ins->std.dutyMacro,0,3,1,"NOISE: 1 NOISE, 0 BUZZ"});
+  // the Game Boy's own envelope would win
+  const bool usesEnvelope=(ins->type==DIV_INS_GB && !ins->gb.softEnv);
+  if (!usesEnvelope) columns.push_back({"VOL",&ins->std.volMacro,0,maxVolume,isFM?16:4,"VOLUME"});
+  columns.push_back({"ARP",&ins->std.arpMacro,-120,120,12,"SEMITONES UP OR DOWN"});
+  columns.push_back({"PIT",&ins->std.pitchMacro,-2048,2047,16,"TINY STEPS OF PITCH"});
+  // Furnace calls it duty; what it does depends on the chip
+  switch (ins->type) {
+    case DIV_INS_STD:
+      columns.push_back({"NOI",&ins->std.dutyMacro,0,3,1,"NOISE: 1 NOISE, 0 BUZZ"});
+      break;
+    case DIV_INS_NES:
+    case DIV_INS_GB:
+      columns.push_back({"DUT",&ins->std.dutyMacro,0,3,1,"PULSE WIDTH, OR 1: BUZZ"});
+      break;
+    case DIV_INS_VBOY:
+      columns.push_back({"NOI",&ins->std.dutyMacro,0,7,1,"NOISE: 8 DIFFERENT ONES"});
+      break;
+    default:
+      break;
   }
   if (isWaveInstrument(ins)) {
     columns.push_back({"WAV",&ins->std.waveMacro,0,MAX(0,waveCount-1),16,"WHICH WAVE"});
@@ -613,6 +687,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   const int firstRow=arcFirstRowShown(arcMacroRow,macroMostSteps);
 
   const int macroWidth=(sideStripX-macroX)/(int)columns.size();
+  const int loopMarkX=MIN(5*cell+2,(macroWidth-1)*cell); // behind the number, inside the column
   for (int line=0; line<listRows; line++) arcDrawRowNumber(c,line,firstRow+line,4);
   for (size_t i=0; i<columns.size(); i++) {
     const DivInstrumentMacro* macro=columns[i].macro;
@@ -625,7 +700,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
       const bool selected=((int)i==arcMacroColumn && row==arcMacroRow);
       const String shown=filled?macroStepText(columns[i],macro->val[row]):(hasSteps(macro)?"--":"AUTO");
       c.value(x,y,shown.c_str(),filled?arcColors.text:arcColors.dim,selected);
-      if (filled && row==macro->loop) c.text(x+5*cell+2,y,"@",arcColors.green);
+      if (filled && row==macro->loop) c.text(x+loopMarkX,y,"@",arcColors.green);
     }
   }
 
@@ -663,8 +738,8 @@ void FurnaceGUI::arcTapMacro() {
 
   if (row>=macro->len) {
     // a new volume macro starts at full volume: at 0 there's nothing to hear
-    const MacroColumn volume=macroColumns(arcInstrument(),(int)e->song.wave.size())[0];
-    const int first=(macro==volume.macro)?volume.max:0;
+    const DivInstrument* ins=arcInstrument();
+    const int first=(macro==&ins->std.volMacro)?loudestVolume(ins):0;
     e->lockEngine([macro,row,first]() {
       const int last=(macro->len>0)?macro->val[macro->len-1]:first;
       for (int i=macro->len; i<=row; i++) macro->val[i]=last;
@@ -705,61 +780,4 @@ void FurnaceGUI::arcCutMacro() {
     if (macro->rel>=row) macro->rel=macroNone;
   });
   arcInstrumentChanged();
-}
-
-// --- PROJECT ----------------------------------------------------------------------
-
-// The song's name, speed and size.
-std::vector<ArcField> FurnaceGUI::arcProjectFields() {
-  std::vector<ArcField> fields;
-  DivSubSong* sub=e->curSubSong;
-  int y=5; // in the middle, with SPEED 2 or without
-
-  const auto addName=[&](const char* label, String& text) {
-    fields.push_back(arcNameField(label,1,13,y,text));
-    y+=2;
-  };
-  const auto addNumber=[&](const char* label, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
-    fields.push_back(arcNumberField(label,1,13,y,fmt::sprintf("%d",value),value,min,max,bigStep,hint,[this,set](int changed) {
-      e->lockEngine([set,changed]() {
-        set(changed);
-      });
-      recalcTimestamps=true;
-    }));
-    y+=2;
-  };
-
-  addName("SONG",e->song.name);
-  addName("AUTHOR",e->song.author);
-  y+=2;
-  for (int i=0; i<MIN(2,(int)sub->speeds.len); i++) {
-    addNumber(i==0?"SPEED":"SPEED 2",sub->speeds.val[i],1,255,4,"TICKS PER ROW: LOWER IS FASTER",[sub,i](int value) {
-      sub->speeds.val[i]=value;
-    });
-  }
-  addNumber("SWING",sub->speeds.len>1?1:0,0,1,1,"1: EVERY OTHER ROW USES SPEED 2",[sub](int value) {
-    if (value==1 && sub->speeds.len<2) sub->speeds.val[1]=sub->speeds.val[0];
-    sub->speeds.len=value+1;
-  });
-  addNumber("TEMPO N",sub->virtualTempoN,1,255,10,"FINE TEMPO: LOWER IS SLOWER",[sub](int value) {
-    sub->virtualTempoN=value;
-  });
-  addNumber("TEMPO D",sub->virtualTempoD,1,255,10,"FINE TEMPO: N DIVIDED BY D",[sub](int value) {
-    sub->virtualTempoD=value;
-  });
-  y+=2;
-  addNumber("ROWS",sub->patLen,1,DIV_MAX_PATTERNS,16,"ROWS IN EVERY PATTERN",[sub](int value) {
-    sub->patLen=value;
-  });
-  addNumber("BEAT",sub->hilightA,1,64,4,"ROWS IN A BEAT",[sub](int value) {
-    sub->hilightA=value;
-  });
-  return fields;
-}
-
-// Nothing but its fields.
-void FurnaceGUI::drawArcProject(const ArcCanvas& c) {
-  std::vector<ArcField> fields=arcProjectFields();
-  drawArcTitle(c,"PROJECT","","");
-  drawArcFields(c,fields);
 }

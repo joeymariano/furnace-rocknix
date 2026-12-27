@@ -372,7 +372,7 @@ void FurnaceGUI::arcTapFiles() {
     case FILE_OPEN: arcOpenSong(); break;
     case FILE_SAVE: arcSaveSong(); break;
     case FILE_RENAME: arcStartRename(); break;
-    case FILE_NEW: arcNewSong(); break;
+    case FILE_NEW: arcOpenChipMenu(ARC_CHIPS_NEW_SONG); break; // which console?
     case FILE_WAV: arcExportWav(); break;
     case FILE_VGM: arcExportVGM(); break;
     case FILE_BACKUPS: arcShowFiles(ARC_FILES_BACKUPS); break;
@@ -502,14 +502,16 @@ void FurnaceGUI::arcFinishRename() {
   arcSay(newPath==oldPath?"NAME NOT CHANGED":"RENAMED");
 }
 
-// An empty Genesis song.
-void FurnaceGUI::arcNewSong() {
-  e->createNewFromDefaults();
+// An empty song for the console chosen in the menu (arcProject.cpp).
+void FurnaceGUI::arcNewSong(const FurnaceGUISysDef& console) {
+  arcOpenChipMenu(ARC_CHIPS_NONE);
+  arcBeforeChipChange();
+  e->createNew(console.definition.c_str(),"",false);
   load(""); // without a file, this only resets the editor
   warnQuit=false; // it also repeats the last song's warning
   arcSongRow=0;
   arcListFiles();
-  arcSay("NEW SONG");
+  arcSay("NEW SONG: "+console.name);
 }
 
 // The song it came from isn't touched: saving asks for a new name.

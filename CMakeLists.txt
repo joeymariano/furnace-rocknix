@@ -1121,6 +1121,7 @@ src/gui/editing.cpp
 src/gui/editControls.cpp
 src/gui/arcTracker.cpp
 src/gui/arcPages.cpp
+src/gui/arcProject.cpp
 src/gui/arcFiles.cpp
 src/gui/arcMenus.cpp
 src/gui/arcOther.cpp
