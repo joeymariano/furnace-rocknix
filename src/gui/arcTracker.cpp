@@ -134,11 +134,13 @@ FurnaceGUITexture* FurnaceGUI::arcFontTexture() {
   const int width=fontTexCols*cell, height=fontTexRows*cell;
   arcFontTex=rend->createTexture(false,width,height,false,GUI_TEXFORMAT_ABGR32);
   if (arcFontTex==NULL) return NULL;
+  // white, and see-through where there is no dot: text gets its color when it is drawn
   std::vector<unsigned int> pixels(width*height,0x00ffffff);
   for (int glyph=0; glyph<ARC_FONT_COUNT; glyph++) {
     const int left=(glyph%fontTexCols)*cell, top=(glyph/fontTexCols)*cell;
     for (int y=0; y<cell; y++) {
       for (int x=0; x<cell; x++) {
+        // a byte per row of a character, the leftmost dot in the highest bit
         if (arcFont[glyph][y]&(0x80>>x)) pixels[(top+y)*width+left+x]=0xffffffff;
       }
     }
@@ -172,7 +174,16 @@ void FurnaceGUI::drawArcTracker() {
   ImGui::SetNextWindowSize(ImVec2(canvasW,canvasH));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0.0f,0.0f));
   ImGui::PushStyleColor(ImGuiCol_WindowBg,arcColors.back);
-  if (ImGui::Begin("ArcTracker",NULL,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoNav|ImGuiWindowFlags_NoDocking|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBringToFrontOnFocus)) {
+  // one window as large as the screen, with nothing of its own on it
+  const ImGuiWindowFlags flags=
+    ImGuiWindowFlags_NoDecoration|
+    ImGuiWindowFlags_NoMove|
+    ImGuiWindowFlags_NoNav|
+    ImGuiWindowFlags_NoDocking|
+    ImGuiWindowFlags_NoSavedSettings|
+    ImGuiWindowFlags_NoBringToFrontOnFocus;
+  if (ImGui::Begin("ArcTracker",NULL,flags)) {
+    // as large as fits in whole steps, so the pixels stay sharp, and in the middle
     ArcCanvas c;
     c.dl=ImGui::GetWindowDrawList();
     c.font=rend->getTextureID(fontTex);
@@ -180,6 +191,8 @@ void FurnaceGUI::drawArcTracker() {
     c.scale=MAX(1.0f,floorf(MIN((float)canvasW/(gridCols*cell),(float)canvasH/(gridRows*cell))));
     c.origin=ImVec2(floorf((canvasW-gridCols*cell*c.scale)*0.5f),floorf((canvasH-gridRows*cell*c.scale)*0.5f));
 
+    // the page, what's always there, and a menu over both. Furnace's own actions, such
+    // as undo, go by which of its windows is in front
     const ArcPageSpec& page=arcPageSpec(arcPage);
     curWindow=page.window;
     (this->*page.draw)(c);
@@ -205,7 +218,9 @@ void FurnaceGUI::drawArcHint(const ArcCanvas& c, const String& pageHint) {
   if (drawArcBackup(c)) return;
   const bool showMessage=(arcMessage!="" && !SDL_TICKS_PASSED(SDL_GetTicks(),arcMessageUntil));
   const String blockHint=(arcPage==ARC_PAGE_SONG)?"B: COPY  HOLD A, TAP START: TAKE OUT":"B: COPY   A: CUT   C: CANCEL";
-  const String hint=showMessage?arcMessage:(arcBlock?blockHint:pageHint);
+  String hint=pageHint;
+  if (arcBlock) hint=blockHint;
+  if (showMessage) hint=arcMessage;
   c.box(0,hintY*cell+4,gridCols*cell,12,arcColors.purple);
   c.text(cell,hintY*cell+6,hint.substr(0,gridCols-2).c_str(),arcColors.back);
 }
@@ -269,10 +284,12 @@ void FurnaceGUI::drawArcSideStrip(const ArcCanvas& c) {
   c.box(x,12,(gridCols-sideStripX)*cell,hintY*cell+4-12,arcColors.panel);
   c.text(x+4,2,playing?">PLAY":" STOP",playing?arcColors.green:arcColors.dim);
 
+  // how fast, in beats per minute
   const DivSubSong* sub=e->curSubSong;
   const int bpm=(int)(calcBPM(sub->speeds,sub->hz,sub->virtualTempoN,sub->virtualTempoD)+0.5f);
   c.text(x+4,2*cell,fmt::sprintf("T%d",bpm).c_str(),arcColors.text);
 
+  // the note that every channel plays right now
   const int channels=MIN(e->getTotalChannelCount(),18);
   for (int i=0; i<channels; i++) {
     const int y=(listTop+i)*cell;
@@ -287,6 +304,7 @@ void FurnaceGUI::drawArcSideStrip(const ArcCanvas& c) {
     c.text(x+21,y,sounding?noteName(state->note):"---",sounding?arcColors.green:arcColors.shade);
   }
 
+  // the map of all screens, a letter each: C + D-pad moves on it
   for (int page=0; page<ARC_PAGE_COUNT; page++) {
     const ArcPageSpec& i=arcPageSpec(page);
     c.value(x+5+i.column*(cell+2),24*cell+4+i.row*(cell+2),i.letter,arcColors.dim,page==arcPage);
@@ -305,17 +323,20 @@ void FurnaceGUI::drawArcSong(const ArcCanvas& c) {
   drawArcTitle(c,"SONG",arcHexOr(arcSongRow,""),e->song.name);
 
   for (int i=0; i<shown; i++) {
+    // every other channel is shaded, to tell the columns apart
     const int x=(songChannelsX+i*songChannelWidth)*cell+4;
     if (i%2==0) c.box(x-3,listTop*cell-4,songChannelWidth*cell-1,listRows*cell+4,arcColors.shade);
     c.text(x,2*cell,arcChannelLabel(firstChannel+i).c_str(),
       e->isChannelMuted(firstChannel+i)?arcColors.red:arcColors.cyan);
   }
 
+  // the pattern numbers
   for (int line=0; line<listRows; line++) {
     const int row=firstRow+line;
     const int y=(listTop+line)*cell;
     if (row>=DIV_MAX_PATTERNS) break;
     arcDrawRowNumber(c,line,row,4);
+    // where the song is now
     if (e->isPlaying() && row==playOrder) c.playhead(songChannelsX*cell-2,y);
     for (int i=0; i<shown; i++) {
       const int chan=firstChannel+i;
@@ -340,6 +361,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
   const int chan=cursor.xCoarse;
   const int patIndex=e->curOrders->ord[chan][curOrder];
   DivPattern* pat=e->curPat[chan].getPattern(patIndex,false);
+  // a channel can have more effects than fit: they scroll with the cursor
   const int effects=e->curPat[chan].effectCols;
   const int cursorEffect=(cursor.xFine-DIV_PAT_FX(0))/2;
   const int firstEffect=MAX(0,cursorEffect-(phraseEffectsShown-1));
@@ -347,6 +369,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
 
   drawArcTitle(c,"PHRASE",arcHexOr(patIndex,""),e->getChannelName(chan));
 
+  // headings, and shades behind every other column
   const int stripTop=listTop*cell-4, stripHeight=listRows*cell+4;
   c.text(phraseNoteX*cell,2*cell,"NOTE",arcColors.dim);
   c.text(phraseInsX*cell,2*cell,"IN",arcColors.dim);
@@ -358,6 +381,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
     if (i%2==0) c.box(x-3,stripTop,4*cell+5,stripHeight,arcColors.shade);
   }
 
+  // the same pattern can be in the song several times: this counts for all of them
   const bool playingHere=e->isPlaying() && e->curOrders->ord[chan][playOrder]==patIndex;
   for (int line=0; line<listRows && firstRow+line<sub->patLen; line++) {
     const int row=firstRow+line;
@@ -368,6 +392,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
     arcDrawRowNumber(c,line,row,sub->hilightA);
     if (playingHere && row==oldRow) c.playhead(phraseNoteX*cell-6,y);
 
+    // marked with A + B: a block of color behind it
     const auto blockBehind=[&](int column, int x, int width) {
       if (arcInBlock(column,row)) c.box(x-1,y-1,width,cell,arcColors.block);
     };
@@ -375,15 +400,19 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
     blockBehind(DIV_PAT_INS,phraseInsX*cell,2*cell+2);
     blockBehind(DIV_PAT_VOL,phraseVolX*cell,2*cell+2);
 
+    // empty ones are dim
     const int note=data[DIV_PAT_NOTE];
-    c.value(phraseNoteX*cell,y,note<0?"---":noteName(note),
-      note<0?arcColors.dim:(note<arcNoteCount?arcColors.text:arcColors.red),selected==DIV_PAT_NOTE);
+    ImU32 noteColor=arcColors.text;
+    if (note<0) noteColor=arcColors.dim;
+    if (note>=arcNoteCount) noteColor=arcColors.red; // OFF and the like
+    c.value(phraseNoteX*cell,y,note<0?"---":noteName(note),noteColor,selected==DIV_PAT_NOTE);
     c.value(phraseInsX*cell,y,arcHexOr(data[DIV_PAT_INS],"--").c_str(),
       data[DIV_PAT_INS]<0?arcColors.dim:arcColors.cyan,selected==DIV_PAT_INS);
     c.value(phraseVolX*cell,y,arcHexOr(data[DIV_PAT_VOL],"--").c_str(),
       data[DIV_PAT_VOL]<0?arcColors.dim:arcColors.green,selected==DIV_PAT_VOL);
     for (int i=0; i<phraseEffectsShown && firstEffect+i<effects; i++) {
       const int x=(phraseEffectX+i*phraseEffectWidth)*cell;
+      // an effect is two numbers: which one, and how much
       const int fx=DIV_PAT_FX(firstEffect+i), fxVal=DIV_PAT_FXVAL(firstEffect+i);
       blockBehind(fx,x,2*cell+2);
       blockBehind(fxVal,x+2*cell+2,2*cell+2);
@@ -403,6 +432,7 @@ String FurnaceGUI::arcPhraseHint(const short* row) {
     // B still down here means the note was just cut
     return gamepadHeld[ARC_B]?"TAP C AGAIN: NOTE OFF":"B: NOTE";
   }
+  // the name of the instrument; without a number here, of the one B would put in
   if (column==DIV_PAT_INS) {
     const int ins=row[column]<0?curIns:row[column];
     if (ins<0 || ins>=(int)e->song.ins.size()) return "INSTRUMENT";
@@ -411,6 +441,7 @@ String FurnaceGUI::arcPhraseHint(const short* row) {
   if (column==DIV_PAT_VOL) {
     return fmt::sprintf("VOLUME 00-%.2X",e->getMaxVolumeChan(cursor.xCoarse));
   }
+  // on an effect or its value: what the effect does
   const int effect=row[DIV_PAT_IS_EFFECT(column)?column:(column-1)];
   if (effect<0) return "EFFECT";
   return arcUpperCase(e->getEffectDesc(effect,cursor.xCoarse,true));
@@ -453,10 +484,13 @@ void FurnaceGUI::arcMove(int x, int y) {
   switch (arcPage) {
     case ARC_PAGE_SONG:
       cursor.xCoarse=arcClamp(cursor.xCoarse+x,e->getTotalChannelCount()-1);
+      // one row past the end is allowed, for making the song longer; a block has to stay
+      // inside the song
       arcSongRow=arcClamp(arcSongRow+y,e->curSubSong->ordersLen-(arcBlock?1:0));
       break;
     case ARC_PAGE_PHRASE: {
       const int patLen=e->curSubSong->patLen;
+      // note, instrument and volume are 0 to 2, then two columns per effect
       cursor.xFine=arcClamp(cursor.xFine+x,2+e->curPat[cursor.xCoarse].effectCols*2);
       cursor.y=arcBlock?arcClamp(cursor.y+y,patLen-1):((cursor.y+y+patLen)%patLen);
       break;
@@ -489,6 +523,7 @@ void FurnaceGUI::arcFlip(int x, int y) {
   arcTapAt=0;
   arcClearMessage();
   switch (arcPage) {
+    // screens about one thing: the previous or next instrument, sample or wave
     case ARC_PAGE_INSTR:
       setCurIns(arcClamp(curIns+x+y,(int)e->song.ins.size()-1));
       return;
@@ -496,11 +531,12 @@ void FurnaceGUI::arcFlip(int x, int y) {
       if (x!=0) setCurIns(arcClamp(curIns+x,(int)e->song.ins.size()-1));
       arcMoveMacro(0,y*pageRows);
       return;
+    // lists: a page up or down
     case ARC_PAGE_FILES:
       arcMoveFiles(y*pageRows);
       return;
     case ARC_PAGE_HELP:
-      arcHelpButtons=(x!=0)?!arcHelpButtons:arcHelpButtons;
+      if (x!=0) arcHelpButtons=!arcHelpButtons; // its other half
       arcMoveHelp(y*pageRows);
       return;
     case ARC_PAGE_SAMPLE:
@@ -515,8 +551,10 @@ void FurnaceGUI::arcFlip(int x, int y) {
     default:
       return;
   }
+  // SONG and PHRASE: the channel next to it. That one may have fewer effects
   cursor.xCoarse=arcClamp(cursor.xCoarse+x,e->getTotalChannelCount()-1);
   cursor.xFine=MIN(cursor.xFine,2+e->curPat[cursor.xCoarse].effectCols*2);
+  // up and down: a page of SONG, or the phrase before or after this one
   if (arcPage==ARC_PAGE_SONG) {
     arcSongRow=arcClamp(arcSongRow+y*pageRows,e->curSubSong->ordersLen);
   } else {
@@ -529,6 +567,7 @@ void FurnaceGUI::arcFlip(int x, int y) {
 // number to that pattern, from a note to its instrument.
 void FurnaceGUI::arcChangePage(int x, int y) {
   arcTapAt=0;
+  // the screen that lies in that direction, if there is one
   const ArcPageSpec& from=arcPageSpec(arcPage);
   const ArcPageSpec* to=NULL;
   for (int i=0; i<ARC_PAGE_COUNT; i++) {
@@ -538,6 +577,7 @@ void FurnaceGUI::arcChangePage(int x, int y) {
   if (to==NULL) return;
   arcClearMessage();
 
+  // take along where the cursor was
   if (arcPage==ARC_PAGE_SONG && to->page==ARC_PAGE_PHRASE) {
     curOrder=arcClamp(arcSongRow,e->curSubSong->ordersLen-1);
   } else if (arcPage==ARC_PAGE_PHRASE && to->page==ARC_PAGE_SONG) {
@@ -546,6 +586,7 @@ void FurnaceGUI::arcChangePage(int x, int y) {
     const int ins=arcRow()[DIV_PAT_INS];
     if (ins>=0 && ins<(int)e->song.ins.size()) setCurIns(ins);
   }
+  // some screens have something to do when they close or open
   if (arcPage==ARC_PAGE_OPTIONS) arcSaveOptions();
   if (to->page==ARC_PAGE_FILES) arcShowFiles(ARC_FILES_SONGS);
   if (to->page==ARC_PAGE_HELP) arcFindHelp();
@@ -591,16 +632,20 @@ void FurnaceGUI::arcCopy(bool cut) {
   const ArcRect marked=arcMarked();
   arcTapAt=0;
   if (arcPage==ARC_PAGE_SONG) {
+    // the empty row past the end has nothing to copy
     if (marked.bottom<e->curSubSong->ordersLen) {
       arcSongClip.clear();
       for (int row=marked.top; row<=marked.bottom; row++) {
         std::vector<unsigned char> line;
-        for (int chan=marked.left; chan<=marked.right; chan++) line.push_back(e->curOrders->ord[chan][row]);
+        for (int chan=marked.left; chan<=marked.right; chan++) {
+          line.push_back(e->curOrders->ord[chan][row]);
+        }
         arcSongClip.push_back(line);
       }
       arcSay("COPIED");
     }
   } else if (arcPage==ARC_PAGE_PHRASE) {
+    // mark the same part the way Furnace does, and let it copy
     const int chan=cursor.xCoarse;
     selStart=SelectionPoint(chan,marked.left,marked.top,curOrder);
     selEnd=SelectionPoint(chan,marked.right,marked.bottom,curOrder);
@@ -619,14 +664,14 @@ void FurnaceGUI::arcPaste() {
       arcSay("NO ROW HERE YET. B: ADD ONE");
       return;
     }
+    // from the cursor right and down; what would end up outside the song is left out
     prepareUndo(GUI_UNDO_CHANGE_ORDER);
     e->lockSave([this]() {
       for (size_t i=0; i<arcSongClip.size(); i++) {
         for (size_t j=0; j<arcSongClip[i].size(); j++) {
           const int row=arcSongRow+i, chan=cursor.xCoarse+j;
-          if (row<e->curSubSong->ordersLen && chan<e->getTotalChannelCount()) {
-            e->curOrders->ord[chan][row]=arcSongClip[i][j];
-          }
+          if (row>=e->curSubSong->ordersLen || chan>=e->getTotalChannelCount()) continue;
+          e->curOrders->ord[chan][row]=arcSongClip[i][j];
         }
       }
     });
@@ -652,6 +697,7 @@ void FurnaceGUI::arcTakeOutOfSong() {
     arcSay("STOP FIRST");
     return;
   }
+  // what goes: whole rows only if every channel is marked
   const ArcRect marked=arcMarked();
   const int channels=e->getTotalChannelCount();
   const int length=e->curSubSong->ordersLen;
@@ -662,9 +708,11 @@ void FurnaceGUI::arcTakeOutOfSong() {
     arcSay("A SONG NEEDS AT LEAST ONE ROW");
     return;
   }
+  // find the patterns for the end first: if there are not enough, nothing changes
   std::vector<int> empty(channels,0);
   if (!wholeRows && !arcFindEmptyPatterns(marked.left,marked.right,empty)) return;
 
+  // move up what is below
   prepareUndo(GUI_UNDO_CHANGE_ORDER);
   e->lockSave([&]() {
     for (int chan=marked.left; chan<=marked.right; chan++) {
@@ -675,6 +723,7 @@ void FurnaceGUI::arcTakeOutOfSong() {
     }
     if (wholeRows) e->curSubSong->ordersLen-=removed;
   });
+  // the place that was going to play may be gone
   e->setOrder(MIN(e->getOrder(),e->curSubSong->ordersLen-1));
   makeUndo(GUI_UNDO_CHANGE_ORDER);
   recalcTimestamps=true;
@@ -695,6 +744,7 @@ void FurnaceGUI::arcInsertInSong() {
     arcSay("COPY FIRST: HOLD B, TAP A");
     return;
   }
+  // where it goes, and whether there is room
   const int channels=e->getTotalChannelCount();
   const int added=arcSongClip.size();
   const int left=cursor.xCoarse, right=left+(int)arcSongClip[0].size()-1;
@@ -704,6 +754,8 @@ void FurnaceGUI::arcInsertInSong() {
     arcSay("NO ROOM");
     return;
   }
+  // the other channels need patterns for the end: if there are not enough, nothing
+  // changes
   std::vector<int> empty(channels,0);
   if (!arcFindEmptyPatterns(0,left-1,empty)) return;
   if (!arcFindEmptyPatterns(right+1,channels-1,empty)) return;
@@ -712,10 +764,13 @@ void FurnaceGUI::arcInsertInSong() {
   e->lockSave([&]() {
     for (int chan=0; chan<channels; chan++) {
       unsigned char* numbers=e->curOrders->ord[chan];
+      // a channel beside it: only longer
       if (chan<left || chan>right) {
         for (int row=oldLength; row<length; row++) numbers[row]=empty[chan];
         continue;
       }
+      // move down what is below, from the end up so nothing is overwritten, then fill
+      // the gap
       for (int row=length-1; row>=top+added; row--) numbers[row]=numbers[row-added];
       for (int i=0; i<added; i++) numbers[top+i]=arcSongClip[i][chan-left];
     }
@@ -764,8 +819,11 @@ void FurnaceGUI::arcPlayNote(int ins, int note) {
 // SAMPLE and WAVE: the raw sound, without an instrument
 void FurnaceGUI::arcPlaySample() {
   if (curSample<0 || curSample>=(int)e->song.sample.size()) return;
+  // only the marked part, if there is one; -1 is all of it
   const bool marked=(sampleSelStart>=0 && sampleSelEnd>sampleSelStart);
-  e->previewSample(curSample,-1,marked?sampleSelStart:-1,marked?sampleSelEnd:-1);
+  const int start=marked?sampleSelStart:-1;
+  const int end=marked?sampleSelEnd:-1;
+  e->previewSample(curSample,-1,start,end);
   arcSamplePlaying=true;
 }
 
@@ -826,6 +884,7 @@ void FurnaceGUI::arcChange(int small, int big) {
   arcTapAt=0;
   switch (arcPage) {
     case ARC_PAGE_SONG:
+      // up and down change the first of the two digits
       if (arcSongRow<e->curSubSong->ordersLen) {
         const int now=e->curOrders->ord[cursor.xCoarse][arcSongRow];
         arcSetOrder(arcClamp(now+small+big*16,DIV_MAX_PATTERNS-1));
@@ -872,6 +931,7 @@ void FurnaceGUI::arcCut() {
   arcTapAt=0;
   arcStopNote();
   switch (arcPage) {
+    // screens with a way of their own
     case ARC_PAGE_SONG: arcEmptyPattern(); return;
     case ARC_PAGE_MACRO: arcCutMacro(); return;
     case ARC_PAGE_GROOVE: arcCutGroove(); return;
@@ -879,6 +939,7 @@ void FurnaceGUI::arcCut() {
     case ARC_PAGE_PHRASE: break;
     default: return;
   }
+  // PHRASE: what is under the cursor
   arcSelectCursor();
   if (cursor.xFine==DIV_PAT_NOTE && arcRow()[DIV_PAT_NOTE]<0) {
     arcWriteCell(DIV_NOTE_OFF);
@@ -938,6 +999,7 @@ void FurnaceGUI::arcEmptyPattern() {
 void FurnaceGUI::arcTapSong() {
   const bool doubleTap=arcIsDoubleTap();
 
+  // past the end
   if (arcSongRow>=e->curSubSong->ordersLen) {
     prepareUndo(GUI_UNDO_CHANGE_ORDER);
     e->addOrder(e->curSubSong->ordersLen-1,true,true);
@@ -951,6 +1013,8 @@ void FurnaceGUI::arcTapSong() {
     return;
   }
 
+  // twice: a pattern of its own for this place. After a new row it stays empty, else
+  // it starts as a copy
   const int copy=arcUnusedPattern(cursor.xCoarse);
   if (copy<0) return;
   if (!arcTapMadeRow) {
@@ -993,6 +1057,7 @@ void FurnaceGUI::arcRemember() {
   if (value<0) return;
 
   if (column==DIV_PAT_NOTE) {
+    // OFF and the like are not notes
     if (value<arcNoteCount) arcLastNote=value;
   } else if (column==DIV_PAT_INS) {
     if (value<(int)e->song.ins.size()) curIns=value;

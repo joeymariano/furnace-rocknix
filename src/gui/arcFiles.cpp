@@ -144,6 +144,8 @@ void FurnaceGUI::arcListFiles() {
   if (dir!=NULL) {
     while (struct dirent* next=readdir(dir)) {
       const String name=next->d_name;
+      // no hidden files. Backups are one flat list, and only those with a time in their
+      // name can be sorted
       if (name[0]=='.') continue;
       const bool wanted=endsWithOneOf(name,fileKinds[arcFileKind].endings);
       if (dirExists((folder+name).c_str())) {
@@ -156,6 +158,7 @@ void FurnaceGUI::arcListFiles() {
   }
 #endif
 
+  // backups end with when they were made, so the newest comes first
   const auto byName=[](const String& a, const String& b) {
     return arcUpperCase(a)<arcUpperCase(b);
   };
@@ -169,6 +172,7 @@ void FurnaceGUI::arcListFiles() {
     std::sort(files.begin(),files.end(),byName);
   }
 
+  // the way up, folders, files
   arcFiles.clear();
   if (folder!="/" && !isBackups) arcFiles.push_back("../");
   arcFiles.insert(arcFiles.end(),folders.begin(),folders.end());
@@ -230,34 +234,44 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
   if (!arcFilesAreSounds()) {
     drawArcTitle(c,fileKinds[arcFileKind].title,modified?"*":"",openSong.empty()?"NOT SAVED YET":openSong);
   } else {
-    const int over=(arcFileKind==ARC_FILES_INSTRUMENTS)?curIns:(arcFileKind==ARC_FILES_WAVES?curWave:curSample);
+    // which one the file will replace
+    int over=curSample;
+    if (arcFileKind==ARC_FILES_INSTRUMENTS) over=curIns;
+    if (arcFileKind==ARC_FILES_WAVES) over=curWave;
     drawArcTitle(c,fileKinds[arcFileKind].title,"",arcFileReplaces?("OPEN OVER "+arcHexOr(over,"")):"ADD ONE");
   }
+  // the end of a long path says more than its start
   c.text(cell,2*cell,folder.size()>32?folder.substr(folder.size()-32).c_str():folder.c_str(),arcColors.dim);
 
+  // the list
   const int firstRow=arcFirstRowShown(arcFileRow,arcFileRowCount());
   for (int line=0; line<listRows && firstRow+line<arcFileRowCount(); line++) {
     const int row=firstRow+line, y=(listTop+line)*cell;
     const bool selected=(row==arcFileRow);
     if (row<(int)arcFiles.size() && !(selected && arcRenaming)) {
       const String& name=arcFiles[row];
-      const bool isOpen=(folder+name==inUse);
-      c.value(2*cell,y,arcFileLabel(name).c_str(),
-        isFolder(name)?arcColors.purple:(isOpen?arcColors.green:arcColors.text),selected);
+      ImU32 color=arcColors.text;
+      if (folder+name==inUse) color=arcColors.green; // the one that's open
+      if (isFolder(name)) color=arcColors.purple;
+      c.value(2*cell,y,arcFileLabel(name).c_str(),color,selected);
       continue;
     }
     // a name that's typed letter by letter
     const bool isRename=(row<(int)arcFiles.size());
     const String& typed=isRename?arcRename:arcNewName;
     const String placeholder=isRename?"":"(NEW FILE)";
-    c.text(2*cell,y,(typed.empty()?placeholder:typed).c_str(),typed.empty()?arcColors.dim:arcColors.yellow);
+    const String& label=typed.empty()?placeholder:typed;
+    c.text(2*cell,y,label.c_str(),typed.empty()?arcColors.dim:arcColors.yellow);
     if (selected) {
-      const String letter=(arcLetter<(int)typed.size())?typed.substr(arcLetter,1):(placeholder!="" && typed.empty()?"(":" ");
+      // the letter being changed is marked; past the end it's a space
+      const String letter=(arcLetter<(int)label.size())?label.substr(arcLetter,1):" ";
       c.value((2+arcLetter)*cell,y,letter.c_str(),arcColors.yellow,true);
     }
   }
 
+  // on top of the list
   if (arcFilesMenu) drawArcFilesMenu(c);
+  // the WAV just finished
   if (arcExported!="" && !e->isExporting()) {
     e->finishAudioFile();
     const bool whole=(curProgress>0.95f); // the last progress seen, or where Abort was pressed
@@ -324,6 +338,7 @@ String FurnaceGUI::arcFileQuestion() {
   if (arcFileKind==ARC_FILES_SONGS) {
     switch (arcFilesAction) {
       case FILE_SAVE: {
+        // saving over its own file is what saving is for
         const bool ownFile=!arcOnNewFile() && arcFilePath()==curFileName;
         return (fileExists(arcFilePath().c_str())==1 && !ownFile)?"REPLACE THAT SONG? B: SURE":"";
       }
@@ -331,12 +346,14 @@ String FurnaceGUI::arcFileQuestion() {
         return fileExists(arcExportPath(".wav").c_str())==1?"REPLACE THE LAST WAV? B: SURE":"";
       case FILE_VGM:
         return fileExists(arcExportPath(".vgm").c_str())==1?"REPLACE THE LAST VGM? B: SURE":"";
+      // these lose nothing
       case FILE_RENAME:
       case FILE_BACKUPS:
       case FILE_CLOSE:
         return "";
     }
   }
+  // everything else brings another song in its place
   return modified?"LOSE UNSAVED CHANGES? B: SURE":"";
 }
 
@@ -349,6 +366,7 @@ bool FurnaceGUI::arcFileSure() {
 // B: does what's chosen in the menu, or opens what the cursor is on.
 void FurnaceGUI::arcTapFiles() {
   const bool onFolder=!arcOnNewFile() && isFolder(arcFiles[arcFileRow]);
+  // the list
   if (!arcFilesMenu) {
     if (arcTypedName()!=NULL) return; // B is held to change letters
     if (onFolder) {
@@ -361,6 +379,7 @@ void FurnaceGUI::arcTapFiles() {
     return;
   }
 
+  // the menu: these need a song under the cursor
   if (onFolder && (arcFilesAction==FILE_OPEN || arcFilesAction==FILE_SAVE || arcFilesAction==FILE_RENAME)) {
     arcSay("THAT'S A FOLDER");
     return;
@@ -475,6 +494,7 @@ void FurnaceGUI::arcStartRename() {
 
 // Renames the file, unless the name is empty or taken.
 void FurnaceGUI::arcFinishRename() {
+  // it keeps its ending, such as .fur
   const String oldPath=arcFilePath();
   const String newName=arcRename+oldPath.substr(oldPath.rfind('.'));
   const String newPath=arcFilesFolder()+newName;
@@ -491,9 +511,11 @@ void FurnaceGUI::arcFinishRename() {
       arcSay("COULD NOT RENAME IT");
       return;
     }
+    // the open song goes on being saved to the same file
     if (curFileName==oldPath) curFileName=newPath;
     arcRunAfterSave();
   }
+  // the list is sorted anew: put the cursor back on it
   arcListFiles();
   for (size_t i=0; i<arcFiles.size(); i++) {
     if (arcFiles[i]==newName) arcFileRow=i;
@@ -551,6 +573,7 @@ void FurnaceGUI::arcExportVGM() {
     arcSay("COULD NOT MAKE A VGM");
     return;
   }
+  // it only counts as written if closing the file worked too: a full card shows up there
   FILE* f=ps_fopen(path.c_str(),"wb");
   bool written=false;
   if (f!=NULL) {

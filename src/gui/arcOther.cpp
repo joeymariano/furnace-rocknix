@@ -42,6 +42,7 @@ const OtherView* FurnaceGUI::arcOtherView(int which) {
   return (which>=0 && which<count)?&views[which]:NULL;
 }
 
+// Shows one of them, from the top.
 void FurnaceGUI::arcOpenOther(int which) {
   arcOther=which;
   arcOtherRow=0;
@@ -85,7 +86,9 @@ void FurnaceGUI::drawArcLines(const ArcCanvas& c, const std::vector<String>& lin
   for (int i=0; i<otherRows && arcOtherRow+i<(int)lines.size(); i++) {
     const String& line=lines[arcOtherRow+i];
     const bool isHeading=(!line.empty() && line[0]=='#');
-    c.text(pageX*cell,(otherTop+i)*cell,line.c_str()+(isHeading?1:0),isHeading?arcColors.cyan:arcColors.text);
+    // its # only marks it as a heading, and isn't shown
+    const char* shown=line.c_str()+(isHeading?1:0);
+    c.text(pageX*cell,(otherTop+i)*cell,shown,isHeading?arcColors.cyan:arcColors.text);
   }
 }
 
@@ -102,7 +105,8 @@ void FurnaceGUI::drawArcLevels(const ArcCanvas& c) {
   const int channels=MIN(e->getTotalChannelCount(),otherRows-3);
   for (int i=0; i<channels; i++) {
     const bool muted=e->isChannelMuted(i);
-    drawBar(c,otherTop+i,String(e->getChannelShortName(i)).substr(0,3),chanOscVol[i],muted?arcColors.red:arcColors.green);
+    const String name=String(e->getChannelShortName(i)).substr(0,3);
+    drawBar(c,otherTop+i,name,chanOscVol[i],muted?arcColors.red:arcColors.green);
   }
 
   // what comes out, from the last moments of sound; red: too loud, it's cut off
@@ -121,11 +125,13 @@ void FurnaceGUI::drawArcLevels(const ArcCanvas& c) {
 // line.
 void FurnaceGUI::drawArcRegisters(const ArcCanvas& c) {
   std::vector<String> lines;
+  // one chip after the other
   for (int i=0; i<e->song.systemLen; i++) {
     if (i>0) lines.push_back("");
     lines.push_back("#"+arcUpperCase(e->getSystemName(e->song.system[i])).substr(0,pageWidth));
     int size=0, depth=8;
     const unsigned char* bytes=e->getRegisterPool(i,size,depth);
+    // not every chip lets Furnace see them
     if (bytes==NULL || depth>16) {
       lines.push_back("NOTHING TO SEE");
       continue;
@@ -146,11 +152,15 @@ void FurnaceGUI::drawArcRegisters(const ArcCanvas& c) {
 // How much room the samples take, for chips that have their own memory.
 void FurnaceGUI::drawArcMemory(const ArcCanvas& c) {
   int row=otherTop;
+
+  // all samples together
   size_t total=0;
   for (DivSample* i: e->song.sample) total+=i->getCurBufLen();
-  c.text(pageX*cell,row*cell,fmt::sprintf("%d SAMPLES, %dK",(int)e->song.sample.size(),(int)((total+1023)/1024)).c_str(),arcColors.text);
+  const int samples=(int)e->song.sample.size(), totalSize=(int)((total+1023)/1024); // in K, rounded up
+  c.text(pageX*cell,row*cell,fmt::sprintf("%d SAMPLES, %dK",samples,totalSize).c_str(),arcColors.text);
   row+=2;
 
+  // each chip can have several memories, or none: its name, how full it is, and a bar
   bool hasMemory=false;
   for (int i=0; i<e->song.systemLen; i++) {
     DivDispatch* chip=e->getDispatch(i);
@@ -160,8 +170,10 @@ void FurnaceGUI::drawArcMemory(const ArcCanvas& c) {
       if (memory->capacity==0) continue;
       hasMemory=true;
       const float used=(float)memory->used/memory->capacity;
-      c.text(pageX*cell,row*cell,arcUpperCase(e->getSystemName(e->song.system[i])).substr(0,pageWidth).c_str(),arcColors.cyan);
-      c.text(pageX*cell,(row+1)*cell,(arcUpperCase(memory->name)+fmt::sprintf(": %dK OF %dK",(int)(memory->used/1024),(int)(memory->capacity/1024))).c_str(),arcColors.text);
+      const String chipName=arcUpperCase(e->getSystemName(e->song.system[i])).substr(0,pageWidth);
+      const String room=fmt::sprintf(": %dK OF %dK",(int)(memory->used/1024),(int)(memory->capacity/1024));
+      c.text(pageX*cell,row*cell,chipName.c_str(),arcColors.cyan);
+      c.text(pageX*cell,(row+1)*cell,(arcUpperCase(memory->name)+room).c_str(),arcColors.text);
       drawBar(c,row+2,fmt::sprintf("%d%%",(int)(100.0f*used)),used,used>=1.0f?arcColors.red:arcColors.green);
       row+=4;
     }
@@ -175,6 +187,7 @@ void FurnaceGUI::drawArcMemory(const ArcCanvas& c) {
 
 // How hard the ARC-D has to work, and what's in the song.
 void FurnaceGUI::drawArcStats(const ArcCanvas& c) {
+  // the sound is made in pieces: each has to be done before the last one has played
   const TAAudioDesc& audio=e->getAudioDescGot();
   const float bufferTime=1000.0f*audio.bufsize/MAX(1.0,audio.rate); // ms
   const float load=e->processTime/1000000.0f/MAX(0.001f,bufferTime);
@@ -183,6 +196,7 @@ void FurnaceGUI::drawArcStats(const ArcCanvas& c) {
   drawBar(c,otherTop+1,"TOP",arcWorstLoad,arcWorstLoad>=1.0f?arcColors.red:arcColors.yellow);
   c.text(pageX*cell,(otherTop+2)*cell,"OF THE TIME THE SOUND MAY TAKE",arcColors.dim);
 
+  // a label and a number each; the empty one is a gap
   const std::vector<std::pair<const char*,String>> lines={
     {"FM CHIP",settings.ym2612Core==1?"YMFM":"NUKED"},
     {"BUFFER",fmt::sprintf("%d, %d MS",(int)audio.bufsize,(int)bufferTime)},

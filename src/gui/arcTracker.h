@@ -122,11 +122,28 @@ struct ArcField {
   bool inSong=true; // changing it changes the song
 };
 
+// Where a field goes, in characters: its label, and its value on the same row.
+struct ArcPlace {
+  int labelX, x, y;
+};
+
+// What a number is now, the lowest and highest it can be, and how far B + up/down goes.
+struct ArcRange {
+  int value, min, max, bigStep;
+};
+
+// Gets the new value when a number changes.
+typedef std::function<void(int)> ArcSetter;
+
+// The hint on everything that can be both chosen and heard.
+static const char* const chooseHint="HOLD B: CHOOSE   B: LISTEN";
+
 // The three kinds of fields. A number: "shown" is how it looks on screen, "set" gets
 // the new value. A button: B runs "press". A name: changed letter by letter.
-ArcField arcNumberField(const char* label, int labelX, int x, int y, const String& shown, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set);
+ArcField arcNumberField(const char* label, const ArcPlace& at, const String& shown,
+  const ArcRange& range, const char* hint, const ArcSetter& set);
 ArcField arcButtonField(const char* label, int x, int y, const char* hint, const std::function<void()>& press);
-ArcField arcNameField(const char* label, int labelX, int x, int y, String& text);
+ArcField arcNameField(const char* label, const ArcPlace& at, String& text);
 
 // A menu over a page (arcMenus.cpp): some text, then choices.
 struct ArcMenu {

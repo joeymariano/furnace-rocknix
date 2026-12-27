@@ -3545,6 +3545,8 @@ class FurnaceGUI {
   ArcField arcInstrTypeField(DivInstrument* ins);
   void arcAddSampleInstrumentFields(std::vector<ArcField>& fields, DivInstrument* ins);
   void arcAddGameBoyFields(std::vector<ArcField>& fields, DivInstrument* ins);
+  void arcAddWaveInstrumentField(std::vector<ArcField>& fields, DivInstrument* ins);
+  void arcAddFMFields(std::vector<ArcField>& fields, DivInstrument* ins);
   void drawArcInstr(const ArcCanvas& c);
   void drawArcFMPictures(const ArcCanvas& c, const DivInstrument* ins, int envelopeY);
   void arcDrawInstrumentSample(const ArcCanvas& c, DivInstrument* ins, const ArcField* current);
@@ -3555,7 +3557,7 @@ class FurnaceGUI {
   void arcTapMacro();
   void arcChangeMacro(int small, int big);
   void arcCutMacro();
-  // PROJECT
+
   // --- PROJECT (arcProject.cpp) ---
   std::vector<ArcField> arcProjectFields();
   void arcAddChipFields(std::vector<ArcField>& fields);
@@ -3563,6 +3565,10 @@ class FurnaceGUI {
   String arcChipName(int chip);
   void arcOpenChipMenu(ArcChipMenus which, int chip=0);
   ArcMenu arcChipsMenu();
+  String arcChannelsOf(const FurnaceGUISysDef& system);
+  ArcMenu arcNewSongMenu();
+  ArcMenu arcAddChipMenu();
+  ArcMenu arcChangeChipMenu();
   ArcMenu arcOneChipMenu();
   ArcMenu arcRemoveChipMenu();
   void arcBeforeChipChange();
@@ -3576,6 +3582,9 @@ class FurnaceGUI {
   DivSample* arcSample();
   void arcSelectSample(int which);
   std::vector<ArcField> arcSampleFields();
+  void arcAddSampleMarks(std::vector<ArcField>& fields, DivSample* sample);
+  void arcAddSampleSettings(std::vector<ArcField>& fields, DivSample* sample);
+  void arcAddSampleTools(std::vector<ArcField>& fields);
   void drawArcSample(const ArcCanvas& c);
   void arcSampleAction(int action);
   void arcMakeKit();

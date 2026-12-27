@@ -49,6 +49,7 @@ struct CpuTime {
 // Counts up from when the ARC-D started: the difference of two is what one second took.
 static CpuTime cpuTime() {
   CpuTime ret;
+  // all four cores together: the first line of /proc/stat
   FILE* f=fopen("/proc/stat","r");
   if (f!=NULL) {
     long long user=0, niced=0, system=0, idle=0, disk=0, irq=0, softIrq=0;
@@ -58,6 +59,7 @@ static CpuTime cpuTime() {
     }
     fclose(f);
   }
+  // only Furnace
   f=fopen("/proc/self/stat","r");
   if (f!=NULL) {
     long long user=0, system=0;
@@ -92,6 +94,7 @@ static String buttonNames(unsigned int buttons) {
   };
   String ret;
   for (int i=0; i<SDL_CONTROLLER_BUTTON_MAX; i++) {
+    // one bit per button
     if (!(buttons&(1u<<i))) continue;
     String name=fmt::sprintf("%d",i);
     for (const auto& j: names) {
@@ -141,6 +144,7 @@ void ArcWatch::tell(const ArcWatchState& now) {
 // The thread itself: a line a second until stop().
 void ArcWatch::run(String path) {
   if (numberFrom("/proc/self/stat")==0) return; // not Linux: nothing to read
+  // a file that got too big moves aside, and a new one starts
   struct stat info;
   if (stat(path.c_str(),&info)==0 && info.st_size>biggestFile) {
     rename(path.c_str(),(path+".old").c_str());
@@ -156,25 +160,30 @@ void ArcWatch::run(String path) {
   int quiet=0;
   std::unique_lock<std::mutex> guard(lock);
   while (running) {
+    // one second, or until stop() wakes it up
     wake.wait_for(guard,std::chrono::seconds(1),[this]() {
       return !running;
     });
+    // take what the screen told it, and start counting anew
     const ArcWatchState now=state;
     state.buttons=0;
     state.frameTime=0.0f;
     state.backup=false;
     guard.unlock(); // so that the screen never waits for the file
 
+    // how busy the processor was, in percent
     const CpuTime after=cpuTime();
     const long long passed=MAX(1LL,after.all-before.all);
     const int cpu=(int)(100*(after.busy-before.busy)/passed);
     const int furnace=(int)(100*(after.furnace-before.furnace)/passed);
     before=after;
 
+    // what the sound thread counted, also anew from here
     const unsigned int buffers=sound->buffers.exchange(0), late=sound->late.exchange(0);
     const unsigned int load=sound->totalLoad.exchange(0), worst=sound->worstLoad.exchange(0);
     const unsigned int wait=sound->worstWait.exchange(0), gap=sound->worstGap.exchange(0);
 
+    // nothing going on for a while: no lines, unless the sound was late
     quiet=(now.playing || now.buttons!=0)?0:(quiet+1);
     if (quiet<=quietAfter || late>0) {
       char when[32]="";

@@ -47,6 +47,7 @@ The GENMDDJ-style interface has all twelve pages: see the Status section of `too
 - **Keep the diff small and isolated** so upstream merges stay painless. Add code rather than rewriting existing code. Prefer new files or clearly fenced blocks.
 - **Always write human-readable code**: clear names, simple control flow, short comments explaining *why*. Readable beats clever or terse, in C++ and scripts alike. Follow best practices, especially **DRY** (no copy-paste; factor out shared code) and **KISS** (simplest thing that works).
 - **Comment every function** (Joey, 2026-12-26: "neat, human readable and very commented"): what it's for or why, not what the code already says.
+- **Comment often inside functions too** (Joey, 2026-12-27: "frequent comments are important"): one line above each step of a longer function, saying what the step is for.
 - The pages draw on their own grid (`ArcCanvas` in `arcTracker.h`), not with Dear ImGui's widgets.
 - Furnace is GPL. Keep license headers intact; new files get the same header.
 - **Before moving on to the next area, show Joey a screenshot or describe the change.** Joey judges it on the real device.

@@ -74,47 +74,58 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   std::vector<ArcField> fields;
   DivSubSong* sub=e->curSubSong;
 
-  const auto addNumber=[&](const char* label, int labelX, int x, int y, const String& shown, int value, int min, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
-    fields.push_back(arcNumberField(label,labelX,x,y,shown,value,min,max,bigStep,hint,[this,set](int changed) {
+  // The player reads these numbers too, so it has to wait while one changes. The song's
+  // length in time may be different afterwards.
+  const auto addNumber=[&](const char* label, const ArcPlace& at, const String& shown,
+    const ArcRange& range, const char* hint, const ArcSetter& set) {
+    fields.push_back(arcNumberField(label,at,shown,range,hint,[this,set](int changed) {
       e->lockEngine([set,changed]() {
         set(changed);
       });
       recalcTimestamps=true;
     }));
   };
-  const auto addLeft=[&](const char* label, int y, int value, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
-    addNumber(label,1,leftValueX,y,fmt::sprintf("%d",value),value,1,max,bigStep,hint,set);
+  // a number shown as it is, in the left or the right column
+  const auto addLeft=[&](const char* label, int y, const ArcRange& range, const char* hint, const ArcSetter& set) {
+    addNumber(label,{1,leftValueX,y},fmt::sprintf("%d",range.value),range,hint,set);
   };
-  const auto addRight=[&](const char* label, int y, int value, int max, int bigStep, const char* hint, const std::function<void(int)>& set) {
-    addNumber(label,rightX,rightValueX,y,fmt::sprintf("%d",value),value,1,max,bigStep,hint,set);
+  const auto addRight=[&](const char* label, int y, const ArcRange& range, const char* hint, const ArcSetter& set) {
+    addNumber(label,{rightX,rightValueX,y},fmt::sprintf("%d",range.value),range,hint,set);
   };
 
-  fields.push_back(arcNameField("SONG",1,leftValueX,2,e->song.name));
-  fields.push_back(arcNameField("AUTHOR",1,leftValueX,4,e->song.author));
+  fields.push_back(arcNameField("SONG",{1,leftValueX,2},e->song.name));
+  fields.push_back(arcNameField("AUTHOR",{1,leftValueX,4},e->song.author));
 
+  // how fast: a song that swings has a second speed, for every other row
   const bool swings=(sub->speeds.len>1);
-  addLeft("SPEED",7,sub->speeds.val[0],255,4,"TICKS PER ROW: LOWER IS FASTER",[sub](int value) {
+  addLeft("SPEED",7,{sub->speeds.val[0],1,255,4},"TICKS PER ROW: LOWER IS FASTER",[sub](int value) {
     sub->speeds.val[0]=value;
   });
   if (swings) {
-    addNumber("",secondSpeedX,secondSpeedX,7,fmt::sprintf("%d",sub->speeds.val[1]),sub->speeds.val[1],1,255,4,"THE SPEED OF EVERY OTHER ROW",[sub](int value) {
+    const int second=sub->speeds.val[1];
+    addNumber("",{secondSpeedX,secondSpeedX,7},fmt::sprintf("%d",second),{second,1,255,4},
+      "THE SPEED OF EVERY OTHER ROW",[sub](int value) {
       sub->speeds.val[1]=value;
     });
   }
-  addNumber("SWING",rightX,rightValueX,7,swings?"ON":"OFF",swings,0,1,1,"ON: EVERY OTHER ROW HAS ITS OWN SPEED",[sub](int value) {
+  addNumber("SWING",{rightX,rightValueX,7},swings?"ON":"OFF",{swings,0,1,1},
+    "ON: EVERY OTHER ROW HAS ITS OWN SPEED",[sub](int value) {
+    // it starts out even
     if (value==1 && sub->speeds.len<2) sub->speeds.val[1]=sub->speeds.val[0];
     sub->speeds.len=value+1;
   });
-  addLeft("TEMPO N",9,sub->virtualTempoN,255,10,"FINE TEMPO: LOWER IS SLOWER",[sub](int value) {
+  addLeft("TEMPO N",9,{sub->virtualTempoN,1,255,10},"FINE TEMPO: LOWER IS SLOWER",[sub](int value) {
     sub->virtualTempoN=value;
   });
-  addRight("TEMPO D",9,sub->virtualTempoD,255,10,"FINE TEMPO: N DIVIDED BY D",[sub](int value) {
+  addRight("TEMPO D",9,{sub->virtualTempoD,1,255,10},"FINE TEMPO: N DIVIDED BY D",[sub](int value) {
     sub->virtualTempoD=value;
   });
-  addLeft("ROWS",11,sub->patLen,DIV_MAX_PATTERNS,16,"ROWS IN EVERY PATTERN",[sub](int value) {
+
+  // how long the patterns are, and which rows SONG and PHRASE shade
+  addLeft("ROWS",11,{sub->patLen,1,DIV_MAX_PATTERNS,16},"ROWS IN EVERY PATTERN",[sub](int value) {
     sub->patLen=value;
   });
-  addRight("BEAT",11,sub->hilightA,64,4,"ROWS IN A BEAT",[sub](int value) {
+  addRight("BEAT",11,{sub->hilightA,1,64,4},"ROWS IN A BEAT",[sub](int value) {
     sub->hilightA=value;
   });
 
@@ -122,8 +133,8 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   return fields;
 }
 
-// ADD and REMOVE, then a row per chip. The menus count on a chip's three fields being together
-// (arcMoveChip).
+// ADD and REMOVE, then a row per chip. The menus count on a chip's three fields being
+// together (arcMoveChip).
 void FurnaceGUI::arcAddChipFields(std::vector<ArcField>& fields) {
   ArcField add=arcButtonField("ADD",leftValueX,chipButtonsY,"B: MORE CHIPS, MORE CHANNELS",[this]() {
     arcOpenChipMenu(ARC_CHIPS_ADD);
@@ -141,6 +152,8 @@ void FurnaceGUI::arcAddChipFields(std::vector<ArcField>& fields) {
 
   for (int i=0; i<MIN((int)e->song.systemLen,chipRows); i++) {
     const int y=chipsTop+i;
+
+    // its name opens its menu
     const String hint="B: CHANGE, MOVE OR REMOVE  "+channelText(e->song.systemChans[i]);
     ArcField name=arcButtonField(arcChipName(i).c_str(),1,y,hint.c_str(),[this,i]() {
       arcOpenChipMenu(ARC_CHIPS_ONE,i);
@@ -148,17 +161,23 @@ void FurnaceGUI::arcAddChipFields(std::vector<ArcField>& fields) {
     name.color=arcColors.cyan;
     fields.push_back(name);
 
+    // Furnace has its volume from 0 to 2, below 0 if its mixer turned the sound upside
+    // down (keep that)
     float& volume=e->song.systemVol[i];
-    const bool upsideDown=(volume<0.0f); // Furnace's mixer can turn the sound upside down: keep that
+    const bool upsideDown=(volume<0.0f);
     const int percent=(int)(fabsf(volume)*100.0f+0.5f);
-    fields.push_back(arcNumberField("",chipVolumeX,chipVolumeX,y,fmt::sprintf("%d%%",percent),percent,0,200,10,"HOLD B: HOW LOUD THIS CHIP IS",[&volume,upsideDown](int value) {
+    const ArcPlace volumeAt={chipVolumeX,chipVolumeX,y};
+    fields.push_back(arcNumberField("",volumeAt,fmt::sprintf("%d%%",percent),{percent,0,200,10},
+      "HOLD B: HOW LOUD THIS CHIP IS",[&volume,upsideDown](int value) {
       volume=(upsideDown?-0.01f:0.01f)*value;
     }));
 
+    // from -100, all left, to 100, all right
     float& panning=e->song.systemPan[i];
-    const int side=(int)roundf(panning*100.0f); // -100 is left, 100 is right
+    const int side=(int)roundf(panning*100.0f);
     const String shown=(side==0)?"MIDDLE":fmt::sprintf("%s%d",side<0?"L":"R",abs(side));
-    ArcField pan=arcNumberField("",chipPanningX,chipPanningX,y,shown,side,-100,100,50,"HOLD B: LEFT OR RIGHT",[&panning](int value) {
+    const ArcPlace panningAt={chipPanningX,chipPanningX,y};
+    ArcField pan=arcNumberField("",panningAt,shown,{side,-100,100,50},"HOLD B: LEFT OR RIGHT",[&panning](int value) {
       panning=value*0.01f;
     });
     pan.step=5;
@@ -189,42 +208,71 @@ void FurnaceGUI::arcOpenChipMenu(ArcChipMenus which, int chip) {
 
 // The one that's open, for arcMenus.cpp to draw.
 ArcMenu FurnaceGUI::arcChipsMenu() {
-  if (arcChip>=e->song.systemLen) arcChip=0;
-  if (arcChipMenu==ARC_CHIPS_ONE) return arcOneChipMenu();
-  if (arcChipMenu==ARC_CHIPS_REMOVE) return arcRemoveChipMenu();
-
-  ArcMenu menu;
-  const DivSystem current=e->song.system[arcChip];
+  if (arcChip>=e->song.systemLen) arcChip=0; // the song may have changed
   switch (arcChipMenu) {
-    case ARC_CHIPS_NEW_SONG: menu.text={"NEW SONG FOR"}; break;
-    case ARC_CHIPS_CHANGE: menu.text={"CHANGE "+arcChipName(arcChip)+" TO"}; break;
-    default: menu.text={"ADD"}; break;
+    case ARC_CHIPS_NEW_SONG: return arcNewSongMenu();
+    case ARC_CHIPS_REMOVE: return arcRemoveChipMenu();
+    case ARC_CHIPS_ONE: return arcOneChipMenu();
+    case ARC_CHIPS_CHANGE: return arcChangeChipMenu();
+    default: return arcAddChipMenu();
   }
+}
 
+// "10 CHANNELS": all chips of a console together.
+String FurnaceGUI::arcChannelsOf(const FurnaceGUISysDef& system) {
+  int channels=0;
+  for (const FurnaceGUISysDefChip& i: system.orig) channels+=e->getChannelCount(i.sys);
+  return channelText(channels);
+}
+
+// FILES > NEW: for which console? Single chips can be added on PROJECT afterwards.
+ArcMenu FurnaceGUI::arcNewSongMenu() {
+  ArcMenu menu;
+  menu.text={"NEW SONG FOR"};
+  for (const ChipChoice& i: chipChoices()) {
+    if (!i.isConsole) continue;
+    const FurnaceGUISysDef& system=i.system;
+    menu.add(system.name,("B: START ONE WITH "+arcChannelsOf(system)).c_str(),[this,&system]() {
+      arcNewSong(system);
+    });
+  }
+  menu.addGoBack("BACK","B: LEAVE IT AS IT IS",[this]() {
+    arcOpenChipMenu(ARC_CHIPS_NONE);
+  });
+  return menu;
+}
+
+// ADD on the page: whole consoles as well as single chips.
+ArcMenu FurnaceGUI::arcAddChipMenu() {
+  ArcMenu menu;
+  menu.text={"ADD"};
   for (const ChipChoice& i: chipChoices()) {
     const FurnaceGUISysDef& system=i.system;
-    const bool oneChip=(system.orig.size()==1);
-    int channels=0;
-    for (const FurnaceGUISysDefChip& j: system.orig) channels+=e->getChannelCount(j.sys);
-
-    if (arcChipMenu==ARC_CHIPS_NEW_SONG) {
-      if (i.isConsole) menu.add(system.name,("B: START ONE WITH "+channelText(channels)).c_str(),[this,&system]() {
-        arcNewSong(system);
-      });
-    } else if (arcChipMenu==ARC_CHIPS_CHANGE) {
-      if (oneChip && system.orig[0].sys!=current) menu.add(system.name,("B: USE THIS ONE, "+channelText(channels)).c_str(),[this,&system]() {
-        arcChangeChip(system.orig[0].sys);
-      });
-    } else {
-      menu.add(system.name,("B: ADD "+channelText(channels)).c_str(),[this,&system]() {
-        arcAddChips(system);
-      });
-    }
+    menu.add(system.name,("B: ADD "+arcChannelsOf(system)).c_str(),[this,&system]() {
+      arcAddChips(system);
+    });
   }
+  menu.addGoBack("BACK","B: LEAVE IT AS IT IS",[this]() {
+    arcOpenChipMenu(ARC_CHIPS_NONE);
+  });
+  return menu;
+}
 
-  const bool fromOneChip=(arcChipMenu==ARC_CHIPS_CHANGE);
-  menu.addGoBack("BACK","B: LEAVE IT AS IT IS",[this,fromOneChip]() {
-    arcOpenChipMenu(fromOneChip?ARC_CHIPS_ONE:ARC_CHIPS_NONE,arcChip);
+// CHANGE in a chip's own menu: one chip for another, and not for the same one.
+ArcMenu FurnaceGUI::arcChangeChipMenu() {
+  ArcMenu menu;
+  menu.text={"CHANGE "+arcChipName(arcChip)+" TO"};
+  const DivSystem current=e->song.system[arcChip];
+  for (const ChipChoice& i: chipChoices()) {
+    const FurnaceGUISysDef& system=i.system;
+    if (system.orig.size()!=1 || system.orig[0].sys==current) continue;
+    menu.add(system.name,("B: USE THIS ONE, "+arcChannelsOf(system)).c_str(),[this,&system]() {
+      arcChangeChip(system.orig[0].sys);
+    });
+  }
+  // back to the menu it came from
+  menu.addGoBack("BACK","B: LEAVE IT AS IT IS",[this]() {
+    arcOpenChipMenu(ARC_CHIPS_ONE,arcChip);
   });
   return menu;
 }
@@ -236,6 +284,7 @@ ArcMenu FurnaceGUI::arcOneChipMenu() {
   menu.add("CHANGE","B: ANOTHER CHIP IN ITS PLACE",[this]() {
     arcOpenChipMenu(ARC_CHIPS_CHANGE,arcChip);
   });
+  // only what is possible: the first cannot move up, the last one cannot be removed
   if (arcChip>0) menu.add("MOVE UP","B: ITS CHANNELS COME EARLIER",[this]() {
     arcMoveChip(-1);
   });
@@ -300,6 +349,8 @@ void FurnaceGUI::arcAddChips(const FurnaceGUISysDef& system) {
     return;
   }
   arcBeforeChipChange();
+
+  // Furnace can refuse one: keep those that did fit
   int added=0;
   for (const FurnaceGUISysDefChip& i: system.orig) {
     if (!e->addSystem(i.sys)) {

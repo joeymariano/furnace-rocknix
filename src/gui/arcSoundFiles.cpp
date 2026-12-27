@@ -84,10 +84,12 @@ void FurnaceGUI::arcShowSoundFiles(ArcFileKinds kind, bool replace) {
 // The sound under the cursor in the list: goes back to its page, and plays it for as
 // long as B is held.
 void FurnaceGUI::arcOpenSound(const String& path) {
+  // ADD: one more. Only samples come here for that
   if (!arcFileReplaces) {
     if (arcAddSample(path)) arcSoundFile[arcFileKind]=path;
     return;
   }
+  // OPEN: over the current one. If that does not work, the list stays
   switch (arcFileKind) {
     case ARC_FILES_INSTRUMENTS:
       if (!arcOpenInstrument(path)) return;
@@ -115,7 +117,8 @@ void FurnaceGUI::arcOpenSound(const String& path) {
 // An instrument file can carry its samples and waves, which are added to the song.
 // For the ones from "before" on: which earlier one is the same. Empty if there are
 // none, or if any of them is really new.
-template<typename T, typename Same> static std::vector<int> alreadyInSong(const std::vector<T*>& all, int before, const Same& same) {
+template<typename T, typename Same>
+static std::vector<int> alreadyInSong(const std::vector<T*>& all, int before, const Same& same) {
   std::vector<int> found;
   for (int i=before; i<(int)all.size(); i++) {
     int match=0;
@@ -142,11 +145,13 @@ static bool sameWave(const DivWavetable* a, const DivWavetable* b) {
 // Opening the same drum kit again would add all its samples again. When the song
 // already has every one of them, the instrument uses those and the copies go.
 void FurnaceGUI::arcDropCopies(DivInstrument& ins, int firstSample, int firstWave) {
+  // for each new one, the number of the same one in the song; empty if any is really new
   const std::vector<int> samples=alreadyInSong(e->song.sample,firstSample,sameSample);
   const std::vector<int> waves=alreadyInSong(e->song.wave,firstWave,sameWave);
 
   if (samples.empty() && waves.empty()) return;
 
+  // from the copy's number to that of the one that stays
   const auto useSample=[&](short& which) {
     const int added=which-firstSample;
     if (added>=0 && added<(int)samples.size()) which=samples[added];
@@ -155,6 +160,7 @@ void FurnaceGUI::arcDropCopies(DivInstrument& ins, int firstSample, int firstWav
     const int added=which-firstWave;
     if (added>=0 && added<(int)waves.size()) which=waves[added];
   };
+  // everywhere an instrument can name a sample or a wave
   useSample(ins.amiga.initSample);
   for (DivInstrumentAmiga::SampleMap& i: ins.amiga.noteMap) useSample(i.map);
   useWave(ins.ws.wave1);
@@ -162,6 +168,7 @@ void FurnaceGUI::arcDropCopies(DivInstrument& ins, int firstSample, int firstWav
   useWave(ins.n163.wave);
   for (int i=0; i<ins.std.waveMacro.len; i++) useWave(ins.std.waveMacro.val[i]);
 
+  // the copies are the last ones, so no other numbers change
   e->lockEngine([&]() {
     for (size_t i=0; i<samples.size(); i++) e->delSampleUnsafe((int)e->song.sample.size()-1,false);
     for (size_t i=0; i<waves.size(); i++) e->delWaveUnsafe((int)e->song.wave.size()-1);
@@ -229,13 +236,16 @@ bool FurnaceGUI::arcOpenSample(const String& path) {
   std::vector<DivSample*> loaded=e->sampleFromFile(path.c_str());
   bool opened=false;
   if (!loaded.empty() && loaded[0]->samples>0 && loaded[0]->getCurBuf()!=NULL) {
+    // a file can have several samples: this uses the first
     DivSample* from=loaded[0];
+    // so that undo can bring back the old name too
     openedOver.sample=sample;
     openedOver.stepsBefore=sample->undoHist.size();
     openedOver.oldName=sample->name;
     openedOver.newName=from->name;
     sample->prepareUndo(true);
     e->lockEngine([this,sample,from,&opened]() {
+      // the sound itself, then everything about it
       sample->depth=from->depth;
       opened=sample->init(from->samples);
       if (!opened) {
@@ -255,6 +265,7 @@ bool FurnaceGUI::arcOpenSample(const String& path) {
       e->renderSamples();
     });
   }
+  // they were only read to copy from
   for (DivSample* i: loaded) delete i;
   if (!opened) {
     arcSay("COULD NOT OPEN IT");
@@ -290,6 +301,7 @@ bool FurnaceGUI::arcAddSample(const String& path) {
     arcSay("COULD NOT LOAD IT");
     return false;
   }
+  // a file can have several: the last one is shown
   int added=-1;
   for (DivSample* i: loaded) added=e->addSamplePtr(i);
   if (added<0) {
@@ -311,6 +323,7 @@ bool FurnaceGUI::arcAddSample(const String& path) {
 String FurnaceGUI::arcSoundFileName(ArcFileKinds kind, const String& folder) {
   switch (kind) {
     case ARC_FILES_INSTRUMENTS: {
+      // without a name, its number
       const String& name=arcInstrument()->name;
       return name.empty()?("INSTR-"+arcHexOr(curIns,"")):safeFileName(name);
     }
@@ -334,6 +347,7 @@ void FurnaceGUI::arcSaveSound(ArcFileKinds kind) {
   const String path=folder+name+soundFolder(kind).ending;
   if (fileExists(path.c_str())==1 && !arcAskTwice("REPLACE "+name.substr(0,18)+"? B: SURE")) return;
 
+  // the folder first, then the file
   bool saved=dirExists(folder.c_str()) || makeDir(folder.c_str());
   if (saved) {
     switch (kind) {
@@ -347,6 +361,7 @@ void FurnaceGUI::arcSaveSound(ArcFileKinds kind) {
     return;
   }
   arcSoundFile[kind]=path;
+  // a copy on the second card, as for songs
   arcRunAfterSave();
   arcSay("SAVED: "+name);
 }

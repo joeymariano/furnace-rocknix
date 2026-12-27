@@ -60,15 +60,24 @@ void FurnaceGUI::arcEditGroove(const std::function<void()>& edit) {
 void FurnaceGUI::drawArcGroove(const ArcCanvas& c) {
   const int newColumn=(int)e->song.grooves.size()+1;
   arcGrooveColumn=arcClamp(arcGrooveColumn,newColumn);
+  // more than fit: they scroll with the cursor
   const int firstColumn=MAX(0,arcGrooveColumn-(groovesShown-1));
-  const String name=(arcGrooveColumn==0)?"":(arcGrooveColumn==newColumn?"NEW":arcHexOr(arcGrooveColumn-1,""));
-  drawArcTitle(c,"GROOVE",name,arcGrooveColumn==0?"THE SONG'S SPEED":"TICKS IN EACH ROW");
+  // the song's own speed has no number, so the first groove, 00, is in column 1
+  const auto columnName=[&](int column) {
+    if (column==newColumn) return String("NEW");
+    return arcHexOr(column-1,"");
+  };
+  if (arcGrooveColumn==0) {
+    drawArcTitle(c,"GROOVE","","THE SONG'S SPEED");
+  } else {
+    drawArcTitle(c,"GROOVE",columnName(arcGrooveColumn),"TICKS IN EACH ROW");
+  }
 
   for (int row=0; row<grooveRows; row++) arcDrawRowNumber(c,row,row,4);
   for (int i=0; i<groovesShown && firstColumn+i<=newColumn; i++) {
     const int column=firstColumn+i, x=(grooveX+i*grooveWidth)*cell;
     const DivGroovePattern* groove=arcGroove(column); // NULL: room for a new one
-    const String label=(column==0)?"SONG":(groove==NULL?"NEW":arcHexOr(column-1,""));
+    const String label=(column==0)?"SONG":columnName(column);
     c.text(x,2*cell,label.c_str(),column==0?arcColors.yellow:arcColors.cyan);
     if (i%2==0) c.box(x-3,listTop*cell-4,grooveWidth*cell-2,grooveRows*cell+4,arcColors.shade);
     for (int row=0; row<grooveRows; row++) {
@@ -78,6 +87,7 @@ void FurnaceGUI::drawArcGroove(const ArcCanvas& c) {
     }
   }
 
+  // what it means, and what B does here
   const DivGroovePattern* groove=arcGroove(arcGrooveColumn);
   drawExplanationPanel(c);
   c.text(cell,23*cell,"MORE TICKS: A LONGER ROW.",arcColors.dim);
@@ -130,6 +140,7 @@ void FurnaceGUI::arcTapGroove() {
     arcTapAt=0;
   } else if (row>=groove->len) {
     arcEditGroove([groove,row]() {
+      // the new rows repeat the last one
       for (int i=groove->len; i<=row; i++) groove->val[i]=groove->val[groove->len-1];
       groove->len=row+1;
     });
@@ -268,6 +279,7 @@ void FurnaceGUI::arcFindHelp() {
     previous=description;
   }
 
+  // the cursor is on an effect in the phrase: go to it, or to the range it is in
   const int column=cursor.xFine;
   arcHelpRow=arcClamp(arcHelpRow,(int)arcHelpEffects.size()-1);
   if (column<=DIV_PAT_VOL) return;
@@ -291,6 +303,7 @@ void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
   }
 
   drawArcTitle(c,"HELP","",String("EFFECTS ON ")+e->getChannelShortName(cursor.xCoarse));
+  // the list: number and name
   const int count=(int)arcHelpEffects.size();
   const int firstRow=arcFirstRowShown(arcHelpRow,count,helpRows);
   for (int line=0; line<helpRows && firstRow+line<count; line++) {
@@ -302,10 +315,12 @@ void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
     if (colon!=String::npos) c.text(6*cell,y,text.substr(MIN(text.size(),colon+2),sideStripX-7).c_str(),arcColors.text);
   }
 
+  // everything Furnace says about the one under the cursor
   if (arcHelpRow<count) {
     drawExplanationPanel(c);
     int y=explanationTop*cell;
-    for (const String& line: arcWrapText(arcUpperCase(e->getEffectDesc(arcHelpEffects[arcHelpRow],cursor.xCoarse)),pageWidth)) {
+    const String description=arcUpperCase(e->getEffectDesc(arcHelpEffects[arcHelpRow],cursor.xCoarse));
+    for (const String& line: arcWrapText(description,pageWidth)) {
       c.text(pageX*cell,y,line.c_str(),arcColors.yellow);
       y+=cell;
     }
@@ -339,31 +354,35 @@ void FurnaceGUI::arcTapHelp() {
 std::vector<ArcField> FurnaceGUI::arcOptionFields() {
   std::vector<ArcField> fields;
   int y=4; // in characters, moved down by every option
-  const auto addOption=[&](const char* label, const String& shown, int value, int min, int max, const char* hint, const std::function<void(int)>& set) {
-    fields.push_back(arcNumberField(label,1,13,y,shown,value,min,max,1,hint,set));
+  const auto addOption=[&](const char* label, const String& shown,
+    const ArcRange& range, const char* hint, const ArcSetter& set) {
+    fields.push_back(arcNumberField(label,{1,13,y},shown,range,hint,set));
     fields.back().inSong=false;
     y+=2;
   };
-  addOption("COLORS",arcColors.name,arcPalette,0,arcPaletteCount()-1,"HOLD B: CHOOSE",[this](int value) {
+  addOption("COLORS",arcColors.name,{arcPalette,0,arcPaletteCount()-1,1},"HOLD B: CHOOSE",[this](int value) {
     arcPalette=value;
   });
-  addOption("KEY DELAY",fmt::sprintf("%d",arcKeyDelay),arcKeyDelay,4,60,"WAIT BEFORE THE D-PAD REPEATS",[this](int value) {
+  // both in frames, 60 a second
+  addOption("KEY DELAY",fmt::sprintf("%d",arcKeyDelay),{arcKeyDelay,4,60,1},"WAIT BEFORE THE D-PAD REPEATS",[this](int value) {
     arcKeyDelay=value;
   });
-  addOption("KEY REPEAT",fmt::sprintf("%d",arcKeyRepeat),arcKeyRepeat,1,30,"TIME BETWEEN REPEATS: 1 IS FASTEST",[this](int value) {
+  addOption("KEY REPEAT",fmt::sprintf("%d",arcKeyRepeat),{arcKeyRepeat,1,30,1},
+    "TIME BETWEEN REPEATS: 1 IS FASTEST",[this](int value) {
     arcKeyRepeat=value;
   });
-  addOption("LISTEN",arcListen?"ON":"OFF",arcListen,0,1,"HEAR NOTES WHILE PUTTING THEM IN",[this](int value) {
+  addOption("LISTEN",arcListen?"ON":"OFF",{arcListen,0,1,1},"HEAR NOTES WHILE PUTTING THEM IN",[this](int value) {
     arcListen=value;
   });
   const bool isLight=(settings.ym2612Core==1);
-  addOption("FM CHIP",isLight?"YMFM":"NUKED",isLight,0,1,isLight?"YMFM: LIGHT, LESS EXACT. WAVS: NUKED":"NUKED: EXACT, LIKE THE CHIP, BUT HEAVY",[this](int value) {
+  const char* chipHint=isLight?"YMFM: LIGHT, LESS EXACT. WAVS: NUKED":"NUKED: EXACT, LIKE THE CHIP, BUT HEAVY";
+  addOption("FM CHIP",isLight?"YMFM":"NUKED",{isLight,0,1,1},chipHint,[this](int value) {
     arcSetFMChip(value);
   });
-  addOption("SOUND LOG",arcWatchOn?"ON":"OFF",arcWatchOn,0,1,"NOTES DOWN WHEN THE SOUND FALLS BEHIND",[this](int value) {
+  addOption("SOUND LOG",arcWatchOn?"ON":"OFF",{arcWatchOn,0,1,1},"NOTES DOWN WHEN THE SOUND FALLS BEHIND",[this](int value) {
     arcSetWatch(value);
   });
-  // only on ROCKNIX
+  // where the sound goes: only on ROCKNIX, where a script can find out
   if (!arcSoundOutput.outputs.empty()) {
     fields.push_back(arcSoundField("OUTPUT",y,arcSoundOutput.outputs,"use","HOLD B: SPEAKER, OR PAIRED EARBUDS"));
     y+=2;
@@ -374,6 +393,7 @@ std::vector<ArcField> FurnaceGUI::arcOptionFields() {
     }
     y+=2;
   }
+  // two buttons at the bottom
   y++;
   fields.push_back(arcButtonField("PANIC",1,y,"B: SILENCE A STUCK NOTE",[this]() {
     doAction(GUI_ACTION_PANIC);
@@ -474,6 +494,7 @@ void FurnaceGUI::arcTellWatch() {
   static const char* const pages[ARC_PAGE_COUNT]={
     "PROJECT","GROOVE","HELP","OPTIONS","SONG","PHRASE","INSTR","MACRO","FILES","SCOPE","SAMPLE","WAVE"
   };
+  // what is going on, so that the log can tell what made the sound fall behind
   ArcWatchState now;
   now.page=pages[arcPage];
   now.song=arcOpenSongName();
@@ -498,6 +519,7 @@ static const int scopeSamples=1400; // about 20 ms: one wave of a low bass note
 // The latest sound of a channel, starting where the wave crosses its middle so
 // it stands still on screen.
 static std::vector<float> latestWave(const DivDispatchOscBuffer* sound) {
+  // twice as much as fits, to have a choice of where to start
   std::vector<float> recent(scopeSamples*2);
   const unsigned short end=sound->needle>>16;
   float held=0.0f, low=1.0f, high=-1.0f;
@@ -509,6 +531,7 @@ static std::vector<float> latestWave(const DivDispatchOscBuffer* sound) {
     high=MAX(high,held);
   }
 
+  // from the middle back, the last place where it goes up through its own center
   const float middle=(low+high)*0.5f;
   int start=scopeSamples;
   for (int i=scopeSamples; i>0; i--) {
@@ -517,6 +540,7 @@ static std::vector<float> latestWave(const DivDispatchOscBuffer* sound) {
       break;
     }
   }
+  // fewer points than sounds: enough for the screen
   std::vector<float> wave(scopePoints);
   for (int i=0; i<scopePoints; i++) {
     wave[i]=recent[MIN((int)recent.size()-1,start+i*scopeSamples/scopePoints)]-middle;
@@ -527,6 +551,7 @@ static std::vector<float> latestWave(const DivDispatchOscBuffer* sound) {
 // Every channel's wave and volume, two in a row.
 void FurnaceGUI::drawArcScope(const ArcCanvas& c) {
   const int channels=e->getTotalChannelCount();
+  // the more channels, the lower each one
   const int rows=(channels+scopeColumns-1)/scopeColumns;
   const int width=sideStripX*cell/scopeColumns, height=scopeHeight/MAX(1,rows);
   drawArcTitle(c,"SCOPE","",e->getChannelName(cursor.xCoarse));
@@ -535,6 +560,7 @@ void FurnaceGUI::drawArcScope(const ArcCanvas& c) {
   for (int i=0; i<channels; i++) {
     const int x=(i%scopeColumns)*width+2, y=scopeTop+(i/scopeColumns)*height;
     const bool muted=e->isChannelMuted(i);
+    // the current channel has a pink edge
     if (i==cursor.xCoarse) c.box(x-1,y-1,width-2,height-1,arcColors.pink);
     c.box(x,y,width-4,height-3,arcColors.panel);
 

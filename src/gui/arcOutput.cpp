@@ -69,17 +69,20 @@ void FurnaceGUI::arcUpdateSoundOutput() {
 }
 
 // A field that steps through a list; the script does the switching.
-ArcField FurnaceGUI::arcSoundField(const char* label, int y, const std::vector<ArcSoundChoice>& choices, const char* command, const char* hint) {
+ArcField FurnaceGUI::arcSoundField(const char* label, int y, const std::vector<ArcSoundChoice>& choices,
+  const char* command, const char* hint) {
   int current=-1;
   for (size_t i=0; i<choices.size(); i++) {
     if (choices[i].inUse) current=i;
   }
   const bool isBusy=arcSoundTask.valid();
   const String shown=isBusy?"...":(current<0?"--":choices[current].name.substr(0,20));
-  ArcField field=arcNumberField(label,1,13,y,shown,current,0,(int)choices.size()-1,1,hint,[this,choices,current,isBusy,command](int value) {
+  const int last=(int)choices.size()-1;
+  ArcField field=arcNumberField(label,{1,13,y},shown,{current,0,last,1},hint,[this,choices,current,isBusy,command](int value) {
+    // it's still switching, or there's nothing to switch to
     if (isBusy || value==current || value<0 || value>=(int)choices.size()) return;
     arcAskSoundOutput(String(command)+" "+choices[value].id);
   });
-  field.inSong=false;
+  field.inSong=false; // about the ARC-D, not the song
   return field;
 }

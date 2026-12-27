@@ -169,14 +169,18 @@ void FurnaceGUI::gamepadPress(int button) {
   // Select and L1 start ROCKNIX's own shortcuts (volume, quit...)
   if (gamepadHeld[ARC_SELECT] || gamepadHeld[ARC_L1]) return;
   if (!arcHasGamepad() || arcIsBackingUp()) return;
+  // an open menu gets all buttons
   if (arcMenuIsOpen()) {
     arcPressInMenu(button);
     return;
   }
 
+  // C by itself, tapped twice, does something of its own: anything else in between and
+  // it does not count
   gamepadCAlone=(button==ARC_C && !gamepadHeld[ARC_A] && !gamepadHeld[ARC_B] && !arcBlock);
   if (button!=ARC_C) gamepadCTapAt=0;
 
+  // the D-pad starts repeating when it stays down
   if (isDpad(button)) {
     gamepadRepeatButton=button;
     gamepadRepeatAt=SDL_GetTicks()+framesToMs(arcKeyDelay);
@@ -184,6 +188,7 @@ void FurnaceGUI::gamepadPress(int button) {
     return;
   }
 
+  // while something is marked, some buttons mean something else
   if (arcBlock && gamepadPressInBlock(button)) return;
 
   switch (button) {
@@ -211,6 +216,7 @@ void FurnaceGUI::gamepadPress(int button) {
     case ARC_C:
       if (gamepadHeld[ARC_B]) arcCut();
       break;
+    // what can be heard
     case ARC_X:
       e->toggleMute(cursor.xCoarse);
       break;

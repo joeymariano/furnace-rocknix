@@ -41,6 +41,7 @@ void arcDrawBox(const ArcCanvas& c, int x, int y, int width, int height) {
 std::vector<String> arcWrapText(const String& text, size_t width) {
   std::vector<String> lines;
   String line;
+  // the added line break makes the last line end like all others
   for (const char i: text+"\n") {
     if (i=='\n') {
       lines.push_back(line);
@@ -49,11 +50,13 @@ std::vector<String> arcWrapText(const String& text, size_t width) {
     }
     line+=i;
     if (line.size()<=width) continue;
+    // too long: break at the last space. A word longer than a line is cut
     const size_t space=line.rfind(' ');
     const size_t end=(space==String::npos || space==0)?width:space;
     lines.push_back(line.substr(0,end));
     line=line.substr(line[end]==' '?end+1:end);
   }
+  // no empty lines at the end
   while (!lines.empty() && lines.back().empty()) lines.pop_back();
   return lines;
 }
@@ -96,8 +99,10 @@ ArcMenu FurnaceGUI::arcCloseFurnaceMenu() {
   const auto close=[this]() {
     quit=true;
   };
+  // only ask about saving if something changed
   if (modified) {
-    menu.add("SAVE AND CLOSE",arcSavesAsNewFile()?"B: SAVE AS A NEW FILE, THEN CLOSE":"B: SAVE THIS SONG, THEN CLOSE",[this]() {
+    const char* saveHint=arcSavesAsNewFile()?"B: SAVE AS A NEW FILE, THEN CLOSE":"B: SAVE THIS SONG, THEN CLOSE";
+    menu.add("SAVE AND CLOSE",saveHint,[this]() {
       arcSaveAndClose();
     });
     menu.add("CLOSE, DON'T SAVE","B: CLOSE WITHOUT YOUR LAST CHANGES",close);
@@ -118,6 +123,7 @@ ArcMenu FurnaceGUI::arcDialogMenu() {
     menu.text.resize(menuTextLines);
     menu.text.back()="...";
   }
+  // A does what Escape does on a keyboard, or the only choice there is
   const bool onlyOne=(arcDialogChoices.size()==1);
   for (const WarnChoice& i: arcDialogChoices) {
     const auto press=[this,action=i.action]() {
@@ -198,6 +204,7 @@ void FurnaceGUI::drawArcMenu(const ArcCanvas& c) {
   const ArcMenu menu=arcOpenMenu();
   arcMenuChoice=arcClamp(arcMenuChoice,(int)menu.choices.size()-1);
 
+  // how large: the longest line, and room for everything below each other
   size_t columns=0;
   for (const String& i: menu.text) columns=MAX(columns,i.size());
   for (const ArcField& i: menu.choices) columns=MAX(columns,i.shown.size());
@@ -214,6 +221,7 @@ void FurnaceGUI::drawArcMenu(const ArcCanvas& c) {
     c.text(x+cell,y,i.c_str(),arcColors.yellow);
     y+=textLineHeight;
   }
+  // how far along it is, for what takes a while
   if (menu.progress>=0.0f) {
     const int barWidth=width-3*cell;
     c.box(x+cell,y,barWidth,cell-2,arcColors.back);
@@ -221,6 +229,7 @@ void FurnaceGUI::drawArcMenu(const ArcCanvas& c) {
     y+=barHeight;
   }
   y+=4;
+  // the choices, with the cursor on one of them
   for (size_t i=0; i<menu.choices.size(); i++) {
     c.value(x+cell,y,menu.choices[i].shown.c_str(),arcColors.text,(int)i==arcMenuChoice);
     y+=choiceHeight;
@@ -230,6 +239,7 @@ void FurnaceGUI::drawArcMenu(const ArcCanvas& c) {
 
 // Up and down move, B chooses, A does what the "go back" choice does.
 void FurnaceGUI::arcPressInMenu(int button) {
+  // the views in OTHER scroll instead
   if (arcShowsOther()) {
     arcPressInOther(button);
     return;

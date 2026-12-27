@@ -84,33 +84,30 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
     arcShowSoundFiles(ARC_FILES_SAMPLES,false);
   });
 
+  // without any samples, adding one is all there is to do
   DivSample* sample=arcSample();
   if (sample==NULL) {
     fields.push_back(load);
     return fields;
   }
 
-  ArcField number=arcNumberField("SMP",1,5,2,arcHexOr(curSample,""),curSample,0,(int)e->song.sample.size()-1,16,"HOLD B: CHOOSE   B: LISTEN",[this](int value) {
+  // which one
+  const ArcRange numbers={curSample,0,(int)e->song.sample.size()-1,16};
+  ArcField number=arcNumberField("SMP",{1,5,2},arcHexOr(curSample,""),numbers,chooseHint,[this](int value) {
     arcSelectSample(value);
   });
   number.color=arcColors.cyan;
-  number.inSong=false;
+  number.inSong=false; // looking at another one changes nothing
   fields.push_back(number);
-  fields.push_back(arcNameField("",8,8,2,sample->name));
+  fields.push_back(arcNameField("",{8,8,2},sample->name));
 
+  // the row of buttons below it
   fields.push_back(load);
   fields.push_back(arcButtonField("OPEN",6,4,"B: OPEN A FILE OVER THIS ONE",[this]() {
     arcShowSoundFiles(ARC_FILES_SAMPLES,true);
   }));
   fields.push_back(arcButtonField("SAVE",13,4,"B: SAVE IT TO A FILE",[this]() {
     arcSaveSound(ARC_FILES_SAMPLES);
-  }));
-  fields.push_back(arcButtonField("INSTR",28,toolsTop,"B: MAKE AN INSTRUMENT FROM IT",[this]() {
-    doAction(GUI_ACTION_SAMPLE_MAKE_INS);
-    arcSay("IT IS INSTRUMENT "+arcHexOr(curIns,""));
-  }));
-  fields.push_back(arcButtonField("KIT",28,toolsTop+1,"B: DRUM KIT FROM ALL SAMPLES",[this]() {
-    arcMakeKit();
   }));
   fields.push_back(arcButtonField("CLONE",19,4,"B: MAKE A COPY",[this]() {
     doAction(GUI_ACTION_SAMPLE_LIST_DUPLICATE);
@@ -124,70 +121,118 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
     arcSay("DELETED");
   }));
 
-  // a setting that Furnace's sample undo covers
+  arcAddSampleMarks(fields,sample);
+  arcAddSampleSettings(fields,sample);
+  arcAddSampleTools(fields);
+  return fields;
+}
+
+// A place in a sample can be anywhere in thousands: about 1/256 of it at a time, or
+// 1/16 with up and down.
+static void stepThroughSample(ArcField& field, int length) {
+  field.step=MAX(1,length/256);
+  field.bigStep=MAX(1,length/16);
+}
+
+// START and END: the part that the tools work on. Marking isn't a change to the song.
+void FurnaceGUI::arcAddSampleMarks(std::vector<ArcField>& fields, DivSample* sample) {
+  // nothing marked means all of it
   const int length=sample->samples;
-  const auto addSetting=[&](const char* label, int labelX, int x, int y, const String& shown, int value, int min, int max, const char* hint, const std::function<void(int)>& set) {
-    ArcField f=arcNumberField(label,labelX,x,y,shown,value,min,max,1,hint,[this,sample,set](int changed) {
+  const int start=MAX(0,sampleSelStart), end=(sampleSelEnd>0)?sampleSelEnd:length;
+
+  const auto addMark=[&](const char* label, int labelX, int x, int value, const ArcSetter& set) {
+    const ArcPlace at={labelX,x,settingsTop};
+    ArcField field=arcNumberField(label,at,fmt::sprintf("%d",value),{value,0,length,1},"THE PART TO TRIM OR CHANGE",set);
+    stepThroughSample(field,length);
+    field.inSong=false;
+    fields.push_back(field);
+  };
+  // they can't cross: at least one value stays between them
+  addMark("START",leftX,leftValueX,start,[this,end](int value) {
+    sampleSelStart=MIN(value,end-1);
+    sampleSelEnd=end;
+  });
+  addMark("END",rightX,rightValueX,end,[this,start](int value) {
+    sampleSelStart=start;
+    sampleSelEnd=MAX(value,start+1);
+  });
+}
+
+// How it plays: its loop, and how fast.
+void FurnaceGUI::arcAddSampleSettings(std::vector<ArcField>& fields, DivSample* sample) {
+  const int length=sample->samples;
+
+  // for the loop: Furnace's sample undo keeps it, and the chips need a new copy of the
+  // sample
+  const auto loopField=[this,sample](const char* label, const ArcPlace& at, const String& shown,
+    const ArcRange& range, const char* hint, const ArcSetter& set) {
+    return arcNumberField(label,at,shown,range,hint,[this,sample,set](int changed) {
       sample->prepareUndo(false);
       e->lockEngine([set,changed]() {
         set(changed);
       });
       e->renderSamplesP(curSample);
     });
-    if (max==length) { // a place in the sample: about 1/256 or 1/16 of it at a time
-      f.step=MAX(1,length/256);
-      f.bigStep=MAX(1,length/16);
-    }
-    fields.push_back(f);
   };
 
-  // marking a part isn't a change to the song
-  const int start=MAX(0,sampleSelStart), end=(sampleSelEnd>0)?sampleSelEnd:length;
-  const auto addMark=[&](const char* label, int labelX, int x, int value, const char* hint, const std::function<void(int)>& set) {
-    ArcField f=arcNumberField(label,labelX,x,settingsTop,fmt::sprintf("%d",value),value,0,length,MAX(1,length/16),hint,set);
-    f.step=MAX(1,length/256);
-    f.inSong=false;
-    fields.push_back(f);
-  };
-  addMark("START",leftX,leftValueX,start,"THE PART TO TRIM OR CHANGE",[this,end](int value) {
-    sampleSelStart=MIN(value,end-1);
-    sampleSelEnd=end;
-  });
-  addMark("END",rightX,rightValueX,end,"THE PART TO TRIM OR CHANGE",[this,start](int value) {
-    sampleSelStart=start;
-    sampleSelEnd=MAX(value,start+1);
-  });
-
+  // off, or one of Furnace's three ways to loop
   static const char* const loopNames[]={"OFF","FORWARD","BACKWARD","PINGPONG"};
   const int loop=sample->loop?(1+arcClamp(sample->loopMode,2)):0;
-  addSetting("LOOP",leftX,leftValueX,settingsTop+1,loopNames[loop],loop,0,3,"REPEAT WHILE THE NOTE PLAYS",[sample,length](int value) {
+  const ArcPlace loopAt={leftX,leftValueX,settingsTop+1};
+  fields.push_back(loopField("LOOP",loopAt,loopNames[loop],{loop,0,3,1},"REPEAT WHILE THE NOTE PLAYS",[sample,length](int value) {
     sample->loop=(value>0);
     if (value==0) return;
     sample->loopMode=(DivSampleLoopMode)(value-1);
+    // a sample that never looped has no places for it yet: loop all of it
     if (sample->loopStart<0) sample->loopStart=0;
     if (sample->loopEnd<=sample->loopStart) sample->loopEnd=length;
-  });
-  ArcField rate=arcNumberField("RATE",rightX,rightValueX,settingsTop+1,fmt::sprintf("%d",sample->centerRate),sample->centerRate,100,384000,1000,"SPEED AT C-4: HIGHER IS FASTER",[this,sample](int value) {
+  }));
+
+  const int rate=sample->centerRate;
+  const ArcPlace rateAt={rightX,rightValueX,settingsTop+1};
+  const ArcRange rates={rate,100,384000,1000};
+  ArcField speed=arcNumberField("RATE",rateAt,fmt::sprintf("%d",rate),rates,
+    "SPEED AT C-4: HIGHER IS FASTER",[this,sample](int value) {
     sample->prepareUndo(false);
     sample->centerRate=value;
     e->notifyPitchTable();
   });
-  rate.step=50;
-  fields.push_back(rate);
-  if (sample->loop) {
-    addSetting("FROM",leftX,leftValueX,settingsTop+2,fmt::sprintf("%d",sample->loopStart),sample->loopStart,0,length,"WHERE THE LOOP STARTS",[sample](int value) {
-      sample->loopStart=MIN(value,sample->loopEnd-1);
-    });
-    addSetting("TO",rightX,rightValueX,settingsTop+2,fmt::sprintf("%d",sample->loopEnd),sample->loopEnd,0,length,"WHERE THE LOOP ENDS",[sample](int value) {
-      sample->loopEnd=MAX(value,sample->loopStart+1);
-    });
-  }
+  speed.step=50;
+  fields.push_back(speed);
+  if (!sample->loop) return;
+
+  // where it loops. These can't cross either
+  const auto addLoopPlace=[&](const char* label, int labelX, int x, int value, const char* hint, const ArcSetter& set) {
+    ArcField field=loopField(label,{labelX,x,settingsTop+2},fmt::sprintf("%d",value),{value,0,length,1},hint,set);
+    stepThroughSample(field,length);
+    fields.push_back(field);
+  };
+  addLoopPlace("FROM",leftX,leftValueX,sample->loopStart,"WHERE THE LOOP STARTS",[sample](int value) {
+    sample->loopStart=MIN(value,sample->loopEnd-1);
+  });
+  addLoopPlace("TO",rightX,rightValueX,sample->loopEnd,"WHERE THE LOOP ENDS",[sample](int value) {
+    sample->loopEnd=MAX(value,sample->loopStart+1);
+  });
+}
+
+// At the bottom: what makes an instrument from it, and what changes the sound of the
+// marked part.
+void FurnaceGUI::arcAddSampleTools(std::vector<ArcField>& fields) {
+  // These come first: from REVERSE, KIT and FADE OUT are equally far, and then down goes
+  // to the one that was added first.
+  fields.push_back(arcButtonField("INSTR",28,toolsTop,"B: MAKE AN INSTRUMENT FROM IT",[this]() {
+    doAction(GUI_ACTION_SAMPLE_MAKE_INS);
+    arcSay("IT IS INSTRUMENT "+arcHexOr(curIns,""));
+  }));
+  fields.push_back(arcButtonField("KIT",28,toolsTop+1,"B: DRUM KIT FROM ALL SAMPLES",[this]() {
+    arcMakeKit();
+  }));
 
   struct SampleTool {
     const char* label;
     int x, y;
     const char* hint;
-    int action;
+    int action; // Furnace's own sample editor does the work
   };
   static const SampleTool tools[]={
     {"TRIM",1,toolsTop,"B: KEEP ONLY START TO END",GUI_ACTION_SAMPLE_TRIM},
@@ -202,7 +247,6 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
       arcSampleAction(action);
     }));
   }
-  return fields;
 }
 
 // One value of the sample, from -1 to 1.
@@ -256,11 +300,12 @@ void FurnaceGUI::drawArcSample(const ArcCanvas& c) {
   drawArcTitle(c,"SAMPLE",arcHexOr(curSample,""),sample->name);
   arcDrawSampleShape(c,sample,waveformTop,MAX(0,sampleSelStart),(sampleSelEnd>0)?sampleSelEnd:(int)sample->samples);
 
-  // the Genesis plays samples as 8-bit: one byte each
+  // the line at the bottom. The Genesis plays samples as 8-bit: one byte each
   unsigned int total=0;
   for (const DivSample* i: e->song.sample) total+=i->samples;
   const float seconds=(sample->centerRate>0)?((float)sample->samples/sample->centerRate):0.0f;
-  c.text(cell,totalsY*cell,fmt::sprintf("%.2f SEC  %dK  ALL SAMPLES %dK",seconds,(sample->samples+1023)/1024,(total+1023)/1024).c_str(),arcColors.dim);
+  const int size=(sample->samples+1023)/1024, totalSize=(total+1023)/1024; // in K, rounded up
+  c.text(cell,totalsY*cell,fmt::sprintf("%.2f SEC  %dK  ALL SAMPLES %dK",seconds,size,totalSize).c_str(),arcColors.dim);
   drawArcFields(c,fields);
 }
 
@@ -335,17 +380,20 @@ std::vector<ArcField> FurnaceGUI::arcWaveFields() {
   const ArcField add=arcButtonField("NEW",1,4,"B: NEW WAVE",[this]() {
     arcNewWave();
   });
+  // without any waves, making one is all there is to do
   DivWavetable* wave=arcWave();
   if (wave==NULL) {
     fields.push_back(add);
     return fields;
   }
 
-  ArcField number=arcNumberField("WAVE",1,6,2,arcHexOr(curWave,""),curWave,0,(int)e->song.wave.size()-1,16,"HOLD B: CHOOSE   B: LISTEN",[this](int value) {
+  // which one
+  const ArcRange numbers={curWave,0,(int)e->song.wave.size()-1,16};
+  ArcField number=arcNumberField("WAVE",{1,6,2},arcHexOr(curWave,""),numbers,chooseHint,[this](int value) {
     arcSelectWave(value);
   });
   number.color=arcColors.cyan;
-  number.inSong=false;
+  number.inSong=false; // looking at another one changes nothing
   fields.push_back(number);
   fields.push_back(add);
   fields.push_back(arcButtonField("CLONE",9,4,"B: MAKE A COPY",[this]() {
@@ -358,19 +406,21 @@ std::vector<ArcField> FurnaceGUI::arcWaveFields() {
   fields.push_back(arcButtonField("SAVE",29,4,"B: SAVE IT TO A FILE",[this]() {
     arcSaveSound(ARC_FILES_WAVES);
   }));
-  const auto addSize=[&](const char* label, int labelX, int x, int value, int max, const char* hint, const std::function<void(int)>& set) {
-    fields.push_back(arcNumberField(label,labelX,x,2,fmt::sprintf("%d",value),value,1,max,16,hint,[this,set](int changed) {
+
+  // its size. The player may be reading the wave, so it has to wait
+  const auto addSize=[&](const char* label, int labelX, int x, int value, const char* hint, const ArcSetter& set) {
+    fields.push_back(arcNumberField(label,{labelX,x,2},fmt::sprintf("%d",value),{value,1,256,16},hint,[this,set](int changed) {
       e->lockEngine([set,changed]() {
         set(changed);
       });
       notifyWaveChange=true;
     }));
   };
-  addSize("LENGTH",11,18,wave->len,256,"HOW MANY STEPS",[wave](int value) {
+  addSize("LENGTH",11,18,wave->len,"HOW MANY STEPS",[wave](int value) {
     for (int i=wave->len; i<value; i++) wave->data[i]=0;
     wave->len=value;
   });
-  addSize("HEIGHT",23,30,wave->max+1,256,"HOW MANY LEVELS",[wave](int value) {
+  addSize("HEIGHT",23,30,wave->max+1,"HOW MANY LEVELS",[wave](int value) {
     wave->max=value-1;
     for (int i=0; i<wave->len; i++) wave->data[i]=MIN(wave->data[i],wave->max);
   });
@@ -397,6 +447,7 @@ void FurnaceGUI::drawArcWave(const ArcCanvas& c) {
     return;
   }
 
+  // the title has the level of the step under the cursor
   const int step=arcWaveStep(), first=firstWaveStepShown(MAX(0,step),wave->len);
   drawArcTitle(c,"WAVE",step<0?"":fmt::sprintf("%d",wave->data[step]),note);
 
@@ -418,6 +469,7 @@ void FurnaceGUI::drawArcWave(const ArcCanvas& c) {
 void FurnaceGUI::arcChangeWave(int across, int up) {
   DivWavetable* wave=arcWave();
   const int step=arcWaveStep();
+  // on the settings above the wave
   if (wave==NULL || step<0) {
     arcChangeField(across,up);
     return;
@@ -427,6 +479,7 @@ void FurnaceGUI::arcChangeWave(int across, int up) {
   e->lockEngine([wave,target,level]() {
     wave->data[target]=level;
   });
+  // the cursor goes along with the pen
   arcFieldAt[ARC_PAGE_WAVE]=waveSettingCount+target;
   notifyWaveChange=true;
   MARK_MODIFIED
