@@ -5361,7 +5361,7 @@ bool FurnaceGUI::loop() {
       }
     }
 
-    if (!mobileUI) {
+    if (!mobileUI && !arcTracker) { // the ARC-D pages use the whole screen
       ImGui::BeginMainMenuBar();
       if (ImGui::BeginMenu(settings.capitalMenuBar?_("File"):_("file"))) {
         if (ImGui::MenuItem(_("new..."),BIND_FOR(GUI_ACTION_NEW))) {
