@@ -429,7 +429,7 @@ String FurnaceGUI::arcPhraseHint(const short* row) {
   if (column==DIV_PAT_NOTE) {
     if (row[column]>=0) return "HOLD B: PITCH  HOLD B, TAP C: CUT";
     // B still down here means the note was just cut
-    return gamepadHeld[ARC_B]?"TAP C AGAIN: NOTE OFF":"B: NOTE";
+    return gamepadHeld[ARC_B]?"TAP C AGAIN: NOTE OFF":"B: NOTE   HOLD B, TAP C,C: NOTE OFF";
   }
   // the name of the instrument; without a number here, of the one B would put in
   if (column==DIV_PAT_INS) {

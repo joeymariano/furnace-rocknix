@@ -308,7 +308,7 @@ void FurnaceGUI::arcAddSampleTools(std::vector<ArcField>& fields) {
     doAction(GUI_ACTION_SAMPLE_MAKE_INS);
     arcSay("IT IS INSTRUMENT "+arcHexOr(curIns,""));
   }));
-  fields.push_back(arcButtonField("KIT",28,toolsTop+1,"B: DRUM KIT FROM ALL SAMPLES",[this]() {
+  fields.push_back(arcButtonField("KIT",28,toolsTop+1,"B: ONE INSTRUMENT, A SAMPLE PER NOTE",[this]() {
     arcMakeKit();
   }));
 
