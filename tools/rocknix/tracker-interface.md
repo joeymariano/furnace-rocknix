@@ -39,7 +39,7 @@ Source: the LSDJ 9.2.6 manual. LSDJ is closed source, so this copies how it beha
 - Adjustable key delay and repeat (LSDJ: Project page). Start with GENMDDJ's 16 and 4 frames.
 - Prelisten: hear notes and instruments while entering them.
 - Not built yet: with a block marked, change every value in it at once (LSDJ: A + D-pad; here B + D-pad would copy the block, so the exact buttons are still to be decided).
-- Not built yet: quick-mark a whole column, then the whole page, by tapping again.
+- Quick-mark a whole column, then everything, by tapping again: A + B, B, B.
 - Screens follow the cursor: from a pattern number to that pattern, from a note to its instrument.
 - Help on the page itself: the bottom line explains the field under the cursor.
 

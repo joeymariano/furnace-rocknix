@@ -1454,6 +1454,13 @@ struct ArcRect {
   int left, top, right, bottom;
 };
 
+// Steps copied from one macro (arcPages.cpp).
+struct ArcMacroPart {
+  String label; // of its column, such as "ARP"
+  std::vector<int> steps;
+  int loop=-1; // which of them the loop starts at, if it came along
+};
+
 // These are in arcTracker.h; the menu is in arcMenus.cpp.
 struct ArcCanvas;
 struct ArcField;
@@ -1965,7 +1972,9 @@ class FurnaceGUI {
   // blocks
   bool arcBlock=false; // marking one, which started here:
   int arcBlockColumn=0, arcBlockRow=0;
+  int arcBlockGrows=0; // how many more times A + B makes it larger
   std::vector<std::vector<unsigned char>> arcSongClip; // copied pattern numbers, by row
+  std::vector<ArcMacroPart> arcMacroClip; // copied steps, by column
 
   // what B is playing
   int arcNotePlaying=-1;
@@ -3495,7 +3504,12 @@ class FurnaceGUI {
   void arcFlip(int x, int y);
   void arcChangePage(int x, int y);
   // blocks, copy and paste
+  int& arcCursorColumn();
+  int& arcCursorRow();
   void arcStartBlock();
+  void arcGrowBlock();
+  ArcRect arcWholeArea(bool everyColumn);
+  String arcBlockHint();
   ArcRect arcMarked();
   bool arcInBlock(int column, int row);
   void arcCopy(bool cut);
@@ -3556,6 +3570,9 @@ class FurnaceGUI {
   void arcTapMacro();
   void arcChangeMacro(int small, int big);
   void arcCutMacro();
+  ArcRect arcMacroArea(bool everyColumn);
+  void arcCopyMacro(bool cut);
+  void arcPasteMacro();
 
   // --- PROJECT (arcProject.cpp) ---
   std::vector<ArcField> arcProjectFields();

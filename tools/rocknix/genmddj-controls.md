@@ -55,6 +55,10 @@ The button you're **already holding** decides what the next one does, so nothing
 | A + Start | Take out the number or block, close up those channels | | Only closes empty gaps |
 | C + Start | Insert what was copied, move those channels down | | Same |
 
+**Blocks.** With A still held, B again marks the whole column, with the cursor at the top so that left/right adds columns; B once more marks everything (from LSDJ; Joey, 2026-12-27). Once the D-pad has stretched a block, B copies it, A held or not.
+
+**Copying on MACRO** has the same buttons as PHRASE. One copied column goes wherever the cursor is, also in another instrument; several go back to their own kind. Cutting takes the steps out.
+
 **Other pages**
 
 | Page | B | B, B | B + C |

@@ -109,6 +109,7 @@ The whole song. Each column is a channel (F1-F6 are FM, S1-S3 are the square wav
 | Hold B, tap A | Copy |
 | C, C | Paste |
 | Hold A, tap B | Mark a block: the D-pad stretches it, B copies, C cancels |
+| Hold A, tap B, B | Mark the whole column, then left/right adds more. B once more: everything |
 | Hold A, tap Start | Take out this number or block and close the gap in those channels |
 | Hold C, tap Start | Insert what you copied and move the rest down |
 
@@ -125,6 +126,7 @@ One channel's pattern: note, instrument (IN), volume (VO) and effects (FX). An e
 | Hold B, tap C | Cut. On a note, tap C twice: OFF, which ends the note |
 | Hold B, tap A / C, C | Copy / paste |
 | Hold A, tap B | Mark a block. B copies it, A cuts it, C cancels |
+| Hold A, tap B, B | Mark the whole column, then left/right adds more. B once more: everything |
 
 ### INSTR
 
@@ -156,6 +158,8 @@ What an instrument does by itself while a note plays, step by step: volume (VOL)
 | B | Add steps |
 | B, B | Loop from here, or no loop. On the last step: loop all of it |
 | Hold B, tap C | End before this step |
+| Hold B, tap A / C, C | Copy / paste, also into another column or instrument |
+| Hold A, tap B | Mark a block, as in PHRASE. Cutting takes the steps out |
 
 The green arrow is where the loop starts, and the line below it shows how far it goes.
 

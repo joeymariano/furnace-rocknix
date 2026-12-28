@@ -707,10 +707,15 @@ static bool hasSteps(const DivInstrumentMacro* macro) {
   return (macro->open&6)==0;
 }
 
+// Only an arpeggio goes this low.
+static bool isArpeggio(const MacroColumn& column) {
+  return column.min==-120;
+}
+
 // In an arpeggio, a step can be a note of its own. Furnace marks those by one bit that
 // differs from the one above it, which also works for negative numbers.
 static bool isFixedNote(const MacroColumn& column, int value) {
-  return column.min==-120 && ((value^(value>>1))&fixedNote);
+  return isArpeggio(column) && ((value^(value>>1))&fixedNote);
 }
 
 // A step as text; "=" is in front of a fixed note.
@@ -750,6 +755,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
       // AUTO: Furnace makes it from an envelope or LFO instead of steps
       String shown=hasSteps(macro)?"--":"AUTO";
       if (filled) shown=macroStepText(columns[i],macro->val[row]);
+      if (arcInBlock(i,row)) c.box(x-1,y-1,macroWidth*cell-4,cell,arcColors.block);
       c.value(x,y,shown.c_str(),filled?arcColors.text:arcColors.dim,selected);
       // an arrow where the loop starts, and a line down to where it ends
       if (filled && row==macro->loop) c.text(x+loopMarkX,y,"@",arcColors.green);
@@ -770,9 +776,12 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   }
 }
 
-// The column is limited where it's drawn: how many there are depends on the type.
+// How many columns there are depends on the type of the instrument.
 void FurnaceGUI::arcMoveMacro(int x, int y) {
-  arcMacroColumn=MAX(0,arcMacroColumn+x);
+  DivInstrument* ins=arcInstrument();
+  if (ins==NULL) return;
+  const int columns=(int)macroColumns(ins,(int)e->song.wave.size()).size();
+  arcMacroColumn=arcClamp(arcMacroColumn+x,columns-1);
   arcMacroRow=arcClamp(arcMacroRow+y,macroMostSteps-1);
 }
 
@@ -849,4 +858,124 @@ void FurnaceGUI::arcCutMacro() {
     if (macro->rel>=row) macro->rel=macroNone;
   });
   arcInstrumentChanged();
+}
+
+// --- MACRO: blocks ---
+
+// From the first to the last step: of the cursor's column, or of the longest one.
+ArcRect FurnaceGUI::arcMacroArea(bool everyColumn) {
+  DivInstrument* ins=arcInstrument();
+  if (ins==NULL) return {0,0,0,-1}; // nothing
+  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const int lastColumn=(int)columns.size()-1;
+  const int current=arcClamp(arcMacroColumn,lastColumn);
+
+  ArcRect area={everyColumn?0:current,0,everyColumn?lastColumn:current,-1};
+  for (int i=area.left; i<=area.right; i++) {
+    if (hasSteps(columns[i].macro)) area.bottom=MAX(area.bottom,columns[i].macro->len-1);
+  }
+  return area;
+}
+
+// Where the loop starts (or the release), after some of the steps were taken out.
+static int markAfterRemoving(int mark, int top, int bottom, int length) {
+  if (mark==macroNone) return macroNone;
+  if (mark>bottom) {
+    mark-=bottom-top+1;
+  } else if (mark>top) {
+    mark=top;
+  }
+  return (mark<length)?mark:macroNone;
+}
+
+// Takes steps out of a macro; the ones below move up.
+static void removeSteps(DivInstrumentMacro* macro, int top, int bottom) {
+  const int removed=bottom-top+1;
+  for (int i=bottom+1; i<macro->len; i++) macro->val[i-removed]=macro->val[i];
+  macro->len-=removed;
+  macro->loop=markAfterRemoving(macro->loop,top,bottom,macro->len);
+  macro->rel=markAfterRemoving(macro->rel,top,bottom,macro->len);
+}
+
+// B + A, or B or A in a block. The loop comes along if all of it is in there. Cutting
+// takes the steps out, because a macro can't have gaps.
+void FurnaceGUI::arcCopyMacro(bool cut) {
+  DivInstrument* ins=arcInstrument();
+  if (ins==NULL) return;
+  const ArcRect marked=arcMarked();
+  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+
+  std::vector<ArcMacroPart> copied;
+  for (int i=marked.left; i<=marked.right && i<(int)columns.size(); i++) {
+    DivInstrumentMacro* macro=columns[i].macro;
+    const int bottom=MIN(marked.bottom,macro->len-1);
+    if (!hasSteps(macro) || marked.top>bottom) continue; // nothing in this column
+
+    ArcMacroPart part;
+    part.label=columns[i].label;
+    part.steps.assign(macro->val+marked.top,macro->val+bottom+1);
+    const bool hasLoop=(macro->loop>=marked.top && macro->loop<macro->len && bottom==macro->len-1);
+    if (hasLoop) part.loop=macro->loop-marked.top;
+    copied.push_back(part);
+
+    if (cut) e->lockEngine([macro,marked,bottom]() {
+      removeSteps(macro,marked.top,bottom);
+    });
+  }
+  if (copied.empty()) {
+    arcSay("NO STEPS HERE");
+    return;
+  }
+  arcMacroClip=copied;
+  if (cut) arcInstrumentChanged();
+  arcSay(cut?"CUT   L2: UNDO":"COPIED");
+}
+
+// A copied step, as far as this column can go. Fixed notes only mean something in an
+// arpeggio.
+static int fitStep(const MacroColumn& column, int step) {
+  const bool isFixed=((step^(step>>1))&fixedNote)!=0;
+  if (isFixed && isArpeggio(column)) return step;
+  if (isFixed) step^=fixedNote;
+  return MAX(column.min,MIN(step,column.max));
+}
+
+// C twice: over what's there, from the cursor down. One column goes wherever the cursor
+// is, also in another instrument. Several go back to their own kind, as in PHRASE.
+void FurnaceGUI::arcPasteMacro() {
+  DivInstrument* ins=arcInstrument();
+  if (ins==NULL) return;
+  if (arcMacroClip.empty()) {
+    arcSay("COPY FIRST: HOLD B, TAP A");
+    return;
+  }
+  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const int current=arcClamp(arcMacroColumn,(int)columns.size()-1);
+  const int top=arcMacroRow;
+
+  bool pasted=false;
+  for (const ArcMacroPart& part: arcMacroClip) {
+    for (int i=0; i<(int)columns.size(); i++) {
+      const bool isTarget=(arcMacroClip.size()==1)?(i==current):(part.label==columns[i].label);
+      const MacroColumn& column=columns[i];
+      DivInstrumentMacro* macro=column.macro;
+      if (!isTarget || !hasSteps(macro)) continue;
+
+      e->lockEngine([&part,&column,macro,top]() {
+        // it may start below the last step, and go on past it
+        const int end=MIN(top+(int)part.steps.size(),macroMostSteps);
+        extendMacro(macro,end,fitStep(column,part.steps[0]));
+        for (int row=top; row<end; row++) macro->val[row]=fitStep(column,part.steps[row-top]);
+        // a loop runs to the end of the macro, so it only fits there
+        if (part.loop>=0 && end==macro->len && top+part.loop<end) macro->loop=top+part.loop;
+      });
+      pasted=true;
+    }
+  }
+  if (!pasted) {
+    arcSay("THAT DOESN'T FIT HERE");
+    return;
+  }
+  arcInstrumentChanged();
+  arcSay("PASTED   L2: UNDO");
 }

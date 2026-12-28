@@ -217,9 +217,8 @@ void FurnaceGUI::drawArcTitle(const ArcCanvas& c, const char* page, const String
 void FurnaceGUI::drawArcHint(const ArcCanvas& c, const String& pageHint) {
   if (drawArcBackup(c)) return;
   const bool showMessage=(arcMessage!="" && !SDL_TICKS_PASSED(SDL_GetTicks(),arcMessageUntil));
-  const String blockHint=(arcPage==ARC_PAGE_SONG)?"B: COPY  HOLD A, TAP START: TAKE OUT":"B: COPY   A: CUT   C: CANCEL";
   String hint=pageHint;
-  if (arcBlock) hint=blockHint;
+  if (arcBlock) hint=arcBlockHint();
   if (showMessage) hint=arcMessage;
   c.box(0,hintY*cell+4,gridCols*cell,12,arcColors.purple);
   c.text(cell,hintY*cell+6,hint.substr(0,gridCols-2).c_str(),arcColors.back);
@@ -481,6 +480,7 @@ int arcClamp(int value, int last) {
 void FurnaceGUI::arcMove(int x, int y) {
   arcTapAt=0; // B, move, B isn't a double tap
   arcClearMessage();
+  arcBlockGrows=0; // stretched by hand: from now on, B copies it
   switch (arcPage) {
     case ARC_PAGE_SONG:
       cursor.xCoarse=arcClamp(cursor.xCoarse+x,e->getTotalChannelCount()-1);
@@ -597,19 +597,85 @@ void FurnaceGUI::arcChangePage(int x, int y) {
 
 // --- blocks, copy and paste -----------------------------------------------------
 
-// A + B on SONG or PHRASE: the D-pad stretches the block from here.
+// Where the cursor is on SONG, PHRASE or MACRO: each keeps it in its own place.
+int& FurnaceGUI::arcCursorColumn() {
+  switch (arcPage) {
+    case ARC_PAGE_SONG: return cursor.xCoarse;
+    case ARC_PAGE_MACRO: return arcMacroColumn;
+    default: return cursor.xFine;
+  }
+}
+
+// The same for its row.
+int& FurnaceGUI::arcCursorRow() {
+  switch (arcPage) {
+    case ARC_PAGE_SONG: return arcSongRow;
+    case ARC_PAGE_MACRO: return arcMacroRow;
+    default: return cursor.y;
+  }
+}
+
+// A + B on SONG, PHRASE or MACRO: the D-pad stretches the block from here.
 void FurnaceGUI::arcStartBlock() {
-  if (arcPage!=ARC_PAGE_SONG && arcPage!=ARC_PAGE_PHRASE) return;
-  if (arcPage==ARC_PAGE_SONG && arcSongRow>=e->curSubSong->ordersLen) return;
+  switch (arcPage) {
+    case ARC_PAGE_SONG:
+      if (arcSongRow>=e->curSubSong->ordersLen) return; // nothing there yet
+      break;
+    case ARC_PAGE_PHRASE:
+    case ARC_PAGE_MACRO:
+      break;
+    default:
+      return;
+  }
+  arcClearMessage();
   arcBlock=true;
-  arcBlockColumn=(arcPage==ARC_PAGE_SONG)?cursor.xCoarse:cursor.xFine;
-  arcBlockRow=(arcPage==ARC_PAGE_SONG)?arcSongRow:cursor.y;
+  arcBlockGrows=2; // the whole column, then everything
+  arcBlockColumn=arcCursorColumn();
+  arcBlockRow=arcCursorRow();
+}
+
+// A still held, B again, as in LSDJ: all rows of this column, and once more for all
+// columns. The cursor goes to the top, so left and right add columns, and what's copied
+// can go right back in at the top of another pattern.
+void FurnaceGUI::arcGrowBlock() {
+  const bool everyColumn=(arcBlockGrows==1);
+  const ArcRect area=arcWholeArea(everyColumn);
+  if (area.bottom<area.top) {
+    arcSay("NO STEPS HERE");
+    return;
+  }
+  arcBlockGrows--;
+  arcBlockColumn=area.right;
+  arcBlockRow=area.bottom;
+  arcCursorColumn()=area.left;
+  arcCursorRow()=area.top;
+  arcSelectCursor();
+}
+
+// From the first to the last row, of the cursor's column or of all.
+ArcRect FurnaceGUI::arcWholeArea(bool everyColumn) {
+  if (arcPage==ARC_PAGE_MACRO) return arcMacroArea(everyColumn);
+  const DivSubSong* sub=e->curSubSong;
+  const bool isSong=(arcPage==ARC_PAGE_SONG);
+  const int lastRow=(isSong?sub->ordersLen:sub->patLen)-1;
+  // in a phrase: note, instrument and volume, then two for each effect
+  const int lastColumn=isSong?(e->getTotalChannelCount()-1):(2+e->curPat[cursor.xCoarse].effectCols*2);
+  if (everyColumn) return {0,0,lastColumn,lastRow};
+  return {arcCursorColumn(),0,arcCursorColumn(),lastRow};
+}
+
+// The bottom line while something is being marked.
+String FurnaceGUI::arcBlockHint() {
+  if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
+    return (arcBlockGrows==2)?"TAP B AGAIN: ALL ROWS":"TAP B AGAIN: EVERYTHING";
+  }
+  if (arcPage==ARC_PAGE_SONG) return "B: COPY  HOLD A, TAP START: TAKE OUT";
+  return "B: COPY   A: CUT   C: CANCEL";
 }
 
 // The marked block, or just the cursor.
 ArcRect FurnaceGUI::arcMarked() {
-  const int column=(arcPage==ARC_PAGE_SONG)?cursor.xCoarse:cursor.xFine;
-  const int row=(arcPage==ARC_PAGE_SONG)?arcSongRow:cursor.y;
+  const int column=arcCursorColumn(), row=arcCursorRow();
   ArcRect marked={column,row,column,row};
   if (arcBlock) {
     marked.left=MIN(column,arcBlockColumn);
@@ -627,7 +693,7 @@ bool FurnaceGUI::arcInBlock(int column, int row) {
   return column>=marked.left && column<=marked.right && row>=marked.top && row<=marked.bottom;
 }
 
-// SONG has a clipboard of its own; PHRASE uses Furnace's.
+// SONG and MACRO have a clipboard of their own; PHRASE uses Furnace's.
 void FurnaceGUI::arcCopy(bool cut) {
   const ArcRect marked=arcMarked();
   arcTapAt=0;
@@ -652,6 +718,8 @@ void FurnaceGUI::arcCopy(bool cut) {
     doCopy(cut,true,selStart,selEnd);
     arcSelectCursor();
     arcSay(cut?"CUT":"COPIED");
+  } else if (arcPage==ARC_PAGE_MACRO) {
+    arcCopyMacro(cut);
   }
   arcBlock=false;
 }
@@ -685,6 +753,8 @@ void FurnaceGUI::arcPaste() {
     cursor=here; // Furnace moves it past what was pasted
     arcSelectCursor();
     arcSay("PASTED");
+  } else if (arcPage==ARC_PAGE_MACRO) {
+    arcPasteMacro();
   }
 }
 

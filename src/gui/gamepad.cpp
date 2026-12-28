@@ -229,11 +229,16 @@ void FurnaceGUI::gamepadPress(int button) {
   }
 }
 
-// While a block is being marked, these three finish it.
+// While a block is being marked, these three finish it. Only B with A still held from
+// starting it makes it larger, until the D-pad has stretched it.
 bool FurnaceGUI::gamepadPressInBlock(int button) {
   switch (button) {
     case ARC_B:
-      arcCopy(false);
+      if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
+        arcGrowBlock();
+      } else {
+        arcCopy(false);
+      }
       return true;
     case ARC_A:
       // SONG: nothing yet, A is held there for A + Start
