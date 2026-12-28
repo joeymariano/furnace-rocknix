@@ -154,8 +154,10 @@ What an instrument does by itself while a note plays, step by step: volume (VOL)
 | Buttons | What they do |
 |---|---|
 | B | Add steps |
-| B, B | Loop from here, or no loop |
+| B, B | Loop from here, or no loop. On the last step: loop all of it |
 | Hold B, tap C | End before this step |
+
+The green arrow is where the loop starts, and the line below it shows how far it goes.
 
 ### PROJECT
 

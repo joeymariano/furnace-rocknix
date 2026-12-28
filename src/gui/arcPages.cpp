@@ -751,7 +751,9 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
       String shown=hasSteps(macro)?"--":"AUTO";
       if (filled) shown=macroStepText(columns[i],macro->val[row]);
       c.value(x,y,shown.c_str(),filled?arcColors.text:arcColors.dim,selected);
+      // an arrow where the loop starts, and a line down to where it ends
       if (filled && row==macro->loop) c.text(x+loopMarkX,y,"@",arcColors.green);
+      if (filled && row>macro->loop) c.box(x+loopMarkX+3,y-1,2,cell,arcColors.green);
     }
   }
 
@@ -761,8 +763,10 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
     drawArcHint(c,"MADE FROM AN ENVELOPE OR LFO");
   } else if (arcMacroRow>=macro->len) {
     drawArcHint(c,String(columns[arcMacroColumn].hint)+"   B: ADD STEPS");
+  } else if (arcMacroRow==macro->len-1) {
+    drawArcHint(c,"B,B: LOOP ALL   HOLD B, TAP C: REMOVE");
   } else {
-    drawArcHint(c,"HOLD B, TAP C: END HERE  B,B: LOOP");
+    drawArcHint(c,"B,B: LOOP HERE   HOLD B, TAP C: END");
   }
 }
 
@@ -781,7 +785,17 @@ DivInstrumentMacro* FurnaceGUI::arcCurrentMacro() {
   return hasSteps(macro)?macro:NULL;
 }
 
-// B past the end: steps up to here. B twice on a step: the loop starts there.
+// Makes a macro longer. The new steps repeat the last one; the first one of all is
+// "first".
+static void extendMacro(DivInstrumentMacro* macro, int length, int first) {
+  const int last=(macro->len>0)?macro->val[macro->len-1]:first;
+  for (int i=macro->len; i<length; i++) macro->val[i]=last;
+  if (length>macro->len) macro->len=length;
+}
+
+// B past the end: steps up to here. B twice on a step: the loop starts there. On the last
+// step it goes back to the first: that's where a loop ends, and one step over and over
+// would sound like no loop at all (Joey, 2026-12-27).
 void FurnaceGUI::arcTapMacro() {
   DivInstrumentMacro* macro=arcCurrentMacro();
   if (macro==NULL) return;
@@ -793,16 +807,17 @@ void FurnaceGUI::arcTapMacro() {
     const DivInstrument* ins=arcInstrument();
     const int first=(macro==&ins->std.volMacro)?loudestVolume(ins):0;
     e->lockEngine([macro,row,first]() {
-      // the new steps repeat the last one
-      const int last=(macro->len>0)?macro->val[macro->len-1]:first;
-      for (int i=macro->len; i<=row; i++) macro->val[i]=last;
-      macro->len=row+1;
+      extendMacro(macro,row+1,first);
     });
+    arcTapAt=0; // tapping again to listen isn't the start of a loop
     arcInstrumentChanged();
   } else if (doubleTap) {
-    // on the step where it already loops: no loop
-    macro->loop=(macro->loop==row)?macroNone:row;
+    // where it already loops from: no loop
+    const int start=(row==macro->len-1)?0:row;
+    const bool stops=(macro->loop==start);
+    macro->loop=stops?macroNone:start;
     arcInstrumentChanged();
+    arcSay(stops?"NO LOOP":("LOOPS FROM "+arcHexOr(start,"")+" TO "+arcHexOr(macro->len-1,"")));
   }
   arcPlayNote(curIns,arcAuditionNote);
 }

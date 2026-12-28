@@ -59,7 +59,7 @@ The button you're **already holding** decides what the next one does, so nothing
 
 | Page | B | B, B | B + C |
 |---|---|---|---|
-| MACRO | Add steps | Loop from here, or no loop | End before this step |
+| MACRO | Add steps | Loop from here, or no loop; on the last step: loop all | End before this step |
 | GROOVE | New groove, add rows | The song uses this groove | End before this row; first row: remove the last groove |
 | WAVE, on a step | Listen | | A ready-made shape, another each time |
 

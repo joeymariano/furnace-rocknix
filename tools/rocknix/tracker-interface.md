@@ -102,6 +102,8 @@ Different from GENMDDJ, because Furnace is:
 - L2 and R2 only work on SONG, PHRASE, INSTR, MACRO and SAMPLE: Furnace can't undo
   the rest, and would undo the last note instead.
 - MACRO instead of TABLE: B adds steps, B twice sets or removes the loop, B + C ends it.
+  B twice on the last step loops all of it: Joey's first arpeggio (2026-12-27) looped only
+  its last step, which sounds like no loop.
 - GROOVE: the first column is the song's own speed, which Furnace treats as a
   groove. Only the last groove can be removed: effect 09 counts on the numbers.
 - Samples play on FM6. KIT on SAMPLE puts every sample on its own note from C-4 up.
