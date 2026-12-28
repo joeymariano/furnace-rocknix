@@ -183,6 +183,15 @@ A whole song (131 s) takes 10 s to work out with YMFM, 67 s with NUKED.
 **Not tested yet:** OUTPUT and BT QUALITY with real headphones, and the sound over Bluetooth
 while editing (what Joey heard breaking up; that was with NUKED and a buffer of 2048).
 
-**Next:** find logical places for the list above with Joey; rename and delete
+**Added 2026-12-27, from Joey's first afternoon with it, tested on the ARC-D with the
+pretend controller:**
+
+- MACRO: copy, cut, paste and blocks; the loop fix above; a line that shows the loop.
+- SAMPLE: a cursor in the waveform and marking a part. TRIM without a marked part did
+  nothing and still said DONE; now it asks for one. The tools that change a sample ask first.
+- Whole columns and everything can be marked on SONG, PHRASE and MACRO.
+- FILES: SAVE AS instead of RENAME.
+
+**Next:** find logical places for the list above with Joey; delete
 files; change every value in a block at once. Joey's favorites for later
 (2026-12-26): GENMDDJ's Live mode and Echo.
