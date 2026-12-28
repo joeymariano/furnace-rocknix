@@ -185,7 +185,7 @@ Your songs. Hold **C** and tap **B** for the menu:
 
 | | |
 |---|---|
-| OPEN, SAVE, RENAME | RENAME gives the song you're working on another name |
+| OPEN, SAVE, SAVE AS | SAVE AS keeps the file you have, and goes on in a new one with another name |
 | NEW | An empty song. It asks for which console |
 | WAV | Export to listen to |
 | VGM | Export for real chips and VGM players |

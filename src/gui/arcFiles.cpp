@@ -44,7 +44,7 @@ struct FileAction {
 static const FileAction fileActions[]={
   {"OPEN","B: OPEN THIS SONG"},
   {"SAVE","B: SAVE YOUR SONG HERE"},
-  {"RENAME","B: CHANGE THIS SONG'S NAME"},
+  {"SAVE AS","B: SAVE YOUR SONG WITH A NEW NAME"},
   {"NEW","B: START AN EMPTY SONG"},
   {"WAV","B: EXPORT YOUR SONG TO LISTEN TO"},
   {"VGM","B: EXPORT YOUR SONG FOR REAL CHIPS"},
@@ -54,7 +54,7 @@ static const FileAction fileActions[]={
 enum FileActions {
   FILE_OPEN=0,
   FILE_SAVE,
-  FILE_RENAME,
+  FILE_SAVE_AS,
   FILE_NEW,
   FILE_WAV,
   FILE_VGM,
@@ -184,7 +184,7 @@ void FurnaceGUI::arcListFiles() {
     if (folder+arcFiles[i]==inUse) arcFileRow=i;
   }
   arcFilesMenu=false;
-  arcRenaming=false;
+  arcSavingAs=false;
   arcClearMessage();
 }
 
@@ -193,11 +193,9 @@ bool FurnaceGUI::arcOnNewFile() {
   return arcFileRow>=(int)arcFiles.size();
 }
 
-// The name being typed under the cursor: a new song's, or a song's new one.
+// The name being typed, if the cursor is on the empty slot.
 String* FurnaceGUI::arcTypedName() {
-  if (arcFileKind!=ARC_FILES_SONGS) return NULL;
-  if (arcRenaming) return &arcRename;
-  return arcOnNewFile()?&arcNewName:NULL;
+  return (arcFileKind==ARC_FILES_SONGS && arcOnNewFile())?&arcNewName:NULL;
 }
 
 // All rows, with the empty slot.
@@ -216,7 +214,7 @@ String FurnaceGUI::arcFileLabel(const String& name) {
 // The bottom line: what B does here.
 String FurnaceGUI::arcFilesHint() {
   if (arcFilesMenu) return fileActions[arcFilesAction].hint;
-  if (arcRenaming) return "HOLD B: CHANGE  HOLD C, TAP B: DONE";
+  if (arcSavingAs) return "HOLD B: CHANGE  HOLD C, TAP B: SAVE";
   if (arcFiles.empty() && arcFileKind!=ARC_FILES_SONGS) return "NOTHING HERE  HOLD C, TAP B: BACK";
   if (!arcOnNewFile() && isFolder(arcFiles[arcFileRow])) return "B: OPEN FOLDER";
   if (arcFileKind==ARC_FILES_SONGS) {
@@ -248,7 +246,7 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
   for (int line=0; line<listRows && firstRow+line<arcFileRowCount(); line++) {
     const int row=firstRow+line, y=(listTop+line)*cell;
     const bool selected=(row==arcFileRow);
-    if (row<(int)arcFiles.size() && !(selected && arcRenaming)) {
+    if (row<(int)arcFiles.size()) {
       const String& name=arcFiles[row];
       ImU32 color=arcColors.text;
       if (folder+name==inUse) color=arcColors.green; // the one that's open
@@ -256,12 +254,9 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
       c.value(2*cell,y,arcFileLabel(name).c_str(),color,selected);
       continue;
     }
-    // a name that's typed letter by letter
-    const bool isRename=(row<(int)arcFiles.size());
-    const String& typed=isRename?arcRename:arcNewName;
-    const String placeholder=isRename?"":"(NEW FILE)";
-    const String& label=typed.empty()?placeholder:typed;
-    c.text(2*cell,y,label.c_str(),typed.empty()?arcColors.dim:arcColors.yellow);
+    // the empty slot: a name that's typed letter by letter
+    const String label=arcNewName.empty()?"(NEW FILE)":arcNewName;
+    c.text(2*cell,y,label.c_str(),arcNewName.empty()?arcColors.dim:arcColors.yellow);
     if (selected) {
       // the letter being changed is marked; past the end it's a space
       const String letter=(arcLetter<(int)label.size())?label.substr(arcLetter,1):" ";
@@ -292,7 +287,7 @@ void FurnaceGUI::drawArcFilesMenu(const ArcCanvas& c) {
 
 // --- buttons ----------------------------------------------------------------------
 
-// Up and down, in the menu if it's open. Leaving a name half typed drops it.
+// Up and down, in the menu if it's open. Leaving SAVE AS's name drops it.
 void FurnaceGUI::arcMoveFiles(int y) {
   if (arcFilesMenu) {
     arcFilesAction=arcClamp(arcFilesAction+y,FILE_ACTION_COUNT-1);
@@ -300,9 +295,10 @@ void FurnaceGUI::arcMoveFiles(int y) {
   }
   arcFileRow=arcClamp(arcFileRow+y,arcFileRowCount()-1);
   arcLetter=0;
-  if (arcRenaming && y!=0) {
-    arcRenaming=false;
-    arcSay("NAME NOT CHANGED");
+  if (arcSavingAs && y!=0) {
+    arcSavingAs=false;
+    arcNewName="";
+    arcSay("NOT SAVED");
   }
 }
 
@@ -313,10 +309,10 @@ void FurnaceGUI::arcChangeFileName(int small, int big) {
 }
 
 // C + B: the menu for songs, or back to where the other lists were opened from.
-// While renaming, the new name is done.
+// While typing a name for SAVE AS, the name is done.
 void FurnaceGUI::arcOpenFilesMenu() {
-  if (arcRenaming) {
-    arcFinishRename();
+  if (arcSavingAs) {
+    arcFinishSaveAs();
     return;
   }
   if (arcFileKind==ARC_FILES_BACKUPS) {
@@ -347,7 +343,7 @@ String FurnaceGUI::arcFileQuestion() {
       case FILE_VGM:
         return fileExists(arcExportPath(".vgm").c_str())==1?"REPLACE THE LAST VGM? B: SURE":"";
       // these lose nothing
-      case FILE_RENAME:
+      case FILE_SAVE_AS:
       case FILE_BACKUPS:
       case FILE_CLOSE:
         return "";
@@ -380,7 +376,7 @@ void FurnaceGUI::arcTapFiles() {
   }
 
   // the menu: these need a song under the cursor
-  if (onFolder && (arcFilesAction==FILE_OPEN || arcFilesAction==FILE_SAVE || arcFilesAction==FILE_RENAME)) {
+  if (onFolder && (arcFilesAction==FILE_OPEN || arcFilesAction==FILE_SAVE)) {
     arcSay("THAT'S A FOLDER");
     return;
   }
@@ -390,7 +386,7 @@ void FurnaceGUI::arcTapFiles() {
   switch (arcFilesAction) {
     case FILE_OPEN: arcOpenSong(); break;
     case FILE_SAVE: arcSaveSong(); break;
-    case FILE_RENAME: arcStartRename(); break;
+    case FILE_SAVE_AS: arcStartSaveAs(); break;
     case FILE_NEW: arcOpenChipMenu(ARC_CHIPS_NEW_SONG); break; // which console?
     case FILE_WAV: arcExportWav(); break;
     case FILE_VGM: arcExportVGM(); break;
@@ -481,47 +477,33 @@ void FurnaceGUI::arcSaveSong() {
   arcSay("SAVED");
 }
 
-// Puts the song's name where its letters can be changed. C + B finishes it.
-void FurnaceGUI::arcStartRename() {
-  if (arcOnNewFile()) {
-    arcSay("PICK A SONG FIRST");
-    return;
-  }
-  arcRename=baseName(arcFiles[arcFileRow]);
-  arcLetter=0;
-  arcRenaming=true;
+// The first free one of "evil-2", "evil-3"...
+static String nextName(const String& folder, const String& name) {
+  int number=2;
+  const auto numbered=[&]() {
+    return name+fmt::sprintf("-%d",number);
+  };
+  while (fileExists((folder+numbered()+".fur").c_str())==1) number++;
+  return numbered();
 }
 
-// Renames the file, unless the name is empty or taken.
-void FurnaceGUI::arcFinishRename() {
-  // it keeps its ending, such as .fur
-  const String oldPath=arcFilePath();
-  const String newName=arcRename+oldPath.substr(oldPath.rfind('.'));
-  const String newPath=arcFilesFolder()+newName;
-  if (arcRename.empty()) {
-    arcSay("IT NEEDS A NAME");
+// SAVE AS: goes to the empty slot, with a name to start from. C + B saves it.
+void FurnaceGUI::arcStartSaveAs() {
+  const String name=arcOpenSongName();
+  if (!name.empty()) arcNewName=nextName(arcFilesFolder(),name);
+  arcFileRow=(int)arcFiles.size();
+  arcLetter=0;
+  arcSavingAs=true;
+}
+
+// Never over another song. From here on, this is the file that SAVE writes to; the one it
+// came from stays as it was.
+void FurnaceGUI::arcFinishSaveAs() {
+  if (fileExists(arcNewFilePath().c_str())!=0) {
+    arcSay("THAT NAME IS TAKEN");
     return;
   }
-  if (newPath!=oldPath) {
-    if (fileExists(newPath.c_str())!=0) {
-      arcSay("THAT NAME IS TAKEN");
-      return;
-    }
-    if (rename(oldPath.c_str(),newPath.c_str())!=0) {
-      arcSay("COULD NOT RENAME IT");
-      return;
-    }
-    // the open song goes on being saved to the same file
-    if (curFileName==oldPath) curFileName=newPath;
-    arcRunAfterSave();
-  }
-  // the list is sorted anew: put the cursor back on it
-  arcListFiles();
-  for (size_t i=0; i<arcFiles.size(); i++) {
-    if (arcFiles[i]==newName) arcFileRow=i;
-  }
-  arcLetter=0;
-  arcSay(newPath==oldPath?"NAME NOT CHANGED":"RENAMED");
+  arcSaveSong();
 }
 
 // An empty song for the console chosen in the menu (arcProject.cpp).

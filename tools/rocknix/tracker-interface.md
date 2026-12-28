@@ -111,7 +111,7 @@ Different from GENMDDJ, because Furnace is:
   or step by step in MACRO's WAV column.
 - WAVE works, but the Genesis chips don't use wavetables. FILES > NEW asks which
   console the song is for.
-- FILES: renaming and deleting are left out. Names are for new files only.
+- FILES: SAVE AS took the place of RENAME (Joey, 2026-12-27). Deleting is left out.
 
 Good to know:
 
