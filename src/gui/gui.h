@@ -1971,10 +1971,11 @@ class FurnaceGUI {
 
   // blocks
   bool arcBlock=false; // marking one, which started here:
-  int arcBlockColumn=0, arcBlockRow=0;
+  int arcBlockColumn=0, arcBlockRow=0; // on SAMPLE, the column is a place in the sample
   int arcBlockGrows=0; // how many more times A + B makes it larger
   std::vector<std::vector<unsigned char>> arcSongClip; // copied pattern numbers, by row
   std::vector<ArcMacroPart> arcMacroClip; // copied steps, by column
+  int arcSampleCursor=0; // where the cursor is in SAMPLE's waveform
 
   // what B is playing
   int arcNotePlaying=-1;
@@ -3602,7 +3603,12 @@ class FurnaceGUI {
   void arcAddSampleSettings(std::vector<ArcField>& fields, DivSample* sample);
   void arcAddSampleTools(std::vector<ArcField>& fields);
   void drawArcSample(const ArcCanvas& c);
-  void arcSampleAction(int action);
+  void arcSampleAction(int action, const String& name);
+  bool arcSamplePart(int& start, int& end);
+  bool arcOnWaveform();
+  void arcMoveOnWaveform(int x);
+  void arcStartSampleMark();
+  void arcMarkWholeSample();
   void arcMakeKit();
   DivWavetable* arcWave();
   void arcSelectWave(int which);

@@ -207,7 +207,9 @@ What every channel sounds like, live. X mutes the channel with the frame, Y solo
 
 ![SAMPLE](tools/rocknix/screenshots/sample.png)
 
-Recorded sounds, such as drums. ADD brings in a file as a new sample; OPEN puts a file over this one. Set START and END and choose TRIM to keep only that part. LOUDER, REVERSE, FADE IN and FADE OUT change it.
+Recorded sounds, such as drums. ADD brings in a file as a new sample; OPEN puts a file over this one.
+
+To work on a part of it, move down into the waveform. Left/right moves the cursor, and faster with **A** held. Hold **A** and tap **B** to start marking, move to the other end, and press **B** (or **C** to unmark). START and END show the marked part, and can be changed too. TRIM keeps only that part; LOUDER, REVERSE, FADE IN and FADE OUT change it, or the whole sample if nothing is marked. They all ask first, and L2 undoes them.
 
 To play it in a song: **INSTR** makes an instrument from this sample, and **KIT** makes a drum kit from all of them, one on each note from C-4 up. On the Genesis, samples play on channel F6.
 

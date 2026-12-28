@@ -28,6 +28,7 @@
 
 // In characters. The settings are close together so that the waveform can be tall.
 static const int waveformTop=6, waveformRows=13;
+static const int waveformFieldY=waveformTop+1; // the row it counts as, for the D-pad
 static const int settingsTop=20, toolsTop=24, totalsY=27;
 static const int leftX=1, leftValueX=7, rightX=19, rightValueX=25;
 
@@ -42,18 +43,93 @@ void FurnaceGUI::arcSelectSample(int which) {
   curSample=arcClamp(which,(int)e->song.sample.size()-1);
   sampleSelStart=-1; // no part marked: all of it
   sampleSelEnd=-1;
+  arcSampleCursor=0;
   updateSampleTex=true;
 }
 
-// Furnace's own sample tools, on the part between START and END.
-void FurnaceGUI::arcSampleAction(int action) {
+// The marked part of the sample. False if nothing is: then it's all of it.
+bool FurnaceGUI::arcSamplePart(int& start, int& end) {
+  const DivSample* sample=arcSample();
+  const int length=(sample==NULL)?0:(int)sample->samples;
+  // it can be shorter than when the part was marked
+  start=arcClamp(sampleSelStart,length);
+  end=arcClamp(sampleSelEnd,length);
+  if (end>start) return true;
+  start=0;
+  end=length;
+  return false;
+}
+
+// Furnace's own sample tools, on the marked part or else on all of it. They ask first
+// (Joey, 2026-12-27).
+void FurnaceGUI::arcSampleAction(int action, const String& name) {
   const DivSample* sample=arcSample();
   if (sample->depth!=DIV_SAMPLE_DEPTH_8BIT && sample->depth!=DIV_SAMPLE_DEPTH_16BIT) {
     arcSay("ONLY FOR 8 AND 16 BIT SAMPLES");
     return;
   }
+
+  int start=0, end=0;
+  const bool isMarked=arcSamplePart(start,end);
+  const bool isTrim=(action==GUI_ACTION_SAMPLE_TRIM);
+  // keeping all of it would change nothing
+  if (isTrim && end-start==(int)sample->samples) {
+    arcSay("MARK A PART FIRST: HOLD A, TAP B");
+    return;
+  }
+
+  String question=name+(isMarked?": THE MARKED PART? B: SURE":": ALL OF IT? B: SURE");
+  if (isTrim) question="KEEP ONLY THE MARKED PART? B: SURE";
+  if (!arcAskTwice(question)) return;
   doAction(action);
   arcSay("DONE   L2: UNDO");
+}
+
+// --- SAMPLE: the waveform's cursor ---
+
+// Whether the cursor is in the waveform, not on a setting or a button.
+bool FurnaceGUI::arcOnWaveform() {
+  if (arcPage!=ARC_PAGE_SAMPLE) return false;
+  std::vector<ArcField> fields=arcFields();
+  const ArcField* current=arcCurrentField(fields);
+  return current!=NULL && current->y==waveformFieldY;
+}
+
+// Left and right in it, a dot at a time, or 1/16 of the sample with A held. While
+// marking, the marked part goes from where that started to here.
+void FurnaceGUI::arcMoveOnWaveform(int x) {
+  const DivSample* sample=arcSample();
+  if (sample==NULL) return;
+  const int length=sample->samples;
+  const int step=MAX(1,length/(gamepadHeld[ARC_A]?16:(pageWidth*cell)));
+  arcSampleCursor=arcClamp(arcSampleCursor+x*step,length);
+  if (!arcBlock) return;
+  sampleSelStart=MIN(arcBlockColumn,arcSampleCursor);
+  sampleSelEnd=MAX(arcBlockColumn,arcSampleCursor);
+}
+
+// A + B, from anywhere on the page: goes to the waveform and marks from its cursor on.
+void FurnaceGUI::arcStartSampleMark() {
+  if (arcSample()==NULL) return;
+  const std::vector<ArcField> fields=arcFields();
+  for (size_t i=0; i<fields.size(); i++) {
+    if (fields[i].y==waveformFieldY) arcFieldAt[ARC_PAGE_SAMPLE]=i;
+  }
+  arcClearMessage();
+  arcBlock=true;
+  arcBlockGrows=1; // all of it
+  arcBlockColumn=arcSampleCursor;
+  sampleSelStart=-1; // what was marked before isn't anymore
+  sampleSelEnd=-1;
+}
+
+// B again with A still held.
+void FurnaceGUI::arcMarkWholeSample() {
+  arcBlockGrows=0;
+  arcBlockColumn=0;
+  arcSampleCursor=arcSample()->samples;
+  sampleSelStart=0;
+  sampleSelEnd=arcSampleCursor;
 }
 
 // Every sample on its own note, from C-4 up. As on GENMDDJ: one drum kit.
@@ -121,6 +197,14 @@ std::vector<ArcField> FurnaceGUI::arcSampleFields() {
     arcSay("DELETED");
   }));
 
+  // the waveform: drawArcSample draws it, this is only for the cursor to go to
+  int start=0, end=0;
+  ArcField waveform;
+  waveform.labelX=waveform.x=pageX;
+  waveform.y=waveformFieldY;
+  waveform.hint=arcSamplePart(start,end)?"B: LISTEN   BELOW: CHANGE THIS PART":"HOLD A, TAP B: MARK A PART  B: LISTEN";
+  fields.push_back(waveform);
+
   arcAddSampleMarks(fields,sample);
   arcAddSampleSettings(fields,sample);
   arcAddSampleTools(fields);
@@ -136,9 +220,9 @@ static void stepThroughSample(ArcField& field, int length) {
 
 // START and END: the part that the tools work on. Marking isn't a change to the song.
 void FurnaceGUI::arcAddSampleMarks(std::vector<ArcField>& fields, DivSample* sample) {
-  // nothing marked means all of it
   const int length=sample->samples;
-  const int start=MAX(0,sampleSelStart), end=(sampleSelEnd>0)?sampleSelEnd:length;
+  int start=0, end=0;
+  arcSamplePart(start,end);
 
   const auto addMark=[&](const char* label, int labelX, int x, int value, const ArcSetter& set) {
     const ArcPlace at={labelX,x,settingsTop};
@@ -235,16 +319,15 @@ void FurnaceGUI::arcAddSampleTools(std::vector<ArcField>& fields) {
     int action; // Furnace's own sample editor does the work
   };
   static const SampleTool tools[]={
-    {"TRIM",1,toolsTop,"B: KEEP ONLY START TO END",GUI_ACTION_SAMPLE_TRIM},
+    {"TRIM",1,toolsTop,"B: KEEP ONLY THE MARKED PART",GUI_ACTION_SAMPLE_TRIM},
     {"LOUDER",10,toolsTop,"B: AS LOUD AS IT CAN BE",GUI_ACTION_SAMPLE_NORMALIZE},
     {"REVERSE",19,toolsTop,"B: BACKWARDS",GUI_ACTION_SAMPLE_REVERSE},
     {"FADE IN",1,toolsTop+1,"B: FROM SILENT TO FULL",GUI_ACTION_SAMPLE_FADE_IN},
     {"FADE OUT",10,toolsTop+1,"B: FROM FULL TO SILENT",GUI_ACTION_SAMPLE_FADE_OUT}
   };
   for (const SampleTool& i: tools) {
-    const int action=i.action;
-    fields.push_back(arcButtonField(i.label,i.x,i.y,i.hint,[this,action]() {
-      arcSampleAction(action);
+    fields.push_back(arcButtonField(i.label,i.x,i.y,i.hint,[this,&i]() {
+      arcSampleAction(i.action,i.label);
     }));
   }
 }
@@ -256,6 +339,11 @@ static float sampleAt(const DivSample* sample, unsigned int pos) {
   return 0.0f;
 }
 
+// Where a place in a sample is in the picture of it, in dots.
+static int waveformDot(int pos, int length) {
+  return pageX*cell+(int)((long long)pos*(pageWidth*cell-1)/MAX(1,length));
+}
+
 // From row "top" down: as tall as on SAMPLE, or less if the page ends first. The part
 // from start to end is lit up.
 void arcDrawSampleShape(const ArcCanvas& c, const DivSample* sample, int top, int start, int end) {
@@ -264,9 +352,11 @@ void arcDrawSampleShape(const ArcCanvas& c, const DivSample* sample, int top, in
   const unsigned int length=(sample==NULL)?0:sample->samples;
   if (length==0) return;
 
-  const auto dotOf=[&](int pos) {
-    return x+(int)((long long)pos*(width-1)/length);
-  };
+  // a part of it: a block behind it, so that silence can be seen to be marked too
+  if (start>0 || end<(int)length) {
+    const int left=waveformDot(start,length);
+    c.box(left,y,waveformDot(end,length)-left+1,height,arcColors.block);
+  }
   const unsigned int lookPerDot=16; // enough to see the shape, however long it is
   for (int i=0; i<width; i++) {
     const unsigned int from=(unsigned long long)i*length/width, to=(unsigned long long)(i+1)*length/width;
@@ -281,8 +371,8 @@ void arcDrawSampleShape(const ArcCanvas& c, const DivSample* sample, int top, in
     c.box(x+i,y+highest,1,lowest-highest+1,marked?arcColors.green:arcColors.dim);
   }
   if (sample->loop) {
-    c.box(dotOf(sample->loopStart),y,1,height,arcColors.purple);
-    c.box(dotOf(sample->loopEnd),y,1,height,arcColors.purple);
+    c.box(waveformDot(sample->loopStart,length),y,1,height,arcColors.purple);
+    c.box(waveformDot(sample->loopEnd,length),y,1,height,arcColors.purple);
   }
 }
 
@@ -298,7 +388,14 @@ void FurnaceGUI::drawArcSample(const ArcCanvas& c) {
     return;
   }
   drawArcTitle(c,"SAMPLE",arcHexOr(curSample,""),sample->name);
-  arcDrawSampleShape(c,sample,waveformTop,MAX(0,sampleSelStart),(sampleSelEnd>0)?sampleSelEnd:(int)sample->samples);
+  int start=0, end=0;
+  arcSamplePart(start,end);
+  arcDrawSampleShape(c,sample,waveformTop,start,end);
+  // the cursor. The sample may have got shorter
+  arcSampleCursor=arcClamp(arcSampleCursor,sample->samples);
+  if (arcOnWaveform()) {
+    c.box(waveformDot(arcSampleCursor,sample->samples),waveformTop*cell-2,1,waveformRows*cell+4,arcColors.pink);
+  }
 
   // the line at the bottom. The Genesis plays samples as 8-bit: one byte each
   unsigned int total=0;

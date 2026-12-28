@@ -232,20 +232,24 @@ void FurnaceGUI::gamepadPress(int button) {
 // While a block is being marked, these three finish it. Only B with A still held from
 // starting it makes it larger, until the D-pad has stretched it.
 bool FurnaceGUI::gamepadPressInBlock(int button) {
+  const bool isSample=(arcPage==ARC_PAGE_SAMPLE);
   switch (button) {
     case ARC_B:
       if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
         arcGrowBlock();
+      } else if (isSample) {
+        arcBlock=false; // the part stays marked, for the tools below it
       } else {
         arcCopy(false);
       }
       return true;
     case ARC_A:
-      // SONG: nothing yet, A is held there for A + Start
-      if (arcPage!=ARC_PAGE_SONG) arcCopy(true);
+      // SONG: nothing yet, A is held there for A + Start. SAMPLE: A goes farther
+      if (arcPage!=ARC_PAGE_SONG && !isSample) arcCopy(true);
       return true;
     case ARC_C:
       arcBlock=false;
+      if (isSample) sampleSelStart=sampleSelEnd=-1; // nothing marked
       return true;
   }
   return false;

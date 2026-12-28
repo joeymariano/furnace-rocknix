@@ -510,6 +510,14 @@ void FurnaceGUI::arcMove(int x, int y) {
     case ARC_PAGE_SCOPE:
       arcMoveScope(x,y);
       break;
+    case ARC_PAGE_SAMPLE:
+      // in the waveform, left and right go through the sample
+      if (arcBlock || (x!=0 && arcOnWaveform())) {
+        arcMoveOnWaveform(x);
+      } else {
+        arcMoveField(x,y);
+      }
+      break;
     default:
       arcMoveField(x,y);
       break;
@@ -540,7 +548,11 @@ void FurnaceGUI::arcFlip(int x, int y) {
       arcMoveHelp(y*pageRows);
       return;
     case ARC_PAGE_SAMPLE:
-      arcSelectSample(curSample+x+y);
+      if (x!=0 && arcOnWaveform()) {
+        arcMoveOnWaveform(x); // farther at a time, because A is held
+      } else {
+        arcSelectSample(curSample+x+y);
+      }
       return;
     case ARC_PAGE_WAVE:
       arcSelectWave(curWave+x+y);
@@ -615,9 +627,12 @@ int& FurnaceGUI::arcCursorRow() {
   }
 }
 
-// A + B on SONG, PHRASE or MACRO: the D-pad stretches the block from here.
+// A + B on SONG, PHRASE, MACRO or SAMPLE: the D-pad stretches the block from here.
 void FurnaceGUI::arcStartBlock() {
   switch (arcPage) {
+    case ARC_PAGE_SAMPLE:
+      arcStartSampleMark();
+      return;
     case ARC_PAGE_SONG:
       if (arcSongRow>=e->curSubSong->ordersLen) return; // nothing there yet
       break;
@@ -638,6 +653,10 @@ void FurnaceGUI::arcStartBlock() {
 // columns. The cursor goes to the top, so left and right add columns, and what's copied
 // can go right back in at the top of another pattern.
 void FurnaceGUI::arcGrowBlock() {
+  if (arcPage==ARC_PAGE_SAMPLE) {
+    arcMarkWholeSample();
+    return;
+  }
   const bool everyColumn=(arcBlockGrows==1);
   const ArcRect area=arcWholeArea(everyColumn);
   if (area.bottom<area.top) {
@@ -666,9 +685,12 @@ ArcRect FurnaceGUI::arcWholeArea(bool everyColumn) {
 
 // The bottom line while something is being marked.
 String FurnaceGUI::arcBlockHint() {
+  const bool isSample=(arcPage==ARC_PAGE_SAMPLE);
   if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
+    if (isSample) return "TAP B AGAIN: ALL OF IT";
     return (arcBlockGrows==2)?"TAP B AGAIN: ALL ROWS":"TAP B AGAIN: EVERYTHING";
   }
+  if (isSample) return "LEFT/RIGHT: MARK  B: DONE  C: CANCEL";
   if (arcPage==ARC_PAGE_SONG) return "B: COPY  HOLD A, TAP START: TAKE OUT";
   return "B: COPY   A: CUT   C: CANCEL";
 }
@@ -889,11 +911,12 @@ void FurnaceGUI::arcPlayNote(int ins, int note) {
 // SAMPLE and WAVE: the raw sound, without an instrument
 void FurnaceGUI::arcPlaySample() {
   if (curSample<0 || curSample>=(int)e->song.sample.size()) return;
-  // only the marked part, if there is one; -1 is all of it
-  const bool marked=(sampleSelStart>=0 && sampleSelEnd>sampleSelStart);
-  const int start=marked?sampleSelStart:-1;
-  const int end=marked?sampleSelEnd:-1;
-  e->previewSample(curSample,-1,start,end);
+  // only the marked part, if there is one. Else all of it, or in the waveform, from the
+  // cursor on
+  int start=0, end=0;
+  const bool isMarked=arcSamplePart(start,end);
+  if (!isMarked && arcOnWaveform() && arcSampleCursor<end) start=arcSampleCursor;
+  e->previewSample(curSample,-1,start,isMarked?end:-1); // -1: to the end, and its loop
   arcSamplePlaying=true;
 }
 

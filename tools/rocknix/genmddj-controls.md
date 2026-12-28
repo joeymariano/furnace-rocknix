@@ -40,6 +40,7 @@ The button you're **already holding** decides what the next one does, so nothing
 | PHRASE | Channel | The pattern before or after it in the song |
 | INSTR, SAMPLE, WAVE | Another one | Another one |
 | MACRO | Instrument | 16 rows |
+| SAMPLE, in the waveform | 1/16 of the sample | Another one |
 | FILES | | 16 rows |
 | HELP | Effects or buttons | 16 rows |
 
@@ -58,6 +59,8 @@ The button you're **already holding** decides what the next one does, so nothing
 **Blocks.** With A still held, B again marks the whole column, with the cursor at the top so that left/right adds columns; B once more marks everything (from LSDJ; Joey, 2026-12-27). Once the D-pad has stretched a block, B copies it, A held or not.
 
 **Copying on MACRO** has the same buttons as PHRASE. One copied column goes wherever the cursor is, also in another instrument; several go back to their own kind. Cutting takes the steps out.
+
+**SAMPLE:** in the waveform, left/right moves a cursor. A + B starts marking a part (B again: all of it), then B is done and C unmarks. The tools below work on that part, and ask first.
 
 **Other pages**
 
