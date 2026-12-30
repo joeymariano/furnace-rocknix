@@ -240,11 +240,14 @@ void FurnaceGUI::arcNewInstrument() {
   arcSay("NEW INSTRUMENT "+arcHexOr(created,""));
 }
 
-// A field for one byte of an instrument.
-static ArcField byteField(const char* label, const ArcPlace& at, unsigned char& byte, int max, const char* hint) {
+// A field for one byte of an instrument. Some of them count backwards in the chip, as how
+// much quieter it gets: those are turned around here, so that 0 is always the least (Joey,
+// 2026-12-29). The song keeps the chip's number.
+static ArcField byteField(const char* label, const ArcPlace& at, unsigned char& byte, int max, const char* hint, bool isBackwards=false) {
   unsigned char* target=&byte;
-  return arcNumberField(label,at,arcHexOr(byte,""),{byte,0,max,(max>31)?16:4},hint,[target](int value) {
-    *target=value;
+  const int shown=isBackwards?arcClamp(max-byte,max):byte;
+  return arcNumberField(label,at,arcHexOr(shown,""),{shown,0,max,(max>31)?16:4},hint,[target,max,isBackwards](int value) {
+    *target=isBackwards?(max-value):value;
   });
 }
 
@@ -267,14 +270,15 @@ struct OperatorSetting {
   unsigned char DivInstrumentFM::Operator::*byte;
   int max;
   const char* hint;
+  bool isBackwards=false; // in the chip, 0 is the most
 };
 static const OperatorSetting operatorSettings[]={
-  {"TL", &DivInstrumentFM::Operator::tl, 127, "LEVEL: 00 IS LOUDEST"},
+  {"TL", &DivInstrumentFM::Operator::tl, 127, "LEVEL: 00 IS SILENT, 7F LOUDEST", true},
   {"MUL", &DivInstrumentFM::Operator::mult, 15, "MULTIPLY THE PITCH"},
   {"DT", &DivInstrumentFM::Operator::dt, 6, "DETUNE: 03 IS NONE"}, // 07 is none again
   {"AR", &DivInstrumentFM::Operator::ar, 31, "ATTACK: HIGHER IS FASTER"},
   {"DR", &DivInstrumentFM::Operator::dr, 31, "DECAY: HIGHER IS FASTER"},
-  {"SL", &DivInstrumentFM::Operator::sl, 15, "SUSTAIN: HIGHER IS QUIETER"},
+  {"SL", &DivInstrumentFM::Operator::sl, 15, "SUSTAIN: 00 IS SILENT, 0F LOUDEST", true},
   {"D2R", &DivInstrumentFM::Operator::d2r, 31, "FADE WHILE HELD: HIGHER IS FASTER"},
   {"RR", &DivInstrumentFM::Operator::rr, 15, "RELEASE: HIGHER IS FASTER"},
   {"RS", &DivInstrumentFM::Operator::rs, 3, "FASTER ENVELOPE ON HIGH NOTES"},
@@ -415,7 +419,7 @@ void FurnaceGUI::arcAddFMFields(std::vector<ArcField>& fields, DivInstrument* in
       const ArcPlace at={1,operatorX+op*operatorWidth,y};
       // the SSG envelope can be off, which a plain number can't show
       const bool isSSG=(i.byte==&DivInstrumentFM::Operator::ssgEnv);
-      ArcField field=isSSG?ssgField(label,at,byte,i.hint):byteField(label,at,byte,i.max,i.hint);
+      ArcField field=isSSG?ssgField(label,at,byte,i.hint):byteField(label,at,byte,i.max,i.hint,i.isBackwards);
       // the level is changed the most: easy to find
       if (i.byte==&DivInstrumentFM::Operator::tl) field.color=arcColors.yellow;
       fields.push_back(field);
@@ -499,6 +503,7 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
 
 static const int gbTop=9, gbValueX=12, gbPictureTop=20; // in characters
 static const int gbEndless=64; // one more than the longest sound
+static const int gbSlowestFade=7;
 
 // How the volume goes: made by the chip (START, FADE, LENGTH), or step by step on MACRO.
 void FurnaceGUI::arcAddGameBoyFields(std::vector<ArcField>& fields, DivInstrument* ins) {
@@ -517,8 +522,13 @@ void FurnaceGUI::arcAddGameBoyFields(std::vector<ArcField>& fields, DivInstrumen
   add("START",fmt::sprintf("%d",gb.envVol),{gb.envVol,0,15,4},"HOW LOUD IT STARTS",[&gb](int value) {
     gb.envVol=value;
   });
-  add("FADE",gb.envLen==0?"NONE":fmt::sprintf("%d",gb.envLen),{gb.envLen,0,7,1},"HIGHER IS SLOWER",[&gb](int value) {
-    gb.envLen=value;
+  // the chip counts how long a step takes; here it's how fast it goes, from none up
+  const auto turnAround=[](int fade) {
+    return (fade==0)?0:(gbSlowestFade+1-fade);
+  };
+  const int fade=turnAround(gb.envLen);
+  add("FADE",fade==0?"NONE":fmt::sprintf("%d",fade),{fade,0,gbSlowestFade,1},"HIGHER IS FASTER",[&gb,turnAround](int value) {
+    gb.envLen=turnAround(value);
   });
   add("GOES",gb.envDir?"UP":"DOWN",{gb.envDir,0,1,1},"FADE OUT, OR GET LOUDER",[&gb](int value) {
     gb.envDir=value;

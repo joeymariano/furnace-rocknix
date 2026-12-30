@@ -111,6 +111,9 @@ Different from GENMDDJ, because Furnace is:
   Switching keeps the other types' settings. SAMPLE MAP gives every note its own
   sample and pitch. Wavetable types (Virtual Boy, Game Boy...) choose their wave there,
   or step by step in MACRO's WAV column.
+- INSTR: numbers count up, 0 is the least (Joey, 2026-12-29). The chip counts TL, SL and
+  the Game Boy's fade backwards: only the page turns them around, songs keep the chip's
+  numbers. A new kind of instrument needs the same (`isBackwards` in `byteField`).
 - WAVE works, but the Genesis chips don't use wavetables. FILES > NEW asks which
   console the song is for.
 - FILES: SAVE AS took the place of RENAME (Joey, 2026-12-27). Deleting is left out.

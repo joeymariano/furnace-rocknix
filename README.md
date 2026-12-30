@@ -138,10 +138,12 @@ For **FM**: ALG is how the four operators are connected, with a drawing of it, a
 
 | | |
 |---|---|
-| TL | Level: 00 is loudest |
+| TL | Level: 00 is silent, 7F is loudest |
 | MUL, DT | Multiply the pitch, detune it |
 | AR, DR, SL, D2R, RR | The envelope, on the shaded band: attack, decay, sustain level, fade while held, release. The drawings show the result |
 | RS, AM, SSG | Faster envelopes on high notes, let the LFO change the level, repeating envelope shapes |
+
+Numbers on this page always count up: 0 is the least. The chip itself counts TL and SL the other way around, and so do effects 12 to 15 and 51 in PHRASE, and most lists of FM sounds.
 
 - **Game Boy** instruments have their own envelope here. Other simple sounds are shaped on MACRO.
 - **SAMPLE** instruments play a sample, or a different one on every note (SAMPLE MAP).
