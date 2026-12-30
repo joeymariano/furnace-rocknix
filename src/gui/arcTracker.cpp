@@ -434,8 +434,8 @@ String FurnaceGUI::arcPhraseHint(const short* row) {
   // the name of the instrument; without a number here, of the one B would put in
   if (column==DIV_PAT_INS) {
     const int ins=row[column]<0?curIns:row[column];
-    if (ins<0 || ins>=(int)e->song.ins.size()) return "INSTRUMENT";
-    return fmt::sprintf("INSTRUMENT %.2X %s",ins,e->song.ins[ins]->name);
+    if (ins<0 || ins>=(int)e->song.ins.size()) return "INSTRUMENT   B,B: NEW ONE";
+    return fmt::sprintf("INS %.2X %s  B,B: NEW",ins,e->song.ins[ins]->name.substr(0,20));
   }
   if (column==DIV_PAT_VOL) {
     return fmt::sprintf("VOLUME 00-%.2X",e->getMaxVolumeChan(cursor.xCoarse));
@@ -1177,9 +1177,22 @@ void FurnaceGUI::arcWriteCell(int value) {
 void FurnaceGUI::arcTapPhrase() {
   arcSelectCursor();
   const int column=cursor.xFine;
+  // only on an instrument: on a note, twice is for listening again
+  if (column==DIV_PAT_INS && arcIsDoubleTap()) {
+    arcInsertNewInstrument();
+    return;
+  }
   if (arcRow()[column]<0) {
     arcWriteCell(arcInsertValue(column));
   }
   arcRemember();
   arcPlayCell();
+}
+
+// B twice on an instrument in PHRASE: a new one that fits this channel, on its own page
+// (Joey, 2026-12-29).
+void FurnaceGUI::arcInsertNewInstrument() {
+  if (!arcNewInstrument()) return;
+  arcWriteCell(curIns);
+  arcPage=ARC_PAGE_INSTR;
 }

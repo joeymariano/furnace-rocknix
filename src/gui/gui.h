@@ -3537,6 +3537,7 @@ class FurnaceGUI {
   void arcEmptyPattern();
   void arcTapSong();
   void arcTapPhrase();
+  void arcInsertNewInstrument();
   short* arcRow();
   int arcInsertValue(int column);
   void arcRemember();
@@ -3554,7 +3555,7 @@ class FurnaceGUI {
   DivInstrument* arcInstrument();
   void arcInstrumentChanged();
   void arcRecordInstrumentUndo();
-  void arcNewInstrument();
+  bool arcNewInstrument();
   std::vector<ArcField> arcInstrFields();
   ArcField arcInstrTypeField(DivInstrument* ins);
   void arcAddSampleInstrumentFields(std::vector<ArcField>& fields, DivInstrument* ins);

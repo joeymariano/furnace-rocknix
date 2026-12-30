@@ -195,6 +195,16 @@ void FurnaceGUI::arcTapField() {
 
 // --- INSTR ------------------------------------------------------------------------
 
+// Our own names for what the Genesis has, Furnace's for the rest.
+static String typeName(DivInstrumentType type) {
+  switch (type) {
+    case DIV_INS_FM: return "FM";
+    case DIV_INS_STD: return "PSG";
+    case DIV_INS_AMIGA: return "SAMPLE";
+    default: return (type<DIV_INS_MAX)?arcUpperCase(insTypes[type][0]).substr(0,12):"?";
+  }
+}
+
 // The current one, or NULL if the song has none.
 DivInstrument* FurnaceGUI::arcInstrument() {
   if (curIns<0 || curIns>=(int)e->song.ins.size()) return NULL;
@@ -219,12 +229,12 @@ void FurnaceGUI::arcRecordInstrumentUndo() {
   }
 }
 
-// One of the type that fits the cursor's channel.
-void FurnaceGUI::arcNewInstrument() {
+// One of the type that fits the cursor's channel. False if there's no room for it.
+bool FurnaceGUI::arcNewInstrument() {
   const int created=e->addInstrument(cursor.xCoarse);
   if (created<0) {
     arcSay("TOO MANY INSTRUMENTS");
-    return;
+    return false;
   }
   // the NES's sample channel: with Furnace's own choice, notes are 16 speeds, not pitches
   const int chan=cursor.xCoarse;
@@ -237,7 +247,8 @@ void FurnaceGUI::arcNewInstrument() {
   // show it
   setCurIns(created);
   MARK_MODIFIED
-  arcSay("NEW INSTRUMENT "+arcHexOr(created,""));
+  arcSay("NEW "+typeName(e->song.ins[created]->type)+" INSTRUMENT "+arcHexOr(created,""));
+  return true;
 }
 
 // A field for one byte of an instrument. Some of them count backwards in the chip, as how
@@ -321,16 +332,6 @@ static bool isWaveInstrument(const DivInstrument* ins) {
       return true;
     default:
       return false;
-  }
-}
-
-// Our own names for what the Genesis has, Furnace's for the rest.
-static String typeName(DivInstrumentType type) {
-  switch (type) {
-    case DIV_INS_FM: return "FM";
-    case DIV_INS_STD: return "PSG";
-    case DIV_INS_AMIGA: return "SAMPLE";
-    default: return (type<DIV_INS_MAX)?arcUpperCase(insTypes[type][0]).substr(0,12):"?";
   }
 }
 

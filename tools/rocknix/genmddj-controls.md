@@ -52,7 +52,7 @@ The button you're **already holding** decides what the next one does, so nothing
 | C, C | Paste over | Paste over | Same |
 | A + B | Mark a block: D-pad stretches, B copies, C cancels | Same, and A cuts | Same; A cuts on SONG too |
 | B + C | A new, empty pattern | Cut; C again on a note: OFF | Cut |
-| B, B | Clone the pattern | | Same |
+| B, B | Clone the pattern | On IN: a new instrument for this channel, on INSTR | Same on SONG; no new instruments |
 | A + Start | Take out the number or block, close up those channels | | Only closes empty gaps |
 | C + Start | Insert what was copied, move those channels down | | Same |
 
