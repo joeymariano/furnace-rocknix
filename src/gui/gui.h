@@ -3674,6 +3674,7 @@ class FurnaceGUI {
   void arcOpenSong();
   bool arcSaveTo(const String& path);
   void arcSaveSong();
+  void arcDeleteSong();
   void arcNewSong(const FurnaceGUISysDef& console);
   String arcNewFilePath();
   void arcStartSaveAs();

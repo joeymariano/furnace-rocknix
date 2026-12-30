@@ -69,7 +69,7 @@ Screen map (C + D-pad):
 | `src/gui/arcTracker.cpp` | SONG, PHRASE, the table of pages (`arcPageSpec`), blocks, playing |
 | `src/gui/arcPages.cpp` | INSTR, MACRO, and what all pages made of fields share |
 | `src/gui/arcProject.cpp` | PROJECT: name, speed, size, and the song's chips with their menus. A new console or chip is a line in `chipChoices` |
-| `src/gui/arcFiles.cpp` | FILES: the list of files, songs (open, save, rename...), backups, WAV and VGM |
+| `src/gui/arcFiles.cpp` | FILES: the list of files, songs (open, save, delete...), backups, WAV and VGM |
 | `src/gui/arcSoundFiles.cpp` | OPEN and SAVE on INSTR, SAMPLE and WAVE |
 | `src/gui/arcMenus.cpp` | menus over a page: closing Furnace, Furnace's warnings and errors, WAV progress. Up/down, B chooses, A goes back |
 | `src/gui/arcSounds.cpp` | SAMPLE, WAVE |
@@ -116,7 +116,8 @@ Different from GENMDDJ, because Furnace is:
   numbers. A new kind of instrument needs the same (`isBackwards` in `byteField`).
 - WAVE works, but the Genesis chips don't use wavetables. FILES > NEW asks which
   console the song is for.
-- FILES: SAVE AS took the place of RENAME (Joey, 2026-12-27). Deleting is left out.
+- FILES: SAVE AS took the place of RENAME (Joey, 2026-12-27). DELETE is for songs only, and
+  asks first (Joey, 2026-12-29). An open song that's deleted stays open, as not saved.
 
 Good to know:
 
@@ -199,5 +200,5 @@ names; B, B on IN for a new instrument; values that count up; SAMPLE's tools bef
 waveform; changing a whole block.
 
 **Next:** find logical places for the list above with Joey; delete
-files and instruments. Joey's favorites for later
+instruments. Joey's favorites for later
 (2026-12-26): GENMDDJ's Live mode and Echo.

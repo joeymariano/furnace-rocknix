@@ -49,6 +49,7 @@ static const FileAction fileActions[]={
   {"WAV","B: EXPORT YOUR SONG TO LISTEN TO"},
   {"VGM","B: EXPORT YOUR SONG FOR REAL CHIPS"},
   {"BACKUPS","B: FIND LOST WORK"},
+  {"DELETE","B: DELETE THIS SONG FROM THE CARD"},
   {"CLOSE","B: CLOSE THIS MENU"}
 };
 enum FileActions {
@@ -59,6 +60,7 @@ enum FileActions {
   FILE_WAV,
   FILE_VGM,
   FILE_BACKUPS,
+  FILE_DELETE,
   FILE_CLOSE,
   FILE_ACTION_COUNT
 };
@@ -336,6 +338,9 @@ String FurnaceGUI::arcFileQuestion() {
         return fileExists(arcExportPath(".wav").c_str())==1?"REPLACE THE LAST WAV? B: SURE":"";
       case FILE_VGM:
         return fileExists(arcExportPath(".vgm").c_str())==1?"REPLACE THE LAST VGM? B: SURE":"";
+      case FILE_DELETE:
+        if (arcOnNewFile()) return ""; // there's nothing to delete here
+        return arcFilePath()==curFileName?"DELETE THE SONG YOU HAVE OPEN? B: SURE":"DELETE THAT SONG? B: SURE";
       // these lose nothing
       case FILE_SAVE_AS:
       case FILE_BACKUPS:
@@ -370,7 +375,8 @@ void FurnaceGUI::arcTapFiles() {
   }
 
   // the menu: these need a song under the cursor
-  if (onFolder && (arcFilesAction==FILE_OPEN || arcFilesAction==FILE_SAVE)) {
+  const bool needsSong=(arcFilesAction==FILE_OPEN || arcFilesAction==FILE_SAVE || arcFilesAction==FILE_DELETE);
+  if (onFolder && needsSong) {
     arcSay("THAT'S A FOLDER");
     return;
   }
@@ -385,6 +391,7 @@ void FurnaceGUI::arcTapFiles() {
     case FILE_WAV: arcExportWav(); break;
     case FILE_VGM: arcExportVGM(); break;
     case FILE_BACKUPS: arcShowFiles(ARC_FILES_BACKUPS); break;
+    case FILE_DELETE: arcDeleteSong(); break;
   }
 }
 
@@ -469,6 +476,32 @@ void FurnaceGUI::arcSaveSong() {
   arcLetter=0;
   arcListFiles();
   arcSay("SAVED");
+}
+
+// Takes the song under the cursor off the card. arcFileSure() has already asked, because
+// nothing here can bring it back. Its copy on the second card stays: backup-songs.sh never
+// deletes.
+void FurnaceGUI::arcDeleteSong() {
+  if (arcOnNewFile()) {
+    arcSay("PICK A SONG FIRST");
+    return;
+  }
+  const String path=arcFilePath();
+  if (!deleteFile(path.c_str())) {
+    arcSay("COULD NOT DELETE IT");
+    return;
+  }
+  // the open song stays open, but it has no file anymore: closing has to ask about it
+  const bool wasOpen=(path==curFileName);
+  if (wasOpen) {
+    curFileName="";
+    MARK_MODIFIED
+  }
+  // the cursor stays here, which is on the next one now
+  const int row=arcFileRow;
+  arcListFiles();
+  arcFileRow=arcClamp(row,arcFileRowCount()-1);
+  arcSay(wasOpen?"DELETED. IT'S STILL OPEN, NOT SAVED":"DELETED");
 }
 
 // The first free one of "evil-2", "evil-3"...

@@ -203,6 +203,7 @@ Your songs. Hold **C** and tap **B** for the menu:
 | WAV | Export to listen to |
 | VGM | Export for real chips and VGM players |
 | BACKUPS | Find lost work: unsaved changes are backed up by themselves |
+| DELETE | Delete the song under the cursor. It asks first, because L2 can't bring it back. With a second card, the copy in its `furnace-backup` folder stays |
 
 ### SCOPE
 
@@ -281,7 +282,7 @@ For the code, start with [CLAUDE.md](CLAUDE.md) (the project's notes), [the inte
 - Starting songs with other chips, and a chip's own settings
 - Master volume, patchbay, channel names
 - Find and replace, stretching and shrinking patterns
-- Deleting instruments and files
+- Deleting instruments
 - Macros for single FM operators
 - Several songs in one file, comments
 
