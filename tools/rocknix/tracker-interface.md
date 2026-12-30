@@ -194,6 +194,10 @@ pretend controller:**
 - Whole columns and everything can be marked on SONG, PHRASE and MACRO.
 - FILES: SAVE AS instead of RENAME.
 
+**Added 2026-12-29, tested on the ARC-D with the pretend controller:** deleting letters and marked text in
+names; B, B on IN for a new instrument; values that count up; SAMPLE's tools before its
+waveform; changing a whole block.
+
 **Next:** find logical places for the list above with Joey; delete
-files; change every value in a block at once. Joey's favorites for later
+files and instruments. Joey's favorites for later
 (2026-12-26): GENMDDJ's Live mode and Echo.

@@ -1,6 +1,6 @@
 # Button controls for the RG ARC-D, modelled on GENMDDJ
 
-**Built. Checked on 2026-12-25 against the code and by pressing them with a pretend controller, on every page; how they feel is for Joey to judge.** Joey chose GENMDDJ as the model because the ARC-D is a Sega pad (A B C / X Y Z). The code is `src/gui/gamepad.cpp`; the pages are in `tracker-interface.md`.
+**Built. First checked on 2026-12-25 against the code and by pressing them with a pretend controller, on every page; how they feel is for Joey to judge.** Joey chose GENMDDJ as the model because the ARC-D is a Sega pad (A B C / X Y Z). The code is `src/gui/gamepad.cpp`; the pages are in `tracker-interface.md`.
 
 Source: GENMDDJ v0.29's `MANUAL.md` (sections 2, 3 and 14) and `help.txt`, in Joey's copy at `~/src/genmddj` (upstream: github.com/little-scale/genmddj). Joey has uncommitted work there: read only.
 
