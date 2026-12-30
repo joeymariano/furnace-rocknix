@@ -72,7 +72,7 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
     case SDL_CONTROLLERBUTTONUP:
       gamepadHeld[ev.cbutton.button]=false;
       if (ev.cbutton.button==gamepadRepeatButton) gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID;
-      if (ev.cbutton.button==ARC_B) arcStopNote();
+      if (ev.cbutton.button==ARC_B) gamepadReleaseB();
       if (ev.cbutton.button==ARC_C) gamepadReleaseC();
       if (ev.cbutton.button==ARC_START && arcSamplePlaying) arcStopNote();
       break;
@@ -92,6 +92,15 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
       if (ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST) releaseGamepad();
       break;
   }
+}
+
+// Stops what B was playing. In a block, this is where B copies: before, the D-pad could
+// still have changed what's marked instead.
+void FurnaceGUI::gamepadReleaseB() {
+  arcStopNote();
+  if (arcBlock && arcBlockCopies) arcCopy(false);
+  arcBlockHeld=false;
+  arcBlockCopies=false;
 }
 
 // C twice, with nothing else in between, pastes. Using C to change pages or
@@ -114,6 +123,8 @@ void FurnaceGUI::releaseGamepad() {
   gamepadR2Held=false;
   gamepadCAlone=false;
   gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID;
+  arcBlockHeld=false;
+  arcBlockCopies=false;
   arcStopNote();
 }
 
@@ -242,7 +253,9 @@ bool FurnaceGUI::gamepadPressInBlock(int button) {
       if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
         arcGrowBlock();
       } else if (!isName) {
-        arcCopy(false);
+        // copies when it's let go, unless the D-pad changes what's marked first
+        arcBlockHeld=true;
+        arcBlockCopies=true;
       }
       return true;
     case ARC_A:
@@ -286,6 +299,8 @@ void FurnaceGUI::gamepadDpad(int button) {
 
   if (arcSampleTool>=0) {
     arcMoveOnWaveform(x);
+  } else if (arcBlock && arcBlockHeld) {
+    arcChangeBlock(x,-y); // up is more
   } else if (arcBlock) {
     arcMove(x,y);
   } else if (gamepadHeld[ARC_B]) {

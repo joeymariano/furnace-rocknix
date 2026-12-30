@@ -138,6 +138,10 @@ typedef std::function<void(int)> ArcSetter;
 // The hint on everything that can be both chosen and heard.
 static const char* const chooseHint="HOLD B: CHOOSE   B: LISTEN";
 
+// What's said when a marked block can't be changed.
+static const char* const arcTooFar="ONE OF THEM CAN'T GO THAT FAR";
+static const char* const arcNothingToChange="NOTHING TO CHANGE IN THIS COLUMN";
+
 // The three kinds of fields. A number: "shown" is how it looks on screen, "set" gets
 // the new value. A button: B runs "press". A name: changed letter by letter.
 ArcField arcNumberField(const char* label, const ArcPlace& at, const String& shown,

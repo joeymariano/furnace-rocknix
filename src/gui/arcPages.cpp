@@ -882,6 +882,16 @@ void FurnaceGUI::arcTapMacro() {
   arcPlayNote(curIns,arcAuditionNote);
 }
 
+// A step that goes up or down, as far as it can. "fits" is false if that's not all the way.
+static int changedStep(const MacroColumn& column, int step, int amount, bool& fits) {
+  const bool fixed=isFixedNote(column,step);
+  const int value=(fixed?(step^fixedNote):step)+amount;
+  const int lowest=fixed?0:column.min;
+  const int changed=MAX(lowest,MIN(value,column.max));
+  fits=(changed==value);
+  return fixed?(changed^fixedNote):changed;
+}
+
 // B + D-pad on a step.
 void FurnaceGUI::arcChangeMacro(int small, int big) {
   DivInstrumentMacro* macro=arcCurrentMacro();
@@ -890,11 +900,8 @@ void FurnaceGUI::arcChangeMacro(int small, int big) {
   const MacroColumn& column=columns[arcClamp(arcMacroColumn,(int)columns.size()-1)];
 
   int& step=macro->val[arcMacroRow];
-  const bool fixed=isFixedNote(column,step);
-  const int value=(fixed?(step^fixedNote):step)+small+big*column.bigStep;
-  const int lowest=fixed?0:column.min;
-  const int changed=MAX(lowest,MIN(value,column.max));
-  step=fixed?(changed^fixedNote):changed;
+  bool fits=false; // for one step, going as far as it can is fine
+  step=changedStep(column,step,small+big*column.bigStep,fits);
   arcInstrumentChanged();
 }
 
@@ -1029,4 +1036,32 @@ void FurnaceGUI::arcPasteMacro() {
   }
   arcInstrumentChanged();
   arcSay("PASTED   L2: UNDO");
+}
+
+// B held in a block, D-pad: the marked steps of the first column, all or none of them.
+void FurnaceGUI::arcChangeMacroBlock(const ArcRect& marked, int small, int big) {
+  DivInstrument* ins=arcInstrument();
+  if (ins==NULL) return;
+  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const MacroColumn& column=columns[arcClamp(marked.left,(int)columns.size()-1)];
+  DivInstrumentMacro* macro=column.macro;
+  const int bottom=MIN(marked.bottom,macro->len-1);
+  if (!hasSteps(macro) || marked.top>bottom) {
+    arcSay(arcNothingToChange);
+    return;
+  }
+
+  // work it out first
+  std::vector<int> steps;
+  for (int row=marked.top; row<=bottom; row++) {
+    bool fits=false;
+    steps.push_back(changedStep(column,macro->val[row],small+big*column.bigStep,fits));
+    if (!fits) {
+      arcSay(arcTooFar);
+      return;
+    }
+  }
+  // then change
+  for (size_t i=0; i<steps.size(); i++) macro->val[marked.top+i]=steps[i];
+  arcInstrumentChanged();
 }

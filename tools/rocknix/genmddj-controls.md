@@ -51,12 +51,13 @@ The button you're **already holding** decides what the next one does, so nothing
 | B + A | Copy | Copy | Same |
 | C, C | Paste over | Paste over | Same |
 | A + B | Mark a block: D-pad stretches, B copies, C cancels | Same, and A cuts | Same; A cuts on SONG too |
+| In a block, B + D-pad | Change every number | Change the first marked column | None |
 | B + C | A new, empty pattern | Cut; C again on a note: OFF | Cut |
 | B, B | Clone the pattern | On IN: a new instrument for this channel, on INSTR | Same on SONG; no new instruments |
 | A + Start | Take out the number or block, close up those channels | | Only closes empty gaps |
 | C + Start | Insert what was copied, move those channels down | | Same |
 
-**Blocks.** With A still held, B again marks the whole column, with the cursor at the top so that left/right adds columns; B once more marks everything (from LSDJ; Joey, 2026-12-27). Once the D-pad has stretched a block, B copies it, A held or not.
+**Blocks.** With A still held, B again marks the whole column, with the cursor at the top so that left/right adds columns; B once more marks everything (from LSDJ; Joey, 2026-12-27). Once the D-pad has stretched a block, B copies it, A held or not. It copies when B is let go, because the D-pad can change what's marked first (Joey, 2026-12-29). If one value can't go that far, none of them move. PHRASE and MACRO only change the first marked column, so that marking a whole phrase transposes its notes and not its instruments.
 
 **Names** (song, author, instrument, sample, file): B + left/right picks a letter, B + up/down changes it, B + C deletes it. A + B marks (B again: the whole name), then A or B + C deletes and C cancels.
 

@@ -686,12 +686,20 @@ ArcRect FurnaceGUI::arcWholeArea(bool everyColumn) {
 
 // The bottom line while something is being marked.
 String FurnaceGUI::arcBlockHint() {
+  const bool isSong=(arcPage==ARC_PAGE_SONG);
+  // A still down from starting it
   if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
     return (arcBlockGrows==2)?"TAP B AGAIN: ALL ROWS":"TAP B AGAIN: EVERYTHING";
   }
   if (arcEditedText()!=NULL) return "LEFT/RIGHT: MARK  A: DELETE  C: CANCEL";
-  if (arcPage==ARC_PAGE_SONG) return "B: COPY  HOLD A, TAP START: TAKE OUT";
-  return "B: COPY   A: CUT   C: CANCEL";
+  // B down: what the D-pad changes
+  if (arcBlockHeld) {
+    const ArcRect marked=arcMarked();
+    const bool onlyFirst=(!isSong && marked.right>marked.left);
+    return onlyFirst?"D-PAD: CHANGE THE FIRST COLUMN":"D-PAD: CHANGE ALL OF THEM";
+  }
+  if (isSong) return gamepadHeld[ARC_A]?"TAP START: TAKE THEM OUT":"B: COPY, HOLD: CHANGE  C: BACK";
+  return "B: COPY, HOLD: CHANGE  A: CUT  C: BACK";
 }
 
 // The marked block, or just the cursor.
@@ -712,6 +720,78 @@ bool FurnaceGUI::arcInBlock(int column, int row) {
   if (!arcBlock) return false;
   const ArcRect marked=arcMarked();
   return column>=marked.left && column<=marked.right && row>=marked.top && row<=marked.bottom;
+}
+
+// B held in a block, D-pad: what's marked goes up or down together (Joey, 2026-12-29).
+// If one of them can't go that far, they all stay: the distances between them matter.
+void FurnaceGUI::arcChangeBlock(int small, int big) {
+  arcBlockCopies=false; // letting go of B doesn't copy anymore
+  arcClearMessage();
+  const ArcRect marked=arcMarked();
+  switch (arcPage) {
+    case ARC_PAGE_SONG: arcChangeOrders(marked,small+big*16); break;
+    case ARC_PAGE_PHRASE: arcTransposeBlock(marked,small,big); break;
+    case ARC_PAGE_MACRO: arcChangeMacroBlock(marked,small,big); break;
+    default: break;
+  }
+}
+
+// SONG: every marked pattern number.
+void FurnaceGUI::arcChangeOrders(const ArcRect& marked, int amount) {
+  // look first
+  for (int chan=marked.left; chan<=marked.right; chan++) {
+    for (int row=marked.top; row<=marked.bottom; row++) {
+      const int changed=e->curOrders->ord[chan][row]+amount;
+      if (changed<0 || changed>=DIV_MAX_PATTERNS) {
+        arcSay(arcTooFar);
+        return;
+      }
+    }
+  }
+  // then change
+  prepareUndo(GUI_UNDO_CHANGE_ORDER);
+  e->lockSave([this,marked,amount]() {
+    for (int chan=marked.left; chan<=marked.right; chan++) {
+      for (int row=marked.top; row<=marked.bottom; row++) e->curOrders->ord[chan][row]+=amount;
+    }
+  });
+  makeUndo(GUI_UNDO_CHANGE_ORDER);
+  recalcTimestamps=true;
+}
+
+// PHRASE: only the first marked column. With a whole phrase marked, that's its notes: the
+// instruments and volumes shouldn't move along with them.
+void FurnaceGUI::arcTransposeBlock(const ArcRect& marked, int small, int big) {
+  const int chan=cursor.xCoarse, column=marked.left;
+  const bool isNote=(column==DIV_PAT_NOTE);
+  const int amount=small+big*(isNote?12:16);
+  int highest=255;
+  if (isNote) highest=arcNoteCount-1;
+  if (column==DIV_PAT_INS) highest=(int)e->song.ins.size()-1;
+  if (column==DIV_PAT_VOL) highest=e->getMaxVolumeChan(chan);
+
+  // look first. OFF and the like aren't notes: Furnace leaves them alone
+  bool found=false;
+  const DivPattern* pat=e->curPat[chan].getPattern(e->curOrders->ord[chan][curOrder],true);
+  for (int row=marked.top; row<=marked.bottom; row++) {
+    const int value=pat->newData[row][column];
+    if (value<0 || (isNote && value>=arcNoteCount)) continue;
+    found=true;
+    if (value+amount<0 || value+amount>highest) {
+      arcSay(arcTooFar);
+      return;
+    }
+  }
+  if (!found) {
+    arcSay(arcNothingToChange);
+    return;
+  }
+  // then change, with Furnace's own transpose and its undo
+  selStart=SelectionPoint(chan,column,marked.top,curOrder);
+  selEnd=SelectionPoint(chan,column,marked.bottom,curOrder);
+  OperationMask everything;
+  doTranspose(amount,everything);
+  arcSelectCursor();
 }
 
 // SONG and MACRO have a clipboard of their own; PHRASE uses Furnace's.

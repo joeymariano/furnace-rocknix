@@ -1973,6 +1973,8 @@ class FurnaceGUI {
   bool arcBlock=false; // marking one, which started here:
   int arcBlockColumn=0, arcBlockRow=0; // in a name, the column is a letter
   int arcBlockGrows=0; // how many more times A + B makes it larger
+  bool arcBlockHeld=false; // B went down in it: the D-pad changes what's marked
+  bool arcBlockCopies=false; // it didn't yet: letting go of B copies
   std::vector<std::vector<unsigned char>> arcSongClip; // copied pattern numbers, by row
   std::vector<ArcMacroPart> arcMacroClip; // copied steps, by column
 
@@ -3517,6 +3519,9 @@ class FurnaceGUI {
   String arcBlockHint();
   ArcRect arcMarked();
   bool arcInBlock(int column, int row);
+  void arcChangeBlock(int small, int big);
+  void arcChangeOrders(const ArcRect& marked, int amount);
+  void arcTransposeBlock(const ArcRect& marked, int small, int big);
   void arcCopy(bool cut);
   void arcPaste();
   void arcTakeOutOfSong();
@@ -3580,6 +3585,7 @@ class FurnaceGUI {
   void arcMoveMacro(int x, int y);
   void arcTapMacro();
   void arcChangeMacro(int small, int big);
+  void arcChangeMacroBlock(const ArcRect& marked, int small, int big);
   void arcCutMacro();
   ArcRect arcMacroArea(bool everyColumn);
   void arcCopyMacro(bool cut);
@@ -3755,6 +3761,7 @@ class FurnaceGUI {
   void gamepadPress(int button);
   bool gamepadPressInBlock(int button);
   bool gamepadPressInSampleTool(int button);
+  void gamepadReleaseB();
   void gamepadDpad(int button);
   void gamepadReleaseC();
   void gamepadTrigger(bool& held, int value, int action);
