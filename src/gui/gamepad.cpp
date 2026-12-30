@@ -74,6 +74,7 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
       if (ev.cbutton.button==gamepadRepeatButton) gamepadRepeatButton=SDL_CONTROLLER_BUTTON_INVALID;
       if (ev.cbutton.button==ARC_B) arcStopNote();
       if (ev.cbutton.button==ARC_C) gamepadReleaseC();
+      if (ev.cbutton.button==ARC_START && arcSamplePlaying) arcStopNote();
       break;
     case SDL_CONTROLLERAXISMOTION:
       if (ev.caxis.axis==SDL_CONTROLLER_AXIS_TRIGGERLEFT) {
@@ -124,6 +125,7 @@ void FurnaceGUI::gamepadTrigger(bool& held, int value, int action) {
     // elsewhere it would undo the last note, out of sight
     if (arcPageSpec(arcPage).hasUndo) {
       arcClearMessage();
+      arcLeaveSampleTool(); // the sample may get another length
       doAction(action);
     } else {
       arcSay("NO UNDO ON THIS PAGE");
@@ -188,7 +190,9 @@ void FurnaceGUI::gamepadPress(int button) {
     return;
   }
 
-  // while something is marked, some buttons mean something else
+  // while something is marked, or a sample tool is picked, some buttons mean something
+  // else
+  if (arcSampleTool>=0 && gamepadPressInSampleTool(button)) return;
   if (arcBlock && gamepadPressInBlock(button)) return;
 
   switch (button) {
@@ -232,25 +236,32 @@ void FurnaceGUI::gamepadPress(int button) {
 // While a block is being marked, these three finish it. Only B with A still held from
 // starting it makes it larger, until the D-pad has stretched it.
 bool FurnaceGUI::gamepadPressInBlock(int button) {
-  const bool isSample=(arcPage==ARC_PAGE_SAMPLE);
   switch (button) {
     case ARC_B:
       if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
         arcGrowBlock();
-      } else if (isSample) {
-        arcBlock=false; // the part stays marked, for the tools below it
       } else {
         arcCopy(false);
       }
       return true;
     case ARC_A:
-      // SONG: nothing yet, A is held there for A + Start. SAMPLE: A goes farther
-      if (arcPage!=ARC_PAGE_SONG && !isSample) arcCopy(true);
+      // SONG: nothing yet, A is held there for A + Start
+      if (arcPage!=ARC_PAGE_SONG) arcCopy(true);
       return true;
     case ARC_C:
       arcBlock=false;
-      if (isSample) sampleSelStart=sampleSelEnd=-1; // nothing marked
       return true;
+  }
+  return false;
+}
+
+// While the start and end for a sample tool are being set. A is only held, to go farther.
+bool FurnaceGUI::gamepadPressInSampleTool(int button) {
+  switch (button) {
+    case ARC_B: arcSetSamplePlace(); return true;
+    case ARC_C: arcLeaveSampleTool(); return true;
+    case ARC_START: arcPlaySample(); return true;
+    case ARC_A: return true;
   }
   return false;
 }
@@ -267,7 +278,9 @@ void FurnaceGUI::gamepadDpad(int button) {
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: y=1; break;
   }
 
-  if (arcBlock) {
+  if (arcSampleTool>=0) {
+    arcMoveOnWaveform(x);
+  } else if (arcBlock) {
     arcMove(x,y);
   } else if (gamepadHeld[ARC_B]) {
     arcChange(x,-y); // up is more

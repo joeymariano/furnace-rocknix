@@ -169,6 +169,7 @@ void FurnaceGUI::arcToggleCloseMenu() {
   arcMenuChoice=0;
   arcFilesMenu=false;
   arcBlock=false;
+  arcLeaveSampleTool();
   arcClearMessage();
   releaseGamepad();
 }

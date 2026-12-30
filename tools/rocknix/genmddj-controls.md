@@ -40,7 +40,7 @@ The button you're **already holding** decides what the next one does, so nothing
 | PHRASE | Channel | The pattern before or after it in the song |
 | INSTR, SAMPLE, WAVE | Another one | Another one |
 | MACRO | Instrument | 16 rows |
-| SAMPLE, in the waveform | 1/16 of the sample | Another one |
+| SAMPLE, with a tool picked | 1/16 of the sample | |
 | FILES | | 16 rows |
 | HELP | Effects or buttons | 16 rows |
 
@@ -60,7 +60,7 @@ The button you're **already holding** decides what the next one does, so nothing
 
 **Copying on MACRO** has the same buttons as PHRASE. One copied column goes wherever the cursor is, also in another instrument; several go back to their own kind. Cutting takes the steps out.
 
-**SAMPLE:** in the waveform, left/right moves a cursor. A + B starts marking a part (B again: all of it), then B is done and C unmarks. The tools below work on that part, and ask first.
+**SAMPLE:** B on a tool, left/right to where it starts, B, left/right to where it ends, B. Start plays the part, C backs out. Without a tool the waveform is only there to look at (Joey, 2026-12-29).
 
 **Other pages**
 

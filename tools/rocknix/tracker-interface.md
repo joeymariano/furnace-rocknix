@@ -190,8 +190,7 @@ while editing (what Joey heard breaking up; that was with NUKED and a buffer of 
 pretend controller:**
 
 - MACRO: copy, cut, paste and blocks; the loop fix above; a line that shows the loop.
-- SAMPLE: a cursor in the waveform and marking a part. TRIM without a marked part did
-  nothing and still said DONE; now it asks for one. The tools that change a sample ask first.
+- SAMPLE: a cursor in the waveform and a part for the tools (since 2026-12-29: tool first).
 - Whole columns and everything can be marked on SONG, PHRASE and MACRO.
 - FILES: SAVE AS instead of RENAME.
 

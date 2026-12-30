@@ -1971,11 +1971,15 @@ class FurnaceGUI {
 
   // blocks
   bool arcBlock=false; // marking one, which started here:
-  int arcBlockColumn=0, arcBlockRow=0; // on SAMPLE, the column is a place in the sample
+  int arcBlockColumn=0, arcBlockRow=0;
   int arcBlockGrows=0; // how many more times A + B makes it larger
   std::vector<std::vector<unsigned char>> arcSongClip; // copied pattern numbers, by row
   std::vector<ArcMacroPart> arcMacroClip; // copied steps, by column
-  int arcSampleCursor=0; // where the cursor is in SAMPLE's waveform
+
+  // SAMPLE's tools: first pick one, then its start and end in the waveform
+  int arcSampleTool=-1; // the one that was picked, or -1
+  bool arcSampleAtEnd=false; // its start is set, now the end
+  int arcSampleCursor=0; // where in the sample
 
   // what B is playing
   int arcNotePlaying=-1;
@@ -3600,16 +3604,16 @@ class FurnaceGUI {
   DivSample* arcSample();
   void arcSelectSample(int which);
   std::vector<ArcField> arcSampleFields();
-  void arcAddSampleMarks(std::vector<ArcField>& fields, DivSample* sample);
   void arcAddSampleSettings(std::vector<ArcField>& fields, DivSample* sample);
   void arcAddSampleTools(std::vector<ArcField>& fields);
   void drawArcSample(const ArcCanvas& c);
-  void arcSampleAction(int action, const String& name);
+  void drawArcSamplePart(const ArcCanvas& c, const DivSample* sample);
   bool arcSamplePart(int& start, int& end);
-  bool arcOnWaveform();
+  void arcPickSampleTool(int which);
   void arcMoveOnWaveform(int x);
-  void arcStartSampleMark();
-  void arcMarkWholeSample();
+  void arcSetSamplePlace();
+  void arcLeaveSampleTool();
+  String arcSampleToolHint();
   void arcMakeKit();
   DivWavetable* arcWave();
   void arcSelectWave(int which);
@@ -3745,6 +3749,7 @@ class FurnaceGUI {
   bool dialogIsOpen();
   void gamepadPress(int button);
   bool gamepadPressInBlock(int button);
+  bool gamepadPressInSampleTool(int button);
   void gamepadDpad(int button);
   void gamepadReleaseC();
   void gamepadTrigger(bool& held, int value, int action);
