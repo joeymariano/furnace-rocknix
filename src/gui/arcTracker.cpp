@@ -218,6 +218,7 @@ void FurnaceGUI::drawArcHint(const ArcCanvas& c, const String& pageHint) {
   if (drawArcBackup(c)) return;
   const bool showMessage=(arcMessage!="" && !SDL_TICKS_PASSED(SDL_GetTicks(),arcMessageUntil));
   String hint=pageHint;
+  if (gamepadHeld[ARC_B] && arcEditedText()!=NULL) hint="LEFT/RIGHT, UP/DOWN   TAP C: DELETE";
   if (arcBlock) hint=arcBlockHint();
   if (arcSampleTool>=0) hint=arcSampleToolHint();
   if (showMessage) hint=arcMessage;
@@ -482,6 +483,12 @@ void FurnaceGUI::arcMove(int x, int y) {
   arcTapAt=0; // B, move, B isn't a double tap
   arcClearMessage();
   arcBlockGrows=0; // stretched by hand: from now on, B copies it
+  // marking letters: the cursor stays in the name
+  const String* name=arcBlock?arcEditedText():NULL;
+  if (name!=NULL) {
+    arcLetter=arcClamp(arcLetter+x,(int)name->size()-1);
+    return;
+  }
   switch (arcPage) {
     case ARC_PAGE_SONG:
       cursor.xCoarse=arcClamp(cursor.xCoarse+x,e->getTotalChannelCount()-1);
@@ -598,12 +605,14 @@ void FurnaceGUI::arcChangePage(int x, int y) {
 
 // --- blocks, copy and paste -----------------------------------------------------
 
-// Where the cursor is on SONG, PHRASE or MACRO: each keeps it in its own place.
+// Where the cursor is on SONG, PHRASE or MACRO: each keeps it in its own place. On the
+// other pages it's in a name, where each letter is a column.
 int& FurnaceGUI::arcCursorColumn() {
   switch (arcPage) {
     case ARC_PAGE_SONG: return cursor.xCoarse;
+    case ARC_PAGE_PHRASE: return cursor.xFine;
     case ARC_PAGE_MACRO: return arcMacroColumn;
-    default: return cursor.xFine;
+    default: return arcLetter;
   }
 }
 
@@ -611,13 +620,15 @@ int& FurnaceGUI::arcCursorColumn() {
 int& FurnaceGUI::arcCursorRow() {
   switch (arcPage) {
     case ARC_PAGE_SONG: return arcSongRow;
+    case ARC_PAGE_PHRASE: return cursor.y;
     case ARC_PAGE_MACRO: return arcMacroRow;
-    default: return cursor.y;
+    default: return arcBlockRow; // a name is only one row: always the one that's marked
   }
 }
 
-// A + B on SONG, PHRASE or MACRO: the D-pad stretches the block from here.
+// A + B on SONG, PHRASE, MACRO or a name: the D-pad stretches the block from here.
 void FurnaceGUI::arcStartBlock() {
+  int grows=2; // the whole column, then everything
   switch (arcPage) {
     case ARC_PAGE_SONG:
       if (arcSongRow>=e->curSubSong->ordersLen) return; // nothing there yet
@@ -625,12 +636,17 @@ void FurnaceGUI::arcStartBlock() {
     case ARC_PAGE_PHRASE:
     case ARC_PAGE_MACRO:
       break;
-    default:
-      return;
+    default: {
+      const String* name=arcEditedText();
+      if (name==NULL || name->empty()) return;
+      arcLetter=arcClamp(arcLetter,(int)name->size()-1); // not on the empty spot behind it
+      grows=1; // the whole name
+      break;
+    }
   }
   arcClearMessage();
   arcBlock=true;
-  arcBlockGrows=2; // the whole column, then everything
+  arcBlockGrows=grows;
   arcBlockColumn=arcCursorColumn();
   arcBlockRow=arcCursorRow();
 }
@@ -656,6 +672,9 @@ void FurnaceGUI::arcGrowBlock() {
 // From the first to the last row, of the cursor's column or of all.
 ArcRect FurnaceGUI::arcWholeArea(bool everyColumn) {
   if (arcPage==ARC_PAGE_MACRO) return arcMacroArea(everyColumn);
+  const String* name=arcEditedText();
+  if (name!=NULL) return {0,arcBlockRow,(int)name->size()-1,arcBlockRow};
+
   const DivSubSong* sub=e->curSubSong;
   const bool isSong=(arcPage==ARC_PAGE_SONG);
   const int lastRow=(isSong?sub->ordersLen:sub->patLen)-1;
@@ -670,6 +689,7 @@ String FurnaceGUI::arcBlockHint() {
   if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
     return (arcBlockGrows==2)?"TAP B AGAIN: ALL ROWS":"TAP B AGAIN: EVERYTHING";
   }
+  if (arcEditedText()!=NULL) return "LEFT/RIGHT: MARK  A: DELETE  C: CANCEL";
   if (arcPage==ARC_PAGE_SONG) return "B: COPY  HOLD A, TAP START: TAKE OUT";
   return "B: COPY   A: CUT   C: CANCEL";
 }
@@ -1000,6 +1020,10 @@ void FurnaceGUI::arcChangePhrase(int small, int big) {
 void FurnaceGUI::arcCut() {
   arcTapAt=0;
   arcStopNote();
+  if (arcEditedText()!=NULL) {
+    arcDeleteText();
+    return;
+  }
   switch (arcPage) {
     // screens with a way of their own
     case ARC_PAGE_SONG: arcEmptyPattern(); return;

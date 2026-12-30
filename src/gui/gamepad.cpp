@@ -236,19 +236,25 @@ void FurnaceGUI::gamepadPress(int button) {
 // While a block is being marked, these three finish it. Only B with A still held from
 // starting it makes it larger, until the D-pad has stretched it.
 bool FurnaceGUI::gamepadPressInBlock(int button) {
+  const bool isName=(arcEditedText()!=NULL);
   switch (button) {
     case ARC_B:
       if (gamepadHeld[ARC_A] && arcBlockGrows>0) {
         arcGrowBlock();
-      } else {
+      } else if (!isName) {
         arcCopy(false);
       }
       return true;
     case ARC_A:
-      // SONG: nothing yet, A is held there for A + Start
-      if (arcPage!=ARC_PAGE_SONG) arcCopy(true);
+      if (isName) {
+        arcDeleteText();
+      } else if (arcPage!=ARC_PAGE_SONG) { // there, A is held for A + Start
+        arcCopy(true);
+      }
       return true;
     case ARC_C:
+      // B + C deletes letters, marked or not
+      if (isName && gamepadHeld[ARC_B]) arcDeleteText();
       arcBlock=false;
       return true;
   }

@@ -58,6 +58,8 @@ The button you're **already holding** decides what the next one does, so nothing
 
 **Blocks.** With A still held, B again marks the whole column, with the cursor at the top so that left/right adds columns; B once more marks everything (from LSDJ; Joey, 2026-12-27). Once the D-pad has stretched a block, B copies it, A held or not.
 
+**Names** (song, author, instrument, sample, file): B + left/right picks a letter, B + up/down changes it, B + C deletes it. A + B marks (B again: the whole name), then A or B + C deletes and C cancels.
+
 **Copying on MACRO** has the same buttons as PHRASE. One copied column goes wherever the cursor is, also in another instrument; several go back to their own kind. Cutting takes the steps out.
 
 **SAMPLE:** B on a tool, left/right to where it starts, B, left/right to where it ends, B. Start plays the part, C backs out. Without a tool the waveform is only there to look at (Joey, 2026-12-29).

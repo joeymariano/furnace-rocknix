@@ -83,6 +83,7 @@ FILES     SCOPE    SAMPLE   WAVE
 | Hold C, tap B | Play from here. On FILES: the menu |
 | X / Y / Z | Mute / solo / everything on |
 | L2 / R2 | Undo / redo, on SONG, PHRASE, INSTR, MACRO and SAMPLE |
+| In a name | Hold B: left/right picks a letter, up/down changes it, and tapping C deletes it. To delete more: hold A and tap B, mark with left/right (B again with A held: all of it), then A |
 | F (left of the volume) | Close Furnace: save first, don't save, or keep working |
 
 ### Your first notes

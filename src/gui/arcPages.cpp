@@ -73,7 +73,7 @@ ArcField arcNameField(const char* label, const ArcPlace& at, String& text) {
   f.x=at.x;
   f.y=at.y;
   f.text=&text;
-  f.hint="HOLD B: L/R LETTER, UP/DOWN CHANGE";
+  f.hint="HOLD B: CHANGE   HOLD A, TAP B: MARK";
   return f;
 }
 
@@ -98,23 +98,30 @@ ArcField* FurnaceGUI::arcCurrentField(std::vector<ArcField>& fields) {
   return &fields[current];
 }
 
+// A name, with marked letters shaded and the one under the cursor in a block. While it's
+// empty, the placeholder stands there.
+void FurnaceGUI::drawArcName(const ArcCanvas& c, int x, int y, const String& text, const char* placeholder, ImU32 color, bool selected) {
+  const String shown=text.empty()?String(placeholder):text;
+  for (int i=0; selected && i<(int)shown.size(); i++) {
+    if (arcInBlock(i,arcBlockRow)) c.box(x+i*cell,y-1,cell,cell+1,arcColors.block);
+  }
+  c.text(x,y,shown.c_str(),text.empty()?arcColors.dim:color);
+  if (!selected) return;
+  // past the end it's a space
+  const int letter=MIN(arcLetter,(int)text.size());
+  c.value(x+letter*cell,y,letter<(int)shown.size()?shown.substr(letter,1).c_str():" ",color,true);
+}
+
 // Draws them all, and the hint of the one under the cursor.
 void FurnaceGUI::drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields) {
   const ArcField* current=arcCurrentField(fields);
   for (const ArcField& i: fields) {
     const bool selected=(&i==current);
     c.text(i.labelX*cell,i.y*cell,i.label.c_str(),arcColors.dim);
-    // a value or a button
-    if (i.text==NULL) {
-      c.value(i.x*cell,i.y*cell,i.shown.c_str(),i.color,selected);
-      continue;
-    }
-    // a name: only the letter being changed is marked
-    c.text(i.x*cell,i.y*cell,i.text->empty()?"--------":i.text->c_str(),i.text->empty()?arcColors.dim:i.color);
-    if (selected) {
-      const int letter=MIN(arcLetter,(int)i.text->size());
-      const String shown=(letter<(int)i.text->size())?i.text->substr(letter,1):" ";
-      c.value((i.x+letter)*cell,i.y*cell,shown.c_str(),i.color,true);
+    if (i.text!=NULL) {
+      drawArcName(c,i.x*cell,i.y*cell,*i.text,"--------",i.color,selected);
+    } else {
+      c.value(i.x*cell,i.y*cell,i.shown.c_str(),i.color,selected); // a value or a button
     }
   }
   if (current!=NULL) drawArcHint(c,current->hint);
@@ -143,6 +150,19 @@ void FurnaceGUI::arcMoveField(int x, int y) {
   arcLetter=0;
 }
 
+// The name under the cursor, on any page that has one. NULL if it's on something else.
+String* FurnaceGUI::arcEditedText() {
+  if (arcPage==ARC_PAGE_FILES) return arcFilesMenu?NULL:arcTypedName();
+  std::vector<ArcField> fields=arcFields();
+  const ArcField* current=arcCurrentField(fields);
+  return (current==NULL)?NULL:current->text;
+}
+
+// No invisible spaces at the end of a name.
+static void dropLastSpaces(String& text) {
+  while (!text.empty() && text.back()==' ') text.pop_back();
+}
+
 // B + D-pad on a name
 void FurnaceGUI::arcChangeText(String& text, int across, int up) {
   static const String letters=" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
@@ -154,8 +174,24 @@ void FurnaceGUI::arcChangeText(String& text, int across, int up) {
   size_t at=letters.find(toupper((unsigned char)text[arcLetter]));
   if (at==String::npos) at=0;
   text[arcLetter]=letters[(at+up+letters.size())%letters.size()];
-  // no invisible spaces at the end
-  while (!text.empty() && text.back()==' ') text.pop_back();
+  dropLastSpaces(text);
+}
+
+// B + C on a name: the letter under the cursor goes, or all marked ones, and the rest
+// closes up. Behind the last letter, that one goes: tapping on empties the name.
+void FurnaceGUI::arcDeleteText() {
+  String* text=arcEditedText();
+  if (text==NULL || text->empty()) return;
+  const ArcRect marked=arcMarked(); // without a block, just the cursor
+  const int last=(int)text->size()-1;
+  const int from=arcClamp(marked.left,last), to=arcClamp(marked.right,last);
+  text->erase(from,to-from+1);
+  dropLastSpaces(*text);
+
+  arcLetter=MIN(from,(int)text->size());
+  arcBlock=false;
+  arcClearMessage();
+  if (arcPage!=ARC_PAGE_FILES) arcFieldChanged(); // a file's name isn't in the song
 }
 
 // B + D-pad: small is left/right, big is up/down.
@@ -172,8 +208,12 @@ void FurnaceGUI::arcChangeField(int small, int big) {
   } else {
     return;
   }
-  // an instrument also needs an undo step, and the chips have to know
-  if (!field->inSong) return;
+  if (field->inSong) arcFieldChanged();
+}
+
+// After changing something in the song. An instrument also needs an undo step, and the
+// chips have to know.
+void FurnaceGUI::arcFieldChanged() {
   MARK_MODIFIED
   if (arcPage==ARC_PAGE_INSTR) arcInstrumentChanged();
 }

@@ -1971,7 +1971,7 @@ class FurnaceGUI {
 
   // blocks
   bool arcBlock=false; // marking one, which started here:
-  int arcBlockColumn=0, arcBlockRow=0;
+  int arcBlockColumn=0, arcBlockRow=0; // in a name, the column is a letter
   int arcBlockGrows=0; // how many more times A + B makes it larger
   std::vector<std::vector<unsigned char>> arcSongClip; // copied pattern numbers, by row
   std::vector<ArcMacroPart> arcMacroClip; // copied steps, by column
@@ -3553,8 +3553,13 @@ class FurnaceGUI {
   void drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields);
   void arcMoveField(int x, int y);
   void arcChangeField(int small, int big);
-  void arcChangeText(String& text, int across, int up);
+  void arcFieldChanged();
   void arcTapField();
+  // names
+  String* arcEditedText();
+  void drawArcName(const ArcCanvas& c, int x, int y, const String& text, const char* placeholder, ImU32 color, bool selected);
+  void arcChangeText(String& text, int across, int up);
+  void arcDeleteText();
   // INSTR
   DivInstrument* arcInstrument();
   void arcInstrumentChanged();

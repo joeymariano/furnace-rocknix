@@ -199,7 +199,8 @@ static const char* const buttonHelp[][2]={
   {"HOLD C, B","PLAY FROM HERE"},
   {"X  Y  Z","MUTE, SOLO, ALL ON"},
   {"L2  R2","UNDO, REDO"},
-  {"F, BY THE VOLUME","CLOSE FURNACE"},
+  {"F (BY VOLUME)","CLOSE FURNACE"},
+  {"B, C IN A NAME","DELETE (HOLD B)"},
   {"SONG, PHRASE, MACRO",""},
   {"HOLD B, A","COPY"},
   {"C, C","PASTE"},
@@ -213,8 +214,7 @@ static const char* const buttonHelp[][2]={
   {"SONG",""},
   {"B, B","CLONE THE PATTERN"},
   {"HOLD B, C","NEW EMPTY PATTERN"},
-  {"HOLD A, START","TAKE OUT, CLOSE UP"},
-  {"HOLD C, START","INSERT THE COPY"}
+  {"A/C, START","TAKE OUT/INSERT"}
 };
 static const int buttonHelpCount=sizeof(buttonHelp)/sizeof(buttonHelp[0]);
 

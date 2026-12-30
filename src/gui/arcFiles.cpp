@@ -255,13 +255,7 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
       continue;
     }
     // the empty slot: a name that's typed letter by letter
-    const String label=arcNewName.empty()?"(NEW FILE)":arcNewName;
-    c.text(2*cell,y,label.c_str(),arcNewName.empty()?arcColors.dim:arcColors.yellow);
-    if (selected) {
-      // the letter being changed is marked; past the end it's a space
-      const String letter=(arcLetter<(int)label.size())?label.substr(arcLetter,1):" ";
-      c.value((2+arcLetter)*cell,y,letter.c_str(),arcColors.yellow,true);
-    }
+    drawArcName(c,2*cell,y,arcNewName,"(NEW FILE)",arcColors.yellow,selected);
   }
 
   // on top of the list
