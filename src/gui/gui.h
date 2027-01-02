@@ -3536,7 +3536,10 @@ class FurnaceGUI {
   // playing
   void arcPlayOrStop();
   void arcPlayFromCursor();
-  void arcPlayNote(int ins, int note);
+  void arcPlayNote(int ins, int note, int chan);
+  bool arcIsPSGNoise(int chan);
+  int arcListenChannel();
+  void arcPlayInstrument();
   void arcPlayCell();
   void arcPlaySample();
   void arcPlayWave();
@@ -3559,6 +3562,7 @@ class FurnaceGUI {
   void arcRemoveEffect();
   short* arcRow();
   int arcInsertValue(int column);
+  int arcFittingInstrument();
   void arcRemember();
   void arcWriteCell(int value);
 
@@ -3594,6 +3598,7 @@ class FurnaceGUI {
   DivInstrumentMacro* arcCurrentMacro();
   void arcMoveMacro(int x, int y);
   void arcTapMacro();
+  void arcMacroStepsChanged();
   void arcChangeMacro(int small, int big);
   void arcChangeMacroBlock(const ArcRect& marked, int small, int big);
   void arcCutMacro();

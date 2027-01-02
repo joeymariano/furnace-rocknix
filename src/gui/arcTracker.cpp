@@ -469,8 +469,9 @@ String FurnaceGUI::arcPhraseHint(const short* row) {
   }
   // the name of the instrument; without a number here, of the one B would put in
   if (column==DIV_PAT_INS) {
-    const int ins=row[column]<0?curIns:row[column];
+    const int ins=row[column]<0?arcFittingInstrument():row[column];
     if (ins<0 || ins>=(int)e->song.ins.size()) return "INSTRUMENT   B,B: NEW ONE";
+    if (!arcInstrumentFits(ins)) return fmt::sprintf("INS %.2X IS FOR OTHER CHANNELS  B,B: NEW",ins);
     return fmt::sprintf("INS %.2X %s  B,B: NEW",ins,e->song.ins[ins]->name.substr(0,20));
   }
   if (column==DIV_PAT_VOL) {
@@ -1024,15 +1025,41 @@ void FurnaceGUI::arcPlayFromCursor() {
   }
 }
 
-// Plays a note until B is let go. Silent while the song plays.
-void FurnaceGUI::arcPlayNote(int ins, int note) {
+// Plays a note on a channel until B is let go. Silent while the song plays.
+void FurnaceGUI::arcPlayNote(int ins, int note, int chan) {
   arcStopNote();
   if (e->isPlaying() || note<0 || note>=arcNoteCount) return;
-  e->setMidiBaseChan(cursor.xCoarse);
+  e->setMidiBaseChan(chan);
   e->synchronized([this,ins,note]() {
     e->autoNoteOn(-1,ins,note);
   });
   arcNotePlaying=note;
+}
+
+// Whether that's the noise channel of the Genesis's PSG.
+bool FurnaceGUI::arcIsPSGNoise(int chan) {
+  return e->getChannelType(chan)==DIV_CH_NOISE && e->getPreferInsType(chan)==DIV_INS_STD;
+}
+
+// INSTR and MACRO: where to listen to the instrument. That's the cursor's channel, except
+// that a PSG instrument with noise steps would only be a beep on the others.
+int FurnaceGUI::arcListenChannel() {
+  const DivInstrument* ins=arcInstrument();
+  const bool isNoise=(ins!=NULL && ins->type==DIV_INS_STD && ins->std.dutyMacro.len>0);
+  if (!isNoise || arcIsPSGNoise(cursor.xCoarse)) return cursor.xCoarse;
+  for (int i=0; i<e->getTotalChannelCount(); i++) {
+    if (arcIsPSGNoise(i)) return i;
+  }
+  return cursor.xCoarse;
+}
+
+// INSTR and MACRO: the instrument, the way the song uses it. If PHRASE's cursor is on one of
+// its notes, that's the one to hear: noise above all sounds very different at C-4.
+void FurnaceGUI::arcPlayInstrument() {
+  const short* row=arcRow();
+  const int note=row[DIV_PAT_NOTE];
+  const bool isItsNote=(row[DIV_PAT_INS]==curIns && note>=0 && note<arcNoteCount);
+  arcPlayNote(curIns,isItsNote?note:arcAuditionNote,arcListenChannel());
 }
 
 // SAMPLE and WAVE: the raw sound, without an instrument
@@ -1056,7 +1083,8 @@ void FurnaceGUI::arcPlayWave() {
 void FurnaceGUI::arcPlayCell() {
   const short* row=arcRow();
   if (!arcListen || cursor.xFine>DIV_PAT_INS) return;
-  arcPlayNote(row[DIV_PAT_INS]<0?curIns:row[DIV_PAT_INS],row[DIV_PAT_NOTE]);
+  const int ins=row[DIV_PAT_INS]<0?arcFittingInstrument():row[DIV_PAT_INS];
+  arcPlayNote(ins,row[DIV_PAT_NOTE],cursor.xCoarse);
 }
 
 // B let go: stops whatever it was playing.
@@ -1262,10 +1290,31 @@ short* FurnaceGUI::arcRow() {
   return e->curPat[chan].getPattern(e->curOrders->ord[chan][curOrder],true)->newData[cursor.y];
 }
 
+// The instrument B inserts: the current one. If that's for other channels, such as an FM one
+// on a PSG channel, the last one above the cursor, or else the first one that fits: otherwise
+// it sounds different here than in the song (Joey, 2027-01-01). -1 if there are none at all.
+int FurnaceGUI::arcFittingInstrument() {
+  const int count=(int)e->song.ins.size();
+  if (count==0) return -1;
+  const int current=arcClamp(curIns,count-1);
+  if (arcInstrumentFits(current)) return current;
+
+  // what this channel was using
+  const DivPattern* pat=e->curPat[cursor.xCoarse].getPattern(e->curOrders->ord[cursor.xCoarse][curOrder],false);
+  for (int row=cursor.y; row>=0; row--) {
+    const int above=pat->newData[row][DIV_PAT_INS];
+    if (above>=0 && above<count && arcInstrumentFits(above)) return above;
+  }
+  // any that fits
+  for (int i=0; i<count; i++) {
+    if (arcInstrumentFits(i)) return i;
+  }
+  return current;
+}
+
 // The value B inserts: the last one used in this column, or a sensible first one.
 int FurnaceGUI::arcInsertValue(int column) {
-  // the current instrument can also be changed elsewhere, so always ask
-  if (column==DIV_PAT_INS) return e->song.ins.empty()?-1:MAX(0,curIns);
+  if (column==DIV_PAT_INS) return arcFittingInstrument();
 
   if (column==DIV_PAT_VOL) {
     const int maxVol=e->getMaxVolumeChan(cursor.xCoarse);

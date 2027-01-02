@@ -225,7 +225,7 @@ void FurnaceGUI::arcTapField() {
   if (field!=NULL && field->press) {
     field->press();
   } else if (arcPage==ARC_PAGE_INSTR) {
-    arcPlayNote(curIns,arcAuditionNote);
+    arcPlayInstrument();
   } else if (arcPage==ARC_PAGE_SAMPLE) {
     arcPlaySample();
   } else if (arcPage==ARC_PAGE_WAVE) {
@@ -269,6 +269,8 @@ void FurnaceGUI::arcRecordInstrumentUndo() {
   }
 }
 
+static const int noiseEveryPitch=3; // a step of NOI: see psgNoises
+
 // One of the type that fits the cursor's channel. False if there's no room for it.
 bool FurnaceGUI::arcNewInstrument() {
   const int created=e->addInstrument(cursor.xCoarse);
@@ -283,6 +285,13 @@ bool FurnaceGUI::arcNewInstrument() {
     DivInstrument* ins=e->song.ins[created];
     ins->type=DIV_INS_AMIGA;
     if (!e->song.sample.empty()) ins->amiga.initSample=0;
+  }
+  // the PSG keeps the noise of whatever sounded before, so a noise instrument has to say
+  // which one it wants, or it keeps changing (Joey, 2027-01-01)
+  if (arcIsPSGNoise(chan)) {
+    DivInstrumentMacro& noise=e->song.ins[created]->std.dutyMacro;
+    noise.val[0]=noiseEveryPitch;
+    noise.len=1;
   }
   // show it
   setCurIns(created);
@@ -519,7 +528,7 @@ void FurnaceGUI::arcAddSampleInstrumentFields(std::vector<ArcField>& fields, Div
     const int note=kitLowestNote+arcKitOctave*12+i;
     DivInstrumentAmiga::SampleMap& key=sampled.noteMap[note];
     const auto listen=[this,note]() {
-      arcPlayNote(curIns,note);
+      arcPlayNote(curIns,note,cursor.xCoarse);
     };
     const ArcRange samples={key.map,-1,lastSample,16};
     ArcField which=arcNumberField(noteName(note),{1,6,kitTop+i},sampleText(key.map),samples,chooseHint,[&key](int value) {
@@ -709,6 +718,16 @@ struct MacroColumn {
   DivInstrumentMacro* macro;
   int min, max, bigStep;
   const char* hint;
+  const char* const* stepHints=NULL; // what each value means, where a number says too little
+};
+
+// The Genesis's PSG. 0 and 1 only listen to three notes; 2 and 3 have the whole range, but
+// take over the pitch of the third square wave.
+static const char* const psgNoises[]={
+  "0: BUZZ, ONLY 3 PITCHES: C, C#, D",
+  "1: NOISE, ONLY 3 PITCHES: C, C#, D",
+  "2: BUZZ, EVERY PITCH. KEEP S3 SILENT",
+  "3: NOISE, EVERY PITCH. KEEP S3 SILENT"
 };
 
 // How far a volume macro goes up depends on the chip.
@@ -723,7 +742,7 @@ static int loudestVolume(const DivInstrument* ins) {
 }
 
 // The macros that matter for this type of instrument. Furnace has more.
-static std::vector<MacroColumn> macroColumns(DivInstrument* ins, int waveCount) {
+static std::vector<MacroColumn> macroColumns(DivInstrument* ins, const DivSong& song) {
   const bool isFM=isFourOperatorFM(ins);
   std::vector<MacroColumn> columns;
   const int maxVolume=loudestVolume(ins);
@@ -731,11 +750,13 @@ static std::vector<MacroColumn> macroColumns(DivInstrument* ins, int waveCount) 
   const bool usesEnvelope=(ins->type==DIV_INS_GB && !ins->gb.softEnv);
   if (!usesEnvelope) columns.push_back({"VOL",&ins->std.volMacro,0,maxVolume,isFM?16:4,"VOLUME"});
   columns.push_back({"ARP",&ins->std.arpMacro,-120,120,12,"SEMITONES UP OR DOWN"});
-  columns.push_back({"PIT",&ins->std.pitchMacro,-2048,2047,16,"TINY STEPS OF PITCH"});
+  // in some songs from other trackers, it's in the chip's own steps
+  const char* pitchHint=song.compatFlags.linearPitch?"PITCH: 128 IS ONE SEMITONE":"TINY STEPS OF PITCH";
+  columns.push_back({"PIT",&ins->std.pitchMacro,-2048,2047,16,pitchHint});
   // Furnace calls it duty; what it does depends on the chip
   switch (ins->type) {
     case DIV_INS_STD:
-      columns.push_back({"NOI",&ins->std.dutyMacro,0,3,1,"NOISE: 1 NOISE, 0 BUZZ"});
+      columns.push_back({"NOI",&ins->std.dutyMacro,0,3,1,"EMPTY: NOISE AS BEFORE",psgNoises});
       break;
     case DIV_INS_NES:
     case DIV_INS_GB:
@@ -748,7 +769,7 @@ static std::vector<MacroColumn> macroColumns(DivInstrument* ins, int waveCount) 
       break;
   }
   if (isWaveInstrument(ins)) {
-    columns.push_back({"WAV",&ins->std.waveMacro,0,MAX(0,waveCount-1),16,"WHICH WAVE"});
+    columns.push_back({"WAV",&ins->std.waveMacro,0,MAX(0,(int)song.wave.size()-1),16,"WHICH WAVE"});
   }
   return columns;
 }
@@ -775,6 +796,19 @@ static String macroStepText(const MacroColumn& column, int value) {
   return fmt::sprintf("%d",value);
 }
 
+// The bottom line: what this step means, if its number doesn't say enough, and what B does.
+static String macroHint(const MacroColumn& column, int row) {
+  const DivInstrumentMacro* macro=column.macro;
+  if (!hasSteps(macro)) return "MADE FROM AN ENVELOPE OR LFO";
+  if (row>=macro->len) return String(column.hint)+"   B: ADD STEPS";
+
+  String hint;
+  const int step=macro->val[row];
+  if (column.stepHints!=NULL && step>=column.min && step<=column.max) hint=String(column.stepHints[step-column.min])+"   ";
+  hint+=(row==macro->len-1)?"B,B: LOOP ALL   HOLD B, TAP C: REMOVE":"B,B: LOOP HERE   HOLD B, TAP C: END";
+  return hint;
+}
+
 // A column per macro, a row per step. The font's @ is an arrow: it
 // marks where the loop starts.
 void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
@@ -786,7 +820,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   }
 
   // which macros there are depends on the type of the instrument
-  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const std::vector<MacroColumn> columns=macroColumns(ins,e->song);
   arcMacroColumn=arcClamp(arcMacroColumn,(int)columns.size()-1);
   const int firstRow=arcFirstRowShown(arcMacroRow,macroMostSteps);
 
@@ -814,24 +848,14 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
     }
   }
 
-  // what B does here
-  const DivInstrumentMacro* macro=columns[arcMacroColumn].macro;
-  if (!hasSteps(macro)) {
-    arcSetHint("MADE FROM AN ENVELOPE OR LFO");
-  } else if (arcMacroRow>=macro->len) {
-    arcSetHint(String(columns[arcMacroColumn].hint)+"   B: ADD STEPS");
-  } else if (arcMacroRow==macro->len-1) {
-    arcSetHint("B,B: LOOP ALL   HOLD B, TAP C: REMOVE");
-  } else {
-    arcSetHint("B,B: LOOP HERE   HOLD B, TAP C: END");
-  }
+  arcSetHint(macroHint(columns[arcMacroColumn],arcMacroRow));
 }
 
 // How many columns there are depends on the type of the instrument.
 void FurnaceGUI::arcMoveMacro(int x, int y) {
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) return;
-  const int columns=(int)macroColumns(ins,(int)e->song.wave.size()).size();
+  const int columns=(int)macroColumns(ins,e->song).size();
   arcMacroColumn=arcClamp(arcMacroColumn+x,columns-1);
   arcMacroRow=arcClamp(arcMacroRow+y,macroMostSteps-1);
 }
@@ -840,7 +864,7 @@ void FurnaceGUI::arcMoveMacro(int x, int y) {
 DivInstrumentMacro* FurnaceGUI::arcCurrentMacro() {
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) return NULL;
-  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const std::vector<MacroColumn> columns=macroColumns(ins,e->song);
   DivInstrumentMacro* macro=columns[arcClamp(arcMacroColumn,(int)columns.size()-1)].macro;
   return hasSteps(macro)?macro:NULL;
 }
@@ -853,6 +877,13 @@ static void extendMacro(DivInstrumentMacro* macro, int length, int first) {
   if (length>macro->len) macro->len=length;
 }
 
+// What a new macro starts with. Volume: the loudest, because at 0 there's nothing to hear.
+static int firstStep(const DivInstrument* ins, const DivInstrumentMacro* macro) {
+  if (macro==&ins->std.volMacro) return loudestVolume(ins);
+  if (macro==&ins->std.dutyMacro && ins->type==DIV_INS_STD) return noiseEveryPitch;
+  return 0;
+}
+
 // B past the end: steps up to here. B twice on a step: the loop starts there. On the last
 // step it goes back to the first: that's where a loop ends, and one step over and over
 // would sound like no loop at all (Joey, 2026-12-27).
@@ -863,9 +894,7 @@ void FurnaceGUI::arcTapMacro() {
   const int row=arcMacroRow;
 
   if (row>=macro->len) {
-    // a new volume macro starts at full volume: at 0 there's nothing to hear
-    const DivInstrument* ins=arcInstrument();
-    const int first=(macro==&ins->std.volMacro)?loudestVolume(ins):0;
+    const int first=firstStep(arcInstrument(),macro);
     e->lockEngine([macro,row,first]() {
       extendMacro(macro,row+1,first);
     });
@@ -879,7 +908,7 @@ void FurnaceGUI::arcTapMacro() {
     arcInstrumentChanged();
     arcSay(stops?"NO LOOP":("LOOPS FROM "+arcHexOr(start,"")+" TO "+arcHexOr(macro->len-1,"")));
   }
-  arcPlayNote(curIns,arcAuditionNote);
+  arcPlayInstrument();
 }
 
 // A step that goes up or down, as far as it can. "fits" is false if that's not all the way.
@@ -892,17 +921,24 @@ static int changedStep(const MacroColumn& column, int step, int amount, bool& fi
   return fixed?(changed^fixedNote):changed;
 }
 
+// A step is only heard from the start of a note, and a short sound is over by now: play it
+// again after every change (Joey, 2027-01-01).
+void FurnaceGUI::arcMacroStepsChanged() {
+  arcInstrumentChanged();
+  if (arcListen) arcPlayInstrument();
+}
+
 // B + D-pad on a step.
 void FurnaceGUI::arcChangeMacro(int small, int big) {
   DivInstrumentMacro* macro=arcCurrentMacro();
   if (macro==NULL || arcMacroRow>=macro->len) return;
-  const std::vector<MacroColumn> columns=macroColumns(arcInstrument(),(int)e->song.wave.size());
+  const std::vector<MacroColumn> columns=macroColumns(arcInstrument(),e->song);
   const MacroColumn& column=columns[arcClamp(arcMacroColumn,(int)columns.size()-1)];
 
   int& step=macro->val[arcMacroRow];
   bool fits=false; // for one step, going as far as it can is fine
   step=changedStep(column,step,small+big*column.bigStep,fits);
-  arcInstrumentChanged();
+  arcMacroStepsChanged();
 }
 
 // The macro ends before this step.
@@ -924,7 +960,7 @@ void FurnaceGUI::arcCutMacro() {
 ArcRect FurnaceGUI::arcMacroArea(bool everyColumn) {
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) return {0,0,0,-1}; // nothing
-  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const std::vector<MacroColumn> columns=macroColumns(ins,e->song);
   const int lastColumn=(int)columns.size()-1;
   const int current=arcClamp(arcMacroColumn,lastColumn);
 
@@ -961,7 +997,7 @@ void FurnaceGUI::arcCopyMacro(bool cut) {
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) return;
   const ArcRect marked=arcMarked();
-  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const std::vector<MacroColumn> columns=macroColumns(ins,e->song);
 
   std::vector<ArcMacroPart> copied;
   for (int i=marked.left; i<=marked.right && i<(int)columns.size(); i++) {
@@ -1007,7 +1043,7 @@ void FurnaceGUI::arcPasteMacro() {
     arcSay("COPY FIRST: HOLD B, TAP A");
     return;
   }
-  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const std::vector<MacroColumn> columns=macroColumns(ins,e->song);
   const int current=arcClamp(arcMacroColumn,(int)columns.size()-1);
   const int top=arcMacroRow;
 
@@ -1042,7 +1078,7 @@ void FurnaceGUI::arcPasteMacro() {
 void FurnaceGUI::arcChangeMacroBlock(const ArcRect& marked, int small, int big) {
   DivInstrument* ins=arcInstrument();
   if (ins==NULL) return;
-  const std::vector<MacroColumn> columns=macroColumns(ins,(int)e->song.wave.size());
+  const std::vector<MacroColumn> columns=macroColumns(ins,e->song);
   const MacroColumn& column=columns[arcClamp(marked.left,(int)columns.size()-1)];
   DivInstrumentMacro* macro=column.macro;
   const int bottom=MIN(marked.bottom,macro->len-1);
@@ -1063,5 +1099,5 @@ void FurnaceGUI::arcChangeMacroBlock(const ArcRect& marked, int small, int big) 
   }
   // then change
   for (size_t i=0; i<steps.size(); i++) macro->val[marked.top+i]=steps[i];
-  arcInstrumentChanged();
+  arcMacroStepsChanged();
 }

@@ -171,6 +171,17 @@ What an instrument does by itself while a note plays, step by step: volume (VOL)
 
 The green arrow is where the loop starts, and the line below it shows how far it goes.
 
+**ARP or PIT?** Both change the pitch. ARP goes in whole semitones, so 12 is an octave: for chords and jumps. PIT is the fine one, where 128 is one semitone: for vibrato, slides and drums that drop.
+
+**NOI** on the Genesis (and other consoles with the same PSG chip) is which noise the NO channel makes:
+
+| | |
+|---|---|
+| 0, 1 | Buzz, noise. Only three pitches, on the notes C, C# and D |
+| 2, 3 | Buzz, noise. Every pitch, from a rumble to a hiss. They take over the pitch of S3, so keep that one silent meanwhile |
+
+Without any NOI step, a sound keeps the noise of the one before it. New instruments made on NO start with a 3; give older ones a step of their own if their noise keeps changing.
+
 ### PROJECT
 
 ![PROJECT](tools/rocknix/screenshots/project.png)

@@ -94,7 +94,7 @@ void FurnaceGUI::arcOpenSound(const String& path) {
     case ARC_FILES_INSTRUMENTS:
       if (!arcOpenInstrument(path)) return;
       arcPage=ARC_PAGE_INSTR;
-      if (arcListen) arcPlayNote(curIns,arcAuditionNote);
+      if (arcListen) arcPlayInstrument();
       arcSay("OPENED   L2: UNDO");
       break;
     case ARC_FILES_WAVES:
