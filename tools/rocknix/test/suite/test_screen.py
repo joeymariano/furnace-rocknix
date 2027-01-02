@@ -82,6 +82,7 @@ def read_help(arc):
     """HELP's list of buttons, from top to bottom: {heading: [buttons]}"""
 
     def read_page():
+        """The buttons and what they do, line by line."""
         arc.settle()
         screen = arc.screen()
         rows = [y * CELL for y in range(3, 28)]
@@ -137,3 +138,12 @@ def test_without_our_setting_it_is_ordinary_furnace(start):
     arc.press("C+R B")
     assert arc.is_running()
     assert not arc.shows("PHRASE", 0.5) and not arc.shows("HOLD B", 0.5)
+
+
+def test_with_our_pages_off_it_is_the_normal_furnace(start):
+    """The setting arcTracker, which is off unless someone turns it on."""
+    arc = start(settings={"arcTracker": "false"})
+    assert not arc.shows("SONG 00", 3)
+    arc.press("F C+R START")
+    assert not arc.shows("CLOSE FURNACE?", 0.5) and not arc.shows("PHRASE", 0.5)
+    assert arc.is_running()

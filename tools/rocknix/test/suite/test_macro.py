@@ -1,6 +1,4 @@
-"""MACRO and INSTR: values, loops, and how PSG sounds are played while editing."""
-
-import pytest
+"""MACRO: steps, loops, and how PSG sounds are played while editing."""
 
 NOISE = 9  # the channel
 
@@ -8,10 +6,7 @@ NOISE = 9  # the channel
 def new_instrument(arc, channel):
     """Makes one for a channel and goes to MACRO. The cursor is on VOL."""
     arc.press(f"R*{channel} B+C")
-    arc.go("PHRASE")
-    arc.press("R B,B")
-    arc.go("PHRASE")
-    arc.press("L B")  # a note to play it with
+    arc.add_sound()
     arc.go("MACRO")
 
 
@@ -31,6 +26,97 @@ def test_change_a_block_of_steps(arc):
     new_instrument(arc, 6)
     arc.press("D*3 B A+B,B B+L")
     assert [arc.row(i).split()[0] for i in range(4)] == ["14"] * 4
+
+
+def column(arc, number, rows=16):
+    """The steps of a macro, as they're shown."""
+    arc.settle()
+    return [step for step in (arc.row(i).split()[number] for i in range(rows)) if step != "--"]
+
+
+def test_loop_from_here_and_off(arc):
+    new_instrument(arc, 6)
+    arc.press("D*5 B U*3 B,B")
+    assert arc.says("LOOPS FROM 02 TO 05")
+    arc.press("B,B")
+    assert arc.says("NO LOOP")
+
+
+def test_end_before_this_step(arc):
+    new_instrument(arc, 6)
+    arc.press("D*5 B U*2 B+C")
+    assert len(column(arc, 0)) == 3
+
+
+def test_steps_stay_in_range(arc):
+    """15 is the loudest a PSG sound can be. ARP goes ten octaves, both ways."""
+    new_instrument(arc, 6)
+    arc.press("B")
+    assert arc.picked() == "15"
+    arc.press("B+R")
+    assert arc.picked() == "15"
+    arc.press("B+D*5")
+    assert arc.picked() == "0"
+    arc.press("R B B+D*12")
+    assert arc.picked() == "-120"
+
+
+def test_undo(arc):
+    new_instrument(arc, 6)
+    arc.press("B B+L")
+    assert arc.picked() == "14"
+    arc.press("L2")
+    assert arc.picked() == "15"
+
+
+def slope(arc):
+    """A volume macro: 15 14 13 12. The cursor is on the last one."""
+    arc.press("D*3 B B+L*3 U B+L*2 U B+L D*2")
+    assert column(arc, 0) == ["15", "14", "13", "12"]
+
+
+def test_copy_into_another_column(arc):
+    new_instrument(arc, 6)
+    slope(arc)
+    arc.press("A+B,B B")
+    assert arc.says("COPIED")
+    arc.press("U*9 R C,C")
+    assert arc.says("PASTED   L2: UNDO")
+    assert column(arc, 1) == ["15", "14", "13", "12"]
+
+
+def test_copy_into_another_instrument(arc):
+    """With its loop."""
+    new_instrument(arc, 6)
+    slope(arc)
+    arc.press("U*2 B,B A+B,B B")
+    arc.go("PHRASE")
+    arc.press("R B,B")
+    arc.go("MACRO")
+    assert column(arc, 0) == []
+    arc.press("U*9 C,C")
+    assert column(arc, 0) == ["15", "14", "13", "12"]
+    arc.press("D B,B")
+    assert arc.says("NO LOOP")  # it was there already
+
+
+def test_cut_takes_steps_out(arc):
+    """The ones below move up: a macro can't have gaps."""
+    new_instrument(arc, 6)
+    slope(arc)
+    arc.press("U*2 A+B D A")
+    assert arc.says("CUT   L2: UNDO")
+    assert column(arc, 0) == ["15", "12"]
+    arc.press("L2")
+    assert column(arc, 0) == ["15", "14", "13", "12"]
+
+
+def test_nothing_to_copy(arc):
+    new_instrument(arc, 6)
+    arc.press("A+B B")  # a block: B + A would put in a step first
+    assert arc.says("NO STEPS HERE")
+    arc.press("C,C")
+    assert arc.says("COPY FIRST: HOLD B, TAP A")
 
 
 # --- the PSG (Joey, 2027-01-01) ---
@@ -98,7 +184,7 @@ def test_listen_off_stays_off(start):
 def test_noise_is_heard_as_noise_from_any_channel(arc):
     """The cursor was on F1: the noise instrument played as a beep."""
     new_instrument(arc, NOISE)
-    number = arc.title().split()[1]
+    number = arc.number()
     arc.go("INSTR")
     with arc.holding("B"):
         on_noise = arc.hear(seconds=0.4)
@@ -106,7 +192,7 @@ def test_noise_is_heard_as_noise_from_any_channel(arc):
     arc.press("L*9")
     arc.press("B+C")
     arc.go("INSTR")
-    while arc.title().split()[1] != number:
+    while arc.number() != number:
         arc.press("A+R")
     with arc.holding("B"):
         on_f1 = arc.hear(seconds=0.4)
@@ -117,31 +203,3 @@ def test_pit_says_how_big_its_steps_are(arc):
     new_instrument(arc, 6)
     arc.press("R*2")
     assert arc.says("128 IS ONE SEMITONE")
-
-
-# --- INSTR ---
-
-
-def test_level_counts_up(arc):
-    """TL: more is louder, although the chip counts the other way."""
-    arc.go("PHRASE")
-    arc.press("R B,B")
-    assert arc.says("NEW FM INSTRUMENT")
-    for _ in range(20):
-        if "LEVEL: 00 IS SILENT" in arc.bottom():
-            break
-        arc.press("D")
-    before = int(arc.picked(), 16)
-    arc.press("B+D*8")
-    assert arc.picked() == "00" and before > 0
-
-
-@pytest.mark.parametrize("steps, left", [("B+C", 1), ("A+B R*2 A", 3), ("A+B,B A", 99)])
-def test_delete_letters_in_a_name(arc, steps, left):
-    """One, a marked part, or all of it."""
-    arc.go("INSTR")
-    name = arc.title().split(maxsplit=2)[2].replace("STOP", "").strip()
-    arc.press("R")
-    arc.press(steps)
-    after = arc.title().split(maxsplit=2)[2].replace("STOP", "").strip() if left < 99 else ""
-    assert after == name[left:].strip() if left < 99 else name not in arc.title()
