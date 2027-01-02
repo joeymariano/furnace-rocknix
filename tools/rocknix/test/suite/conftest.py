@@ -19,7 +19,7 @@ def screen(tmp_path_factory, worker_id):
     """A pretend screen for each group of tests that runs at the same time."""
     number = ":" + str(100 + int(worker_id.removeprefix("gw") or 0) if worker_id != "master" else 100)
     folder = tmp_path_factory.mktemp("screen")
-    command = ["Xvfb", number, "-screen", "0", "640x480x24", "-fbdir", str(folder)]
+    command = ["Xvfb", number, "-screen", "0", "640x480x24", "-fbdir", str(folder), "-nocursor"]
     program = subprocess.Popen(command, stderr=subprocess.DEVNULL)
     framebuffer = folder / "Xvfb_screen0"
     while not framebuffer.exists():
@@ -36,9 +36,10 @@ def start(screen, request):
     # not pytest's own folder: FILES shows its name, and that has words of the test in it
     folder = tempfile.mkdtemp(prefix="arc-")
 
-    def start_one(song=DEMO_SONG, settings=()):
+    def start_one(song=DEMO_SONG, settings=(), environment=()):
+        """Starts Furnace with a copy of a song."""
         os.mkdir(folder + "/songs")
-        arc = Arc(folder, screen, shutil.copy(song, folder + "/songs"), settings)
+        arc = Arc(folder, screen, shutil.copy(song, folder + "/songs"), settings, environment)
         running.append(arc)
         return arc
 
@@ -53,9 +54,7 @@ def start(screen, request):
 @pytest.fixture
 def arc(start):
     """Furnace on SONG, with a copy of the demo song open."""
-    arc = start()
-    assert arc.wait_for(lambda screen: screen.at(2).startswith("SONG"), 20), "Furnace didn't start"
-    return arc
+    return start().wait_for_start()
 
 
 def _show(arc, name):
@@ -69,7 +68,8 @@ def _show(arc, name):
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "long: takes more than half a minute")
+    """The marks that tests can have."""
+    config.addinivalue_line("markers", "long: takes about half a minute")
 
 
 def pytest_collection_modifyitems(items):

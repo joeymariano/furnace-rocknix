@@ -9,13 +9,13 @@
 # Run build.sh first. Pictures of failed tests end up in build-rocknix/failed-tests.
 #
 # env overrides:
-#   JOBS (default 4): how many tests run at the same time
+#   JOBS (default 6): how many tests run at the same time
 #   PROGRAM (default build-rocknix/furnace): test another build, from this folder. An older
 #     one shows whether a new test would have caught the problem
 
 set -euo pipefail
 
-JOBS="${JOBS:-4}"
+JOBS="${JOBS:-6}"
 PROGRAM="${PROGRAM:-build-rocknix/furnace}"
 IMAGE=furnace-rocknix-test
 HERE="$(cd "$(dirname "$0")" && pwd)"
