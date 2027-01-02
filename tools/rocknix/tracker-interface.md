@@ -98,7 +98,8 @@ Different from GENMDDJ, because Furnace is:
   pattern there, and a block can't be cut. A + Start takes out the block or number
   and closes up those channels (GENMDDJ only closes gaps that are already empty);
   C + Start inserts what was copied and moves those channels down. Empty patterns
-  fill what that leaves open at the end of the song. Mark every channel for whole rows.
+  fill what that leaves open at the end of the song. Without a block, A + Start
+  deletes the whole row (Joey, 2027-01-01).
 - L2 and R2 only work on SONG, PHRASE, INSTR, MACRO and SAMPLE: Furnace can't undo
   the rest, and would undo the last note instead.
 - MACRO instead of TABLE: B adds steps, B twice sets or removes the loop, B + C ends it.

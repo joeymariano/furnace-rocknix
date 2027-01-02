@@ -886,18 +886,22 @@ void FurnaceGUI::arcPaste() {
   }
 }
 
-// SONG, A held, Start: takes out the block (or the number under the cursor) and
-// moves what's below it up, in those channels only. An order always has a
-// pattern, so empty ones fill the end. With every channel marked, whole rows go.
+// SONG, A held, Start: deletes the row (Joey, 2027-01-01). With a block marked, only that
+// goes, and what's below it moves up in those channels only. An order always has a pattern,
+// so empty ones fill the end there. With every channel marked, whole rows go.
 void FurnaceGUI::arcTakeOutOfSong() {
   arcTapAt=0;
   if (e->isPlaying()) {
     arcSay("STOP FIRST");
     return;
   }
-  // what goes: whole rows only if every channel is marked
-  const ArcRect marked=arcMarked();
+  // what goes: the row in every channel, or what's marked
   const int channels=e->getTotalChannelCount();
+  ArcRect marked=arcMarked();
+  if (!arcBlock) {
+    marked.left=0;
+    marked.right=channels-1;
+  }
   const int length=e->curSubSong->ordersLen;
   const int removed=marked.bottom-marked.top+1;
   const bool wholeRows=(marked.left==0 && marked.right==channels-1);
@@ -926,7 +930,7 @@ void FurnaceGUI::arcTakeOutOfSong() {
   makeUndo(GUI_UNDO_CHANGE_ORDER);
   recalcTimestamps=true;
   arcBlock=false;
-  arcSay("TAKEN OUT");
+  arcSay(wholeRows?"ROW DELETED   L2: UNDO":"TAKEN OUT   L2: UNDO");
 }
 
 // SONG, C held, Start: puts what was copied here and moves the rest of those

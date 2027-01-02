@@ -112,7 +112,7 @@ The whole song. Each column is a channel (F1-F6 are FM, S1-S3 are the square wav
 | Hold A, tap B | Mark a block: the D-pad stretches it, B copies, C cancels |
 | Hold A, tap B, B | Mark the whole column, then left/right adds more. B once more: everything |
 | Hold B in a block | The D-pad changes every number in it: left/right by 1, up/down by 16 |
-| Hold A, tap Start | Take out this number or block and close the gap in those channels |
+| Hold A, tap Start | Delete this row in every channel. With a block marked: only that, and close the gap in those channels |
 | Hold C, tap Start | Insert what you copied and move the rest down |
 
 ### PHRASE
