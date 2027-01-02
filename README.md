@@ -279,6 +279,8 @@ ARC_HOST=root@<address of your ARC-D> tools/rocknix/install.sh
 
 Refresh the game list on the ARC-D, then open **Ports > Furnace**.
 
+`tools/rocknix/test/test.sh` tests the build on your computer, with a pretend screen and pretend buttons. It presses its way through every page, reads the words on the screen and listens to the sound.
+
 To build ordinary Furnace for a computer, see [Furnace's own README](https://github.com/tildearrow/furnace#developer-info).
 
 For the code, start with [CLAUDE.md](CLAUDE.md) (the project's notes), [the interface](tools/rocknix/tracker-interface.md) and [the buttons](tools/rocknix/genmddj-controls.md). Nearly all of it is in `src/gui/arc*.cpp` and `src/gui/gamepad.cpp`.

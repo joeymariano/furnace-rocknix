@@ -200,6 +200,25 @@ pretend controller:**
 names; B, B on IN for a new instrument; values that count up; SAMPLE's tools before its
 waveform; changing a whole block.
 
+**Added 2027-01-01, tested on the Mac with the test suite, and tried on the ARC-D:**
+
+- SONG: A + Start deletes the row. PHRASE: +FX behind the last effect adds a column. B only
+  adds it when it's let go, because B + C there removes one.
+- The bottom line scrolls when it's longer than 38 characters: 5 seconds wait, to the end,
+  5 seconds wait, start over (Joey). Put the most important thing first.
+- No secret presses (Joey): every page's bottom line lists all its buttons, its own first and
+  then the ones that work everywhere. HELP's list of buttons scrolls, and has them all.
+- FILES: RENAME is back, next to SAVE AS.
+- PSG, from Joey's "preview doesn't work well", each measured by listening to the output:
+  - The chip has one noise mode for everyone, and a sound without NOI steps keeps the last
+    one. New instruments on NO start with NOI 3. Older ones need a step of their own.
+  - NOI 0 and 1 only listen to C, C# and D; 2 and 3 have every pitch, and use S3's.
+  - Changing a macro step plays the note again (if LISTEN is on): a short sound was over.
+    Holding the D-pad there still goes at full speed on the ARC-D, with half a core.
+  - INSTR and MACRO play a noise instrument on NO, wherever the cursor is, and with the note
+    under PHRASE's cursor if that's one of its own. Else C-4.
+  - B never puts in an instrument that doesn't fit the channel, if there's one that does.
+
 **Next:** find logical places for the list above with Joey; delete
 instruments. Joey's favorites for later
 (2026-12-26): GENMDDJ's Live mode and Echo.

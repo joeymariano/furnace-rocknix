@@ -32,7 +32,9 @@ Joey's fork of [Furnace](https://github.com/tildearrow/furnace), the chiptune tr
 
 `tools/rocknix/build.sh` builds on the Mac in a Debian container (Docker through Colima, which needs this folder mounted writable: `colima start --cpu 6 --memory 4 --mount ~/Documents/code/furnace-rocknix:w`). The Mac has 8 GB RAM, so don't give Colima more than 4. Result: `build-rocknix/furnace`. Then `ARC_HOST=root@RK3566.local tools/rocknix/install.sh` copies it over (`--songs` for the songs too); it starts from Ports > Furnace.
 
-**Tests** (`tools/rocknix/test/`): `press.sh` presses buttons on the ARC-D and fetches pictures, `overload-test.sh` edits without a pause while a song plays, `fm-speed-test.sh` compares the FM chips, `watch-report.py` sums up the sound log.
+**Test suite** (Joey, 2027-01-01): `tools/rocknix/test/test.sh` runs Furnace on the Mac with a pretend screen and buttons, silent, in about a minute. Run it after every build (building and testing on the Mac needs no permission; the ARC-D waits for Joey's "build"). The tests are in `tools/rocknix/test/suite/`, a file per page; how to write one is at the top of `arcd.py`. Every note from Joey gets a test, which should fail on the version before (`PROGRAM=...`).
+
+**Tests on the ARC-D** (`tools/rocknix/test/`): `press.sh` presses buttons on the ARC-D and fetches pictures, `overload-test.sh` edits without a pause while a song plays, `fm-speed-test.sh` compares the FM chips, `watch-report.py` sums up the sound log.
 
 ## Status and next steps
 
