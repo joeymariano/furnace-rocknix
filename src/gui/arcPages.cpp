@@ -73,7 +73,7 @@ ArcField arcNameField(const char* label, const ArcPlace& at, String& text) {
   f.x=at.x;
   f.y=at.y;
   f.text=&text;
-  f.hint="HOLD B: CHANGE   HOLD A, TAP B: MARK";
+  f.hint="HOLD B: LETTERS  HOLD B, TAP C: DELETE";
   return f;
 }
 

@@ -2018,6 +2018,7 @@ class FurnaceGUI {
   // HELP
   std::vector<int> arcHelpEffects;
   int arcHelpRow=0;
+  int arcHelpTop=0; // the first button shown
   bool arcHelpButtons=false; // shows the buttons, not the effects
 
   // OPTIONS (saved settings). GENMDDJ's key repeat: 16 frames, then every 4
@@ -3506,6 +3507,7 @@ class FurnaceGUI {
   void drawArcSideStrip(const ArcCanvas& c);
   String arcChannelLabel(int chan);
   String arcScrolledHint(const String& hint);
+  String arcOtherButtons();
   void arcSay(const String& message);
   bool arcAskTwice(const String& question);
   void arcClearMessage();

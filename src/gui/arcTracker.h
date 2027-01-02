@@ -173,6 +173,7 @@ struct ArcPageSpec {
   FurnaceGUIWindows window; // whose undo and note keys work here
   bool hasUndo; // Furnace can undo what this page changes
   void (FurnaceGUI::*draw)(const ArcCanvas&);
+  const char* buttons; // what they do here, for the bottom line
 };
 
 // One line of OPTIONS > OTHER (arcOther.cpp).

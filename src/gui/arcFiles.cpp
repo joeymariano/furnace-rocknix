@@ -224,7 +224,9 @@ String FurnaceGUI::arcFilesHint() {
   if (arcSavingAs) return "HOLD B: CHANGE  HOLD C, TAP B: SAVE";
   if (arcRenaming) return "HOLD B: CHANGE  HOLD C, TAP B: DONE";
   if (arcFiles.empty() && arcFileKind!=ARC_FILES_SONGS) return "NOTHING HERE  HOLD C, TAP B: BACK";
-  if (!arcOnNewFile() && isFolder(arcFiles[arcFileRow])) return "B: OPEN FOLDER";
+  if (!arcOnNewFile() && isFolder(arcFiles[arcFileRow])) {
+    return (arcFileKind==ARC_FILES_SONGS)?"B: OPEN FOLDER   HOLD C, TAP B: MENU":"B: OPEN FOLDER   HOLD C, TAP B: BACK";
+  }
   if (arcFileKind==ARC_FILES_SONGS) {
     return arcOnNewFile()?"HOLD B: NAME IT  HOLD C, TAP B: MENU":"HOLD C, TAP B: OPEN, SAVE, EXPORT...";
   }

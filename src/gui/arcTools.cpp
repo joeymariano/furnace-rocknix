@@ -186,35 +186,104 @@ void FurnaceGUI::arcCutGroove() {
 // --- HELP -------------------------------------------------------------------------
 
 static const int helpRows=18; // the list; the full text goes below it
+static const int buttonRows=25; // the list of buttons has the whole page
 
-// What the buttons do, for the other half of the page.
-// "HOLD B, C": keep B down, then tap C. A line without a second half is a heading.
+// What the buttons do, for the other half of the page: all of them (Joey, 2027-01-01: "no
+// secret presses"). Whoever adds one puts it here, in the page's own "buttons"
+// (arcPageSpec) and in README.md. A line without a second half is a heading.
 static const char* const buttonHelp[][2]={
+  {"HOLD B, C: KEEP B DOWN, TAP C",""},
+  {"B, B: TAP IT TWICE",""},
+  {"EVERY PAGE",""},
   {"D-PAD","MOVE"},
   {"B","PUT IN, LISTEN"},
   {"HOLD B + D-PAD","CHANGE IT"},
   {"HOLD C + D-PAD","OTHER PAGES"},
-  {"HOLD A + D-PAD","NEXT CHANNEL..."},
   {"START","PLAY, STOP"},
   {"HOLD C, B","PLAY FROM HERE"},
   {"X  Y  Z","MUTE, SOLO, ALL ON"},
   {"L2  R2","UNDO, REDO"},
   {"F (BY VOLUME)","CLOSE FURNACE"},
-  {"B, C IN A NAME","DELETE (HOLD B)"},
+  {"L1+SEL+START","FORCE IT CLOSED"},
   {"SONG, PHRASE, MACRO",""},
   {"HOLD B, A","COPY"},
   {"C, C","PASTE"},
-  {"HOLD A, B","MARK. B: COPY"},
+  {"HOLD A, B","MARK A BLOCK"},
   {"HOLD A, B, B","MARK ALL ROWS"},
-  {"THEN B + D-PAD","CHANGE THEM ALL"},
-  {"PHRASE",""},
-  {"HOLD B, C","CUT. C: NOTE OFF"},
-  {"A IN A BLOCK","CUT (MACRO TOO)"},
-  {"B, B ON IN","NEW INSTRUMENT"},
+  {"ONE MORE B","MARK EVERYTHING"},
+  {"IN A BLOCK",""},
+  {"D-PAD","MARK MORE"},
+  {"B","COPY"},
+  {"HOLD B + D-PAD","CHANGE THEM ALL"},
+  {"A","CUT (NOT ON SONG)"},
+  {"C","CANCEL"},
   {"SONG",""},
   {"B, B","CLONE THE PATTERN"},
   {"HOLD B, C","NEW EMPTY PATTERN"},
-  {"A/C, START","TAKE OUT/INSERT"}
+  {"HOLD A, START","DELETE THE ROW"},
+  {"","OR WHAT'S MARKED"},
+  {"HOLD C, START","INSERT THE COPY"},
+  {"B PAST THE END","A LONGER SONG"},
+  {"HOLD A + D-PAD","CHANNEL, 16 ROWS"},
+  {"PHRASE",""},
+  {"HOLD B, C","CUT"},
+  {"HOLD B, C, C","NOTE OFF"},
+  {"B, B ON IN","NEW INSTRUMENT"},
+  {"B ON +FX","ADD AN FX COLUMN"},
+  {"HOLD B, C ON +","REMOVE THE LAST"},
+  {"HOLD A + D-PAD","CHANNEL, PATTERN"},
+  {"INSTR",""},
+  {"B","LISTEN"},
+  {"HOLD A + D-PAD","OTHER INSTRUMENT"},
+  {"MACRO",""},
+  {"B","ADD STEPS, LISTEN"},
+  {"B, B","LOOP FROM HERE"},
+  {"HOLD B, C","END BEFORE THIS"},
+  {"A + LEFT/RIGHT","OTHER INSTRUMENT"},
+  {"A + UP/DOWN","16 ROWS"},
+  {"NAMES",""},
+  {"B + LEFT/RIGHT","ANOTHER LETTER"},
+  {"B + UP/DOWN","CHANGE IT"},
+  {"HOLD B, C","DELETE IT"},
+  {"HOLD A, B","MARK LETTERS"},
+  {"HOLD A, B, B","MARK ALL OF THEM"},
+  {"A WHEN MARKED","DELETE THEM"},
+  {"C WHEN MARKED","CANCEL"},
+  {"SAMPLE",""},
+  {"B ON A TOOL","SET ITS START"},
+  {"LEFT/RIGHT","MOVE IT"},
+  {"A + LEFT/RIGHT","MOVE IT FASTER"},
+  {"B","SET THE END, DO IT"},
+  {"START","HEAR THAT PART"},
+  {"C","BACK OUT"},
+  {"HOLD A + D-PAD","OTHER SAMPLE"},
+  {"WAVE",""},
+  {"HOLD B + D-PAD","DRAW"},
+  {"HOLD B, C","READY-MADE SHAPES"},
+  {"HOLD A + D-PAD","OTHER WAVE"},
+  {"GROOVE",""},
+  {"B","NEW, OR MORE ROWS"},
+  {"B, B","USE THIS GROOVE"},
+  {"HOLD B, C","END HERE, REMOVE"},
+  {"FILES",""},
+  {"B","OPEN A FOLDER"},
+  {"HOLD C, B","MENU, OR GO BACK"},
+  {"","OR A NAME IS DONE"},
+  {"A + UP/DOWN","16 ROWS"},
+  {"SCOPE",""},
+  {"D-PAD","CHOOSE A CHANNEL"},
+  {"HELP",""},
+  {"A + LEFT/RIGHT","EFFECTS, BUTTONS"},
+  {"A + UP/DOWN","16 ROWS"},
+  {"B ON AN EFFECT","PUT IT IN A PHRASE"},
+  {"MENUS",""},
+  {"UP/DOWN","MOVE"},
+  {"B","CHOOSE"},
+  {"A","GO BACK"},
+  {"OPTIONS > OTHER",""},
+  {"UP/DOWN","ONE LINE"},
+  {"LEFT/RIGHT","HALF A PAGE"},
+  {"A","GO BACK"}
 };
 static const int buttonHelpCount=sizeof(buttonHelp)/sizeof(buttonHelp[0]);
 
@@ -294,12 +363,13 @@ void FurnaceGUI::arcFindHelp() {
 void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
   if (arcHelpButtons) {
     drawArcTitle(c,"HELP","","BUTTONS");
-    for (int i=0; i<buttonHelpCount; i++) {
-      const bool isHeading=(buttonHelp[i][1][0]==0);
-      c.text(cell,(3+i)*cell,buttonHelp[i][0],isHeading?arcColors.yellow:arcColors.cyan);
-      c.text(16*cell,(3+i)*cell,buttonHelp[i][1],arcColors.text);
+    for (int line=0; line<buttonRows; line++) {
+      const char* const* entry=buttonHelp[arcHelpTop+line];
+      const bool isHeading=(entry[1][0]==0);
+      c.text(cell,(3+line)*cell,entry[0],isHeading?arcColors.yellow:arcColors.cyan);
+      c.text(16*cell,(3+line)*cell,entry[1],arcColors.text);
     }
-    arcSetHint("HOLD A + LEFT/RIGHT: EFFECTS");
+    arcSetHint("UP/DOWN: MORE  HOLD A + LEFT: EFFECTS");
     return;
   }
 
@@ -329,8 +399,12 @@ void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
   arcSetHint("B: USE IT  HOLD A + RIGHT: BUTTONS");
 }
 
-// Up and down in the list of effects.
+// Up and down in the list of effects, or through the buttons.
 void FurnaceGUI::arcMoveHelp(int y) {
+  if (arcHelpButtons) {
+    arcHelpTop=arcClamp(arcHelpTop+y,buttonHelpCount-buttonRows);
+    return;
+  }
   arcHelpRow=arcClamp(arcHelpRow+y,(int)arcHelpEffects.size()-1);
 }
 

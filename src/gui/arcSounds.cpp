@@ -145,8 +145,9 @@ void FurnaceGUI::arcLeaveSampleTool() {
 
 // The bottom line while a tool is picked.
 String FurnaceGUI::arcSampleToolHint() {
-  if (arcSampleAtEnd) return "LEFT/RIGHT: END  B: DO IT  C: BACK OUT";
-  return "LEFT/RIGHT: START  B: OK  C: BACK OUT";
+  const String others="   HOLD A + LEFT/RIGHT: FASTER   START: LISTEN";
+  if (arcSampleAtEnd) return "LEFT/RIGHT: END  B: DO IT  C: BACK OUT"+others;
+  return "LEFT/RIGHT: START  B: OK  C: BACK OUT"+others;
 }
 
 // Every sample on its own note, from C-4 up. As on GENMDDJ: one drum kit.

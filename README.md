@@ -85,6 +85,9 @@ FILES     SCOPE    SAMPLE   WAVE
 | L2 / R2 | Undo / redo, on SONG, PHRASE, INSTR, MACRO and SAMPLE |
 | In a name | Hold B: left/right picks a letter, up/down changes it, and tapping C deletes it. To delete more: hold A and tap B, mark with left/right (B again with A held: all of it), then A |
 | F (left of the volume) | Close Furnace: save first, don't save, or keep working |
+| L1 + Select + Start | ROCKNIX's own: forces Furnace to close, without saving |
+
+There are no secret presses: the line at the bottom of every page lists all its buttons. If it doesn't fit, it waits 5 seconds and scrolls. HELP has them all in one list.
 
 ### Your first notes
 
@@ -200,7 +203,7 @@ Rows that aren't all the same length. Each number is how many ticks a row lasts,
 
 ![HELP](tools/rocknix/screenshots/help.png)
 
-Every effect that works on the channel you came from. Press **B** to put one in your pattern. Hold **A** and press **right** for a list of the buttons.
+Every effect that works on the channel you came from. Press **B** to put one in your pattern. Hold **A** and press **right** for a list of the buttons; up and down go through it.
 
 ### FILES
 

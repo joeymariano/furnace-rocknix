@@ -235,6 +235,44 @@ String FurnaceGUI::arcScrolledHint(const String& hint) {
   return hint.substr(scrolled,hintWidth);
 }
 
+// A list of buttons, without the ones that were already named.
+static String withoutRepeats(const String& named, const String& buttons) {
+  const String gap="   ";
+  String left;
+  size_t start=0;
+  while (start<buttons.size()) {
+    const size_t end=MIN(buttons.find(gap,start),buttons.size());
+    const String button=buttons.substr(start,end-start);
+    if (!button.empty() && (named+left).find(button)==String::npos) left+=gap+button;
+    start=end+gap.size();
+  }
+  return left;
+}
+
+// What goes behind a page's hint: all the other buttons that do something here. First the
+// page's own, then what works everywhere. No secret presses (Joey, 2027-01-01).
+String FurnaceGUI::arcOtherButtons() {
+  // something over the page gets all the buttons
+  if (arcShowsOther()) return "   UP/DOWN: ONE LINE   LEFT/RIGHT: HALF A PAGE";
+  if (arcMenuIsOpen()) return "   UP/DOWN: MOVE   A: GO BACK";
+  if (arcPage==ARC_PAGE_FILES) {
+    if (arcFilesMenu) return "   UP/DOWN: MOVE   HOLD C, TAP B: CLOSE THE MENU";
+    if (arcSavingAs || arcRenaming) return "   UP/DOWN: CANCEL";
+  }
+
+  const ArcPageSpec& page=arcPageSpec(arcPage);
+  const bool hasBlocks=(arcPage==ARC_PAGE_SONG || arcPage==ARC_PAGE_PHRASE || arcPage==ARC_PAGE_MACRO);
+  String buttons=String("   ")+page.buttons;
+  if (hasBlocks) buttons+="   HOLD A, TAP B: MARK A BLOCK   HOLD B, TAP A: COPY   C,C: PASTE";
+  if (arcEditedText()!=NULL) buttons+="   HOLD B, TAP C: DELETE   HOLD A, TAP B: MARK LETTERS";
+  buttons+="   HOLD C + D-PAD: OTHER PAGES   START: PLAY, STOP";
+  if (arcPage!=ARC_PAGE_FILES) buttons+="   HOLD C, TAP B: PLAY FROM HERE"; // there, it's the menu
+  buttons+="   X: MUTE   Y: SOLO   Z: ALL ON";
+  if (page.hasUndo) buttons+="   L2: UNDO   R2: REDO";
+  buttons+="   F, BY THE VOLUME: CLOSE FURNACE";
+  return withoutRepeats(arcPageHint,buttons);
+}
+
 // Every page says what belongs in the bottom line. A menu over it comes later, and wins.
 void FurnaceGUI::arcSetHint(const String& hint) {
   arcPageHint=hint;
@@ -244,7 +282,7 @@ void FurnaceGUI::arcSetHint(const String& hint) {
 void FurnaceGUI::drawArcHint(const ArcCanvas& c) {
   if (drawArcBackup(c)) return;
   const bool showMessage=(arcMessage!="" && !SDL_TICKS_PASSED(SDL_GetTicks(),arcMessageUntil));
-  String hint=arcPageHint;
+  String hint=arcPageHint+arcOtherButtons();
   if (gamepadHeld[ARC_B] && arcEditedText()!=NULL) hint="LEFT/RIGHT, UP/DOWN   TAP C: DELETE";
   if (arcBlock) hint=arcBlockHint();
   if (arcSampleTool>=0) hint=arcSampleToolHint();
@@ -281,18 +319,30 @@ void FurnaceGUI::arcClearMessage() {
 // Every page, in the order of ArcPages. Columns and rows are the screen map.
 const ArcPageSpec& FurnaceGUI::arcPageSpec(int page) {
   static const ArcPageSpec specs[ARC_PAGE_COUNT]={
-    {ARC_PAGE_PROJECT, 0, 0, "P", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcProject},
-    {ARC_PAGE_GROOVE,  1, 0, "G", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcGroove},
-    {ARC_PAGE_HELP,    2, 0, "H", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcHelp},
-    {ARC_PAGE_OPTIONS, 3, 0, "O", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcOptions},
-    {ARC_PAGE_SONG,    0, 1, "S", GUI_WINDOW_NOTHING, true, &FurnaceGUI::drawArcSong},
-    {ARC_PAGE_PHRASE,  1, 1, "P", GUI_WINDOW_PATTERN, true, &FurnaceGUI::drawArcPhrase},
-    {ARC_PAGE_INSTR,   2, 1, "I", GUI_WINDOW_INS_EDIT, true, &FurnaceGUI::drawArcInstr},
-    {ARC_PAGE_MACRO,   3, 1, "M", GUI_WINDOW_INS_EDIT, true, &FurnaceGUI::drawArcMacro},
-    {ARC_PAGE_FILES,   0, 2, "F", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcFiles},
-    {ARC_PAGE_SCOPE,   1, 2, "S", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcScope},
-    {ARC_PAGE_SAMPLE,  2, 2, "S", GUI_WINDOW_SAMPLE_EDIT, true, &FurnaceGUI::drawArcSample},
-    {ARC_PAGE_WAVE,    3, 2, "W", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcWave}
+    {ARC_PAGE_PROJECT, 0, 0, "P", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcProject,
+      "HOLD B: CHANGE   B: PRESS A BUTTON"},
+    {ARC_PAGE_GROOVE,  1, 0, "G", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcGroove,
+      "HOLD B: CHANGE   B,B: USE THIS GROOVE   HOLD B, TAP C: END HERE, ON ROW 00: REMOVE"},
+    {ARC_PAGE_HELP,    2, 0, "H", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcHelp,
+      "HOLD A + LEFT/RIGHT: EFFECTS OR BUTTONS   HOLD A + UP/DOWN: 16 ROWS"},
+    {ARC_PAGE_OPTIONS, 3, 0, "O", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcOptions,
+      "HOLD B: CHANGE   B: PRESS A BUTTON"},
+    {ARC_PAGE_SONG,    0, 1, "S", GUI_WINDOW_NOTHING, true, &FurnaceGUI::drawArcSong,
+      "HOLD A, TAP START: DELETE ROW   HOLD C, TAP START: INSERT THE COPY   HOLD B: CHANGE   HOLD A + D-PAD: CHANNEL, 16 ROWS"},
+    {ARC_PAGE_PHRASE,  1, 1, "P", GUI_WINDOW_PATTERN, true, &FurnaceGUI::drawArcPhrase,
+      "HOLD A + D-PAD: CHANNEL, PATTERN"},
+    {ARC_PAGE_INSTR,   2, 1, "I", GUI_WINDOW_INS_EDIT, true, &FurnaceGUI::drawArcInstr,
+      "B: LISTEN   HOLD B: CHANGE   HOLD A + D-PAD: OTHER INSTRUMENT"},
+    {ARC_PAGE_MACRO,   3, 1, "M", GUI_WINDOW_INS_EDIT, true, &FurnaceGUI::drawArcMacro,
+      "HOLD B: CHANGE   HOLD A + LEFT/RIGHT: OTHER INSTRUMENT   HOLD A + UP/DOWN: 16 ROWS"},
+    {ARC_PAGE_FILES,   0, 2, "F", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcFiles,
+      "HOLD A + UP/DOWN: 16 ROWS"},
+    {ARC_PAGE_SCOPE,   1, 2, "S", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcScope,
+      "D-PAD: CHOOSE A CHANNEL"},
+    {ARC_PAGE_SAMPLE,  2, 2, "S", GUI_WINDOW_SAMPLE_EDIT, true, &FurnaceGUI::drawArcSample,
+      "B: LISTEN   HOLD B: CHANGE   HOLD A + D-PAD: OTHER SAMPLE"},
+    {ARC_PAGE_WAVE,    3, 2, "W", GUI_WINDOW_NOTHING, false, &FurnaceGUI::drawArcWave,
+      "B: LISTEN   HOLD B, TAP C: READY-MADE SHAPES   HOLD A + D-PAD: OTHER WAVE"}
   };
   return specs[page];
 }
@@ -458,6 +508,9 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
   arcSetHint(arcPhraseHint(pat->newData[cursor.y]));
 }
 
+// For everything in a phrase except notes.
+static const char* const cellHint="   HOLD B: CHANGE   HOLD B, TAP C: CUT";
+
 // The bottom line explains what's under the cursor.
 String FurnaceGUI::arcPhraseHint(const short* row) {
   const int column=cursor.xFine;
@@ -472,15 +525,15 @@ String FurnaceGUI::arcPhraseHint(const short* row) {
     const int ins=row[column]<0?arcFittingInstrument():row[column];
     if (ins<0 || ins>=(int)e->song.ins.size()) return "INSTRUMENT   B,B: NEW ONE";
     if (!arcInstrumentFits(ins)) return fmt::sprintf("INS %.2X IS FOR OTHER CHANNELS  B,B: NEW",ins);
-    return fmt::sprintf("INS %.2X %s  B,B: NEW",ins,e->song.ins[ins]->name.substr(0,20));
+    return fmt::sprintf("INS %.2X %s  B,B: NEW",ins,e->song.ins[ins]->name.substr(0,20))+cellHint;
   }
   if (column==DIV_PAT_VOL) {
-    return fmt::sprintf("VOLUME 00-%.2X",e->getMaxVolumeChan(cursor.xCoarse));
+    return fmt::sprintf("VOLUME 00-%.2X",e->getMaxVolumeChan(cursor.xCoarse))+cellHint;
   }
   // on an effect or its value: what the effect does
   const int effect=row[DIV_PAT_IS_EFFECT(column)?column:(column-1)];
-  if (effect<0) return "EFFECT";
-  return arcUpperCase(e->getEffectDesc(effect,cursor.xCoarse,true));
+  if (effect<0) return "B: EFFECT   HELP LISTS THEM ALL   RIGHT OF THE LAST ONE: ADD AN FX COLUMN";
+  return arcUpperCase(e->getEffectDesc(effect,cursor.xCoarse,true))+cellHint;
 }
 
 // --- moving around ------------------------------------------------------------
@@ -741,8 +794,9 @@ String FurnaceGUI::arcBlockHint() {
     const bool onlyFirst=(!isSong && marked.right>marked.left);
     return onlyFirst?"D-PAD: CHANGE THE FIRST COLUMN":"D-PAD: CHANGE ALL OF THEM";
   }
-  if (isSong) return gamepadHeld[ARC_A]?"TAP START: TAKE THEM OUT":"B: COPY, HOLD: CHANGE  C: BACK";
-  return "B: COPY, HOLD: CHANGE  A: CUT  C: BACK";
+  if (isSong && gamepadHeld[ARC_A]) return "TAP START: TAKE THEM OUT";
+  if (isSong) return "B: COPY, HOLD: CHANGE  C: BACK   HOLD A, TAP START: TAKE OUT   D-PAD: MARK MORE";
+  return "B: COPY, HOLD: CHANGE  A: CUT  C: BACK   D-PAD: MARK MORE";
 }
 
 // The marked block, or just the cursor.

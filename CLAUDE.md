@@ -48,6 +48,7 @@ The GENMDDJ-style interface has all twelve pages: see the Status section of `too
 - **Always write human-readable code**: clear names, simple control flow, short comments explaining *why*. Readable beats clever or terse, in C++ and scripts alike. Follow best practices, especially **DRY** (no copy-paste; factor out shared code) and **KISS** (simplest thing that works).
 - **Comment every function** (Joey, 2026-12-26: "neat, human readable and very commented"): what it's for or why, not what the code already says.
 - **Comment often inside functions too** (Joey, 2026-12-27: "frequent comments are important"): one line above each step of a longer function, saying what the step is for.
+- **No secret presses** (Joey, 2027-01-01): every button that does something is on HELP (`buttonHelp`), in the page's bottom line (`buttons` in `arcPageSpec`) and in README.md. The bottom line scrolls when it's longer than 38 characters, so put what matters most first. `test_screen.py` checks HELP: add new buttons there too.
 - The pages draw on their own grid (`ArcCanvas` in `arcTracker.h`), not with Dear ImGui's widgets.
 - Furnace is GPL. Keep license headers intact; new files get the same header.
 - **Before moving on to the next area, show Joey a screenshot or describe the change.** Joey judges it on the real device.
