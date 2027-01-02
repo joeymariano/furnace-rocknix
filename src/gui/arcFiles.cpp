@@ -269,7 +269,7 @@ void FurnaceGUI::drawArcFiles(const ArcCanvas& c) {
     arcSay(whole?(arcExported+" IS IN THIS FOLDER"):"STOPPED EARLY: THE WAV IS NOT WHOLE");
     arcExported="";
   }
-  drawArcHint(c,arcFilesHint());
+  arcSetHint(arcFilesHint());
 }
 
 // The menu that C + B opens on a song.

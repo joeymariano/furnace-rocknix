@@ -1958,6 +1958,9 @@ class FurnaceGUI {
   int arcGrooveColumn=0, arcGrooveRow=0; // column 0 is the song's own speed
 
   // the bottom line
+  String arcPageHint; // what the page says about the cursor's spot
+  String arcHintShown; // what's in it, to notice when it changes
+  Uint32 arcHintSince=0; // and since when: a long one scrolls
   String arcMessage; // instead of the hint, for a moment
   Uint32 arcMessageUntil=0;
   Uint32 arcQuestionUntil=0; // B again before this: sure
@@ -3494,9 +3497,11 @@ class FurnaceGUI {
   void drawArcTracker();
   static const ArcPageSpec& arcPageSpec(int page);
   void drawArcTitle(const ArcCanvas& c, const char* page, const String& number, const String& detail);
-  void drawArcHint(const ArcCanvas& c, const String& hint);
+  void arcSetHint(const String& hint);
+  void drawArcHint(const ArcCanvas& c);
   void drawArcSideStrip(const ArcCanvas& c);
   String arcChannelLabel(int chan);
+  String arcScrolledHint(const String& hint);
   void arcSay(const String& message);
   bool arcAskTwice(const String& question);
   void arcClearMessage();

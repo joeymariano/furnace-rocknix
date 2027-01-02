@@ -96,11 +96,11 @@ void FurnaceGUI::drawArcGroove(const ArcCanvas& c) {
     c.text(cell,26*cell,fmt::sprintf("IN A PHRASE: EFFECT 09 %.2X",arcGrooveColumn-1).c_str(),arcColors.text);
   }
   if (groove==NULL) {
-    drawArcHint(c,"B: NEW GROOVE");
+    arcSetHint("B: NEW GROOVE");
   } else if (arcGrooveRow>=groove->len) {
-    drawArcHint(c,"B: ADD ROWS");
+    arcSetHint("B: ADD ROWS");
   } else {
-    drawArcHint(c,arcGrooveHint());
+    arcSetHint(arcGrooveHint());
   }
 }
 
@@ -299,7 +299,7 @@ void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
       c.text(cell,(3+i)*cell,buttonHelp[i][0],isHeading?arcColors.yellow:arcColors.cyan);
       c.text(16*cell,(3+i)*cell,buttonHelp[i][1],arcColors.text);
     }
-    drawArcHint(c,"HOLD A + LEFT/RIGHT: EFFECTS");
+    arcSetHint("HOLD A + LEFT/RIGHT: EFFECTS");
     return;
   }
 
@@ -326,7 +326,7 @@ void FurnaceGUI::drawArcHelp(const ArcCanvas& c) {
       y+=cell;
     }
   }
-  drawArcHint(c,"B: USE IT  HOLD A + RIGHT: BUTTONS");
+  arcSetHint("B: USE IT  HOLD A + RIGHT: BUTTONS");
 }
 
 // Up and down in the list of effects.
@@ -581,7 +581,7 @@ void FurnaceGUI::drawArcScope(const ArcCanvas& c) {
     }
     c.text(x+2,y+2,e->getChannelShortName(i),muted?arcColors.red:arcColors.cyan);
   }
-  drawArcHint(c,"X: MUTE   Y: SOLO   Z: ALL ON");
+  arcSetHint("X: MUTE   Y: SOLO   Z: ALL ON");
 }
 
 // The cursor's channel, which is also the one that X and Y mute and solo.

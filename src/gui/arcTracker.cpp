@@ -49,6 +49,9 @@ static const int songChannelsX=3, songChannelWidth=3, songChannelsShown=10;
 static const int phraseNoteX=4, phraseInsX=9, phraseVolX=12;
 static const int phraseEffectX=15, phraseEffectWidth=5, phraseEffectsShown=4;
 
+static const int hintWidth=gridCols-2; // characters that fit in the bottom line
+static const Uint32 hintWait=5000; // ms before a longer one scrolls, and before it starts over
+static const Uint32 hintStep=120; // ms per character
 static const Uint32 messageTime=2000; // ms
 static const Uint32 questionTime=3000; // ms to press B again after "SURE?"
 
@@ -199,6 +202,7 @@ void FurnaceGUI::drawArcTracker() {
     arcRecordInstrumentUndo();
     drawArcSideStrip(c);
     if (arcMenuIsOpen() && !arcShowsOther()) drawArcMenu(c);
+    drawArcHint(c);
   }
   ImGui::End();
   ImGui::PopStyleColor();
@@ -213,17 +217,40 @@ void FurnaceGUI::drawArcTitle(const ArcCanvas& c, const char* page, const String
   c.text(12*cell,2,detail.substr(0,20).c_str(),arcColors.cyan);
 }
 
+// The part of the bottom line to show now. One that's too long waits, scrolls to its end,
+// waits again and starts over (Joey, 2027-01-01). So does one that just changed.
+String FurnaceGUI::arcScrolledHint(const String& hint) {
+  const Uint32 now=SDL_GetTicks();
+  if (hint!=arcHintShown) {
+    arcHintShown=hint;
+    arcHintSince=now;
+  }
+  const int hidden=(int)hint.size()-hintWidth; // how many characters don't fit
+  if (hidden<=0) return hint;
+
+  const Uint32 oneRound=hintWait+hidden*hintStep+hintWait;
+  const Uint32 time=(now-arcHintSince)%oneRound;
+  const int scrolled=(time<hintWait)?0:arcClamp((time-hintWait)/hintStep,hidden);
+  if (scrolled>0 && scrolled<hidden) WAKE_UP; // no power-saving sleep while it moves
+  return hint.substr(scrolled,hintWidth);
+}
+
+// Every page says what belongs in the bottom line. A menu over it comes later, and wins.
+void FurnaceGUI::arcSetHint(const String& hint) {
+  arcPageHint=hint;
+}
+
 // The bottom line. A message ("SAVED") replaces the hint for a moment.
-void FurnaceGUI::drawArcHint(const ArcCanvas& c, const String& pageHint) {
+void FurnaceGUI::drawArcHint(const ArcCanvas& c) {
   if (drawArcBackup(c)) return;
   const bool showMessage=(arcMessage!="" && !SDL_TICKS_PASSED(SDL_GetTicks(),arcMessageUntil));
-  String hint=pageHint;
+  String hint=arcPageHint;
   if (gamepadHeld[ARC_B] && arcEditedText()!=NULL) hint="LEFT/RIGHT, UP/DOWN   TAP C: DELETE";
   if (arcBlock) hint=arcBlockHint();
   if (arcSampleTool>=0) hint=arcSampleToolHint();
   if (showMessage) hint=arcMessage;
   c.box(0,hintY*cell+4,gridCols*cell,12,arcColors.purple);
-  c.text(cell,hintY*cell+6,hint.substr(0,gridCols-2).c_str(),arcColors.back);
+  c.text(cell,hintY*cell+6,arcScrolledHint(hint).c_str(),arcColors.back);
 }
 
 // Shows a message in the bottom line for a moment.
@@ -350,9 +377,9 @@ void FurnaceGUI::drawArcSong(const ArcCanvas& c) {
   }
 
   if (arcSongRow>=sub->ordersLen) {
-    drawArcHint(c,"B: MAKE THE SONG LONGER");
+    arcSetHint("B: MAKE THE SONG LONGER");
   } else {
-    drawArcHint(c,"HOLD B, TAP C: NEW PATTERN  B,B: CLONE");
+    arcSetHint("HOLD B, TAP C: NEW PATTERN  B,B: CLONE");
   }
 }
 
@@ -422,7 +449,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
     }
   }
 
-  drawArcHint(c,arcPhraseHint(pat->newData[cursor.y]));
+  arcSetHint(arcPhraseHint(pat->newData[cursor.y]));
 }
 
 // The bottom line explains what's under the cursor.

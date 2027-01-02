@@ -77,7 +77,7 @@ void FurnaceGUI::drawArcOther(const ArcCanvas& c) {
   WAKE_UP; // no power-saving sleep: everything here moves
   drawArcTitle(c,arcOtherView(arcOther)->title,"","");
   (this->*arcOtherView(arcOther)->draw)(c);
-  drawArcHint(c,"A: BACK   START: PLAY");
+  arcSetHint("A: BACK   START: PLAY");
 }
 
 // More lines than fit: up and down move through them.

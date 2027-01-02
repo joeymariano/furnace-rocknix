@@ -124,7 +124,7 @@ void FurnaceGUI::drawArcFields(const ArcCanvas& c, std::vector<ArcField>& fields
       c.value(i.x*cell,i.y*cell,i.shown.c_str(),i.color,selected); // a value or a button
     }
   }
-  if (current!=NULL) drawArcHint(c,current->hint);
+  if (current!=NULL) arcSetHint(current->hint);
 }
 
 // The closest field in that direction; rows count more than columns.
@@ -781,7 +781,7 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   DivInstrument* ins=arcInstrument();
   drawArcTitle(c,"MACRO",ins==NULL?"--":arcHexOr(curIns,""),ins==NULL?"":ins->name);
   if (ins==NULL) {
-    drawArcHint(c,"MAKE AN INSTRUMENT: HOLD C + LEFT");
+    arcSetHint("MAKE AN INSTRUMENT: HOLD C + LEFT");
     return;
   }
 
@@ -817,13 +817,13 @@ void FurnaceGUI::drawArcMacro(const ArcCanvas& c) {
   // what B does here
   const DivInstrumentMacro* macro=columns[arcMacroColumn].macro;
   if (!hasSteps(macro)) {
-    drawArcHint(c,"MADE FROM AN ENVELOPE OR LFO");
+    arcSetHint("MADE FROM AN ENVELOPE OR LFO");
   } else if (arcMacroRow>=macro->len) {
-    drawArcHint(c,String(columns[arcMacroColumn].hint)+"   B: ADD STEPS");
+    arcSetHint(String(columns[arcMacroColumn].hint)+"   B: ADD STEPS");
   } else if (arcMacroRow==macro->len-1) {
-    drawArcHint(c,"B,B: LOOP ALL   HOLD B, TAP C: REMOVE");
+    arcSetHint("B,B: LOOP ALL   HOLD B, TAP C: REMOVE");
   } else {
-    drawArcHint(c,"B,B: LOOP HERE   HOLD B, TAP C: END");
+    arcSetHint("B,B: LOOP HERE   HOLD B, TAP C: END");
   }
 }
 

@@ -235,7 +235,7 @@ void FurnaceGUI::drawArcMenu(const ArcCanvas& c) {
     c.value(x+cell,y,menu.choices[i].shown.c_str(),arcColors.text,(int)i==arcMenuChoice);
     y+=choiceHeight;
   }
-  drawArcHint(c,menu.choices[arcMenuChoice].hint);
+  arcSetHint(menu.choices[arcMenuChoice].hint);
 }
 
 // Up and down move, B chooses, A does what the "go back" choice does.
