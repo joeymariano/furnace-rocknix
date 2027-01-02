@@ -101,6 +101,14 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
   addLeft("SPEED",7,{sub->speeds.val[0],1,255,4},"TICKS PER ROW: LOWER IS FASTER",[sub](int value) {
     sub->speeds.val[0]=value;
   });
+  addNumber("SWING",{rightX,rightValueX,7},swings?"ON":"OFF",{swings,0,1,1},
+    "ON: EVERY OTHER ROW HAS ITS OWN SPEED",[sub](int value) {
+    // it starts out even
+    if (value==1 && sub->speeds.len<2) sub->speeds.val[1]=sub->speeds.val[0];
+    sub->speeds.len=value+1;
+  });
+  // after SWING in the list, although it's shown before it: fields are counted from the
+  // start, so turning SWING off would leave the cursor on another one
   if (swings) {
     const int second=sub->speeds.val[1];
     addNumber("",{secondSpeedX,secondSpeedX,7},fmt::sprintf("%d",second),{second,1,255,4},
@@ -108,12 +116,6 @@ std::vector<ArcField> FurnaceGUI::arcProjectFields() {
       sub->speeds.val[1]=value;
     });
   }
-  addNumber("SWING",{rightX,rightValueX,7},swings?"ON":"OFF",{swings,0,1,1},
-    "ON: EVERY OTHER ROW HAS ITS OWN SPEED",[sub](int value) {
-    // it starts out even
-    if (value==1 && sub->speeds.len<2) sub->speeds.val[1]=sub->speeds.val[0];
-    sub->speeds.len=value+1;
-  });
   addLeft("TEMPO N",9,{sub->virtualTempoN,1,255,10},"FINE TEMPO: LOWER IS SLOWER",[sub](int value) {
     sub->virtualTempoN=value;
   });
