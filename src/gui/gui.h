@@ -2002,6 +2002,8 @@ class FurnaceGUI {
   int arcFilesAction=0;
   String arcNewName; // for a new song
   bool arcSavingAs=false; // typing the name to save the song under
+  bool arcRenaming=false; // typing a new name for the song under the cursor:
+  String arcRename;
   bool arcFileReplaces=false; // a sound goes over the current one, instead of being added
   String arcSoundFile[ARC_FILES_KIND_COUNT]; // the last one opened or saved, for each kind
 
@@ -3694,6 +3696,8 @@ class FurnaceGUI {
   String arcNewFilePath();
   void arcStartSaveAs();
   void arcFinishSaveAs();
+  void arcStartRename();
+  void arcFinishRename();
   void arcOpenBackup();
   String arcExportPath(const char* extension);
   void arcExportWav();

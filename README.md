@@ -211,6 +211,7 @@ Your songs. Hold **C** and tap **B** for the menu:
 | | |
 |---|---|
 | OPEN, SAVE, SAVE AS | SAVE AS keeps the file you have, and goes on in a new one with another name |
+| RENAME | Change the file's name. The song's own name is on PROJECT |
 | NEW | An empty song. It asks for which console |
 | WAV | Export to listen to |
 | VGM | Export for real chips and VGM players |

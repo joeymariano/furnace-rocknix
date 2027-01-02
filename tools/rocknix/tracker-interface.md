@@ -117,7 +117,7 @@ Different from GENMDDJ, because Furnace is:
   numbers. A new kind of instrument needs the same (`isBackwards` in `byteField`).
 - WAVE works, but the Genesis chips don't use wavetables. FILES > NEW asks which
   console the song is for.
-- FILES: SAVE AS took the place of RENAME (Joey, 2026-12-27). DELETE is for songs only, and
+- FILES: SAVE AS and RENAME (gone from 2026-12-27 to 2027-01-01). DELETE is for songs only, and
   asks first (Joey, 2026-12-29). An open song that's deleted stays open, as not saved.
 
 Good to know:
