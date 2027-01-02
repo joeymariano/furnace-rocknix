@@ -1954,6 +1954,8 @@ class FurnaceGUI {
   int arcSongRow=0;
   int arcFieldAt[ARC_PAGE_COUNT]={}; // on pages made of fields: which one
   int arcLetter=0; // in a name: which letter
+  bool arcPastEffects=false; // PHRASE: on the + behind the last effect
+  bool arcEffectDue=false; // B went down on it: letting go adds one, unless C came first
   int arcMacroColumn=0, arcMacroRow=0;
   int arcGrooveColumn=0, arcGrooveRow=0; // column 0 is the song's own speed
 
@@ -3552,6 +3554,9 @@ class FurnaceGUI {
   void arcTapSong();
   void arcTapPhrase();
   void arcInsertNewInstrument();
+  void arcAddEffect();
+  bool arcEffectIsUsed(int chan, int which);
+  void arcRemoveEffect();
   short* arcRow();
   int arcInsertValue(int column);
   void arcRemember();

@@ -127,6 +127,7 @@ One channel's pattern: note, instrument (IN), volume (VO) and effects (FX). An e
 | Hold A + up/down | The pattern before or after this one in the song |
 | Hold B, tap C | Cut. On a note, tap C twice: OFF, which ends the note |
 | Hold B, tap A / C, C | Copy / paste |
+| B on +FX, right of the last effect | Add another FX column to this channel, up to 8. Hold B and tap C there to remove the last one |
 | B, B on an instrument (IN) | A new instrument of the kind this channel plays, and go to INSTR to shape it |
 | Hold A, tap B | Mark a block. B copies it, A cuts it, C cancels |
 | Hold B in a block | The D-pad changes everything in its first column. With a whole phrase marked, that transposes the notes: left/right a semitone, up/down an octave |

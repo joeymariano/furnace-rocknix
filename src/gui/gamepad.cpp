@@ -95,10 +95,11 @@ void FurnaceGUI::processGamepadEvent(const SDL_Event& ev) {
 }
 
 // Stops what B was playing. In a block, this is where B copies: before, the D-pad could
-// still have changed what's marked instead.
+// still have changed what's marked instead. Adding an effect column waits for the same reason.
 void FurnaceGUI::gamepadReleaseB() {
   arcStopNote();
   if (arcBlock && arcBlockCopies) arcCopy(false);
+  if (arcEffectDue) arcAddEffect();
   arcBlockHeld=false;
   arcBlockCopies=false;
 }
@@ -118,6 +119,7 @@ void FurnaceGUI::gamepadReleaseC() {
 
 // As if every button was let go.
 void FurnaceGUI::releaseGamepad() {
+  arcEffectDue=false;
   memset(gamepadHeld,0,sizeof(gamepadHeld));
   gamepadL2Held=false;
   gamepadR2Held=false;

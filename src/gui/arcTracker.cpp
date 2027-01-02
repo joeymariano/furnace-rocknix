@@ -391,7 +391,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
   DivPattern* pat=e->curPat[chan].getPattern(patIndex,false);
   // a channel can have more effects than fit: they scroll with the cursor
   const int effects=e->curPat[chan].effectCols;
-  const int cursorEffect=(cursor.xFine-DIV_PAT_FX(0))/2;
+  const int cursorEffect=arcPastEffects?effects:((cursor.xFine-DIV_PAT_FX(0))/2);
   const int firstEffect=MAX(0,cursorEffect-(phraseEffectsShown-1));
   const int firstRow=arcFirstRowShown(cursor.y,sub->patLen);
 
@@ -408,6 +408,10 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
     c.text(x,2*cell,fmt::sprintf("FX%d",firstEffect+i+1).c_str(),arcColors.dim);
     if (i%2==0) c.box(x-3,stripTop,4*cell+5,stripHeight,arcColors.shade);
   }
+  // behind the last effect, if there's room: where B adds another one
+  const int plusX=(phraseEffectX+(effects-firstEffect)*phraseEffectWidth)*cell;
+  const bool showPlus=(effects<DIV_MAX_EFFECTS && effects-firstEffect<phraseEffectsShown);
+  if (showPlus) c.text(plusX,2*cell,"+FX",arcColors.dim);
 
   // the same pattern can be in the song several times: this counts for all of them
   const bool playingHere=e->isPlaying() && e->curOrders->ord[chan][playOrder]==patIndex;
@@ -415,7 +419,9 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
     const int row=firstRow+line;
     const int y=(listTop+line)*cell;
     const short* data=pat->newData[row];
-    const int selected=(row==cursor.y)?cursor.xFine:-1; // the cursor's column
+    const bool isCursorRow=(row==cursor.y);
+    const int selected=(isCursorRow && !arcPastEffects)?cursor.xFine:-1; // the cursor's column
+    if (isCursorRow && arcPastEffects) c.value(plusX,y,"+",arcColors.dim,true);
 
     arcDrawRowNumber(c,line,row,sub->hilightA);
     if (playingHere && row==oldRow) c.playhead(phraseNoteX*cell-6,y);
@@ -455,6 +461,7 @@ void FurnaceGUI::drawArcPhrase(const ArcCanvas& c) {
 // The bottom line explains what's under the cursor.
 String FurnaceGUI::arcPhraseHint(const short* row) {
   const int column=cursor.xFine;
+  if (arcPastEffects) return "B: ADD AN FX COLUMN   HOLD B, TAP C: REMOVE THE LAST ONE";
   if (column==DIV_PAT_NOTE) {
     if (row[column]>=0) return "HOLD B: PITCH  HOLD B, TAP C: CUT";
     // B still down here means the note was just cut
@@ -489,6 +496,7 @@ void FurnaceGUI::arcKeepCursorInSong() {
   cursor.xFine=MIN(cursor.xFine,2+e->curPat[cursor.xCoarse].effectCols*2);
   cursor.y=MAX(0,MIN(cursor.y,sub->patLen-1));
   cursor.order=curOrder;
+  if (arcPage!=ARC_PAGE_PHRASE) arcPastEffects=false;
 }
 
 // Tells Furnace that only the cursor is selected, for its undo, copy and transpose.
@@ -526,7 +534,12 @@ void FurnaceGUI::arcMove(int x, int y) {
     case ARC_PAGE_PHRASE: {
       const int patLen=e->curSubSong->patLen;
       // note, instrument and volume are 0 to 2, then two columns per effect
-      cursor.xFine=arcClamp(cursor.xFine+x,2+e->curPat[cursor.xCoarse].effectCols*2);
+      const int effects=e->curPat[cursor.xCoarse].effectCols;
+      const int lastColumn=2+effects*2;
+      // behind those is the +. Furnace doesn't know it: for its cursor, that's the last column
+      const bool ontoPlus=(x>0 && cursor.xFine==lastColumn && effects<DIV_MAX_EFFECTS && !arcBlock);
+      if (!arcPastEffects) cursor.xFine=arcClamp(cursor.xFine+x,lastColumn);
+      if (x!=0) arcPastEffects=ontoPlus;
       cursor.y=arcBlock?arcClamp(cursor.y+y,patLen-1):((cursor.y+y+patLen)%patLen);
       break;
     }
@@ -587,6 +600,7 @@ void FurnaceGUI::arcFlip(int x, int y) {
       return;
   }
   // SONG and PHRASE: the channel next to it. That one may have fewer effects
+  if (x!=0) arcPastEffects=false;
   cursor.xCoarse=arcClamp(cursor.xCoarse+x,e->getTotalChannelCount()-1);
   cursor.xFine=MIN(cursor.xFine,2+e->curPat[cursor.xCoarse].effectCols*2);
   // up and down: a page of SONG, or the phrase before or after this one
@@ -655,6 +669,7 @@ int& FurnaceGUI::arcCursorRow() {
 
 // A + B on SONG, PHRASE, MACRO or a name: the D-pad stretches the block from here.
 void FurnaceGUI::arcStartBlock() {
+  if (arcPastEffects) return; // nothing there to mark
   int grows=2; // the whole column, then everything
   switch (arcPage) {
     case ARC_PAGE_SONG:
@@ -823,6 +838,7 @@ void FurnaceGUI::arcTransposeBlock(const ArcRect& marked, int small, int big) {
 
 // SONG and MACRO have a clipboard of their own; PHRASE uses Furnace's.
 void FurnaceGUI::arcCopy(bool cut) {
+  if (arcPastEffects) return;
   const ArcRect marked=arcMarked();
   arcTapAt=0;
   if (arcPage==ARC_PAGE_SONG) {
@@ -854,6 +870,7 @@ void FurnaceGUI::arcCopy(bool cut) {
 
 // C twice
 void FurnaceGUI::arcPaste() {
+  if (arcPastEffects) return;
   if (arcPage==ARC_PAGE_SONG) {
     if (arcSongClip.empty()) return;
     if (arcSongRow>=e->curSubSong->ordersLen) {
@@ -1104,6 +1121,7 @@ void FurnaceGUI::arcChange(int small, int big) {
 
 // B + D-pad in PHRASE. Furnace's own transpose does the work, and its undo.
 void FurnaceGUI::arcChangePhrase(int small, int big) {
+  if (arcPastEffects) return;
   const bool isNote=(cursor.xFine==DIV_PAT_NOTE);
   const int now=arcRow()[cursor.xFine];
   int amount=small+big*(isNote?12:16);
@@ -1145,6 +1163,10 @@ void FurnaceGUI::arcCut() {
     default: return;
   }
   // PHRASE: what is under the cursor
+  if (arcPastEffects) {
+    arcRemoveEffect();
+    return;
+  }
   arcSelectCursor();
   if (cursor.xFine==DIV_PAT_NOTE && arcRow()[DIV_PAT_NOTE]<0) {
     arcWriteCell(DIV_NOTE_OFF);
@@ -1287,6 +1309,10 @@ void FurnaceGUI::arcWriteCell(int value) {
 
 // noteInput() isn't used here: it moves the cursor down after every note.
 void FurnaceGUI::arcTapPhrase() {
+  if (arcPastEffects) {
+    arcEffectDue=true; // when B is let go: with C, it takes one away instead
+    return;
+  }
   arcSelectCursor();
   const int column=cursor.xFine;
   // only on an instrument: on a note, twice is for listening again
@@ -1307,4 +1333,45 @@ void FurnaceGUI::arcInsertNewInstrument() {
   if (!arcNewInstrument()) return;
   arcWriteCell(curIns);
   arcPage=ARC_PAGE_INSTR;
+}
+
+// B on the + in PHRASE: one more effect for every note of this channel, in all its patterns.
+// Goes onto the new one.
+void FurnaceGUI::arcAddEffect() {
+  arcEffectDue=false;
+  doAction(GUI_ACTION_PAT_INCREASE_COLUMNS);
+  MARK_MODIFIED
+  const int effects=e->curPat[cursor.xCoarse].effectCols;
+  arcPastEffects=false;
+  cursor.xFine=DIV_PAT_FX(effects-1);
+  arcSelectCursor();
+  arcSay(fmt::sprintf("FX%d ADDED",effects));
+}
+
+// Whether there's anything in one of a channel's effect columns, in any pattern.
+bool FurnaceGUI::arcEffectIsUsed(int chan, int which) {
+  for (const DivPattern* pat: e->curPat[chan].data) {
+    if (pat==NULL) continue;
+    for (int row=0; row<e->curSubSong->patLen; row++) {
+      if (pat->newData[row][DIV_PAT_FX(which)]>=0 || pat->newData[row][DIV_PAT_FXVAL(which)]>=0) return true;
+    }
+  }
+  return false;
+}
+
+// B held, C on the +: the last effect column goes. Asks first if that loses something. Until
+// the song is saved, B on the + brings it back with everything in it.
+void FurnaceGUI::arcRemoveEffect() {
+  arcEffectDue=false;
+  const int last=e->curPat[cursor.xCoarse].effectCols-1;
+  if (last==0) {
+    arcSay("THE FIRST ONE STAYS");
+    return;
+  }
+  if (arcEffectIsUsed(cursor.xCoarse,last) && !arcAskTwice("THERE ARE EFFECTS IN IT. C AGAIN: SURE")) return;
+  doAction(GUI_ACTION_PAT_DECREASE_COLUMNS);
+  MARK_MODIFIED
+  cursor.xFine=DIV_PAT_FXVAL(last-1);
+  arcSelectCursor();
+  arcSay(fmt::sprintf("FX%d REMOVED",last+1));
 }
